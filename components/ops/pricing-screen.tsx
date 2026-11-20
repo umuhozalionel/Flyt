@@ -76,7 +76,7 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
         plan.isActive ? (
           <Badge>{t("ops.pricing.active")}</Badge>
         ) : (
-          <Button size="sm" variant="outline" className="min-h-9" onClick={() => setConfirming(true)}>
+          <Button size="sm" variant="outline" className="min-h-11" onClick={() => setConfirming(true)}>
             {t("ops.pricing.makeActive")}
           </Button>
         )

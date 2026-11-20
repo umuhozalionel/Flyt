@@ -84,6 +84,33 @@ Places and the distance table live in the database (`places`, `place_distances`)
 - **Longer labels**: layouts wrap rather than clip. Checked at 360 px with every text made 40% longer.
 - **Checks**: `axe-core` (WCAG 2.2 AA rules) on 24 screens, and Lighthouse mobile. The map library loads after the first paint.
 
+## Events and AI-ready foundations (Phase 13)
+
+No AI calls are made. This phase only prepares the ground.
+
+- **Events log** (`public.events`, migration `20261120000800_events_ai_ready.sql`): one row per thing that happened. Kinds:
+  - `trip_status`: every booking and status change, with type, places, km and fare;
+  - `offer_expired`;
+  - `incident_reported`: the type only, never the description;
+  - `document_reviewed`: approved or rejected;
+  - `driver_approval`.
+- Events hold ids, statuses, places and whole Rwf only: no names, phone numbers, free text or GPS. Database triggers write them; nobody can insert directly.
+- **Who reads them**: platform admins all; firm admins their own firm's; riders and drivers none.
+- **Retention**: the Ops setting `events_keep_days` (365 by default, 30 to 730). The nightly job `flyt-events-cleanup` (01:30 UTC) deletes older rows.
+- **Anonymised export**: `events_export(from, to)`, platform admins only, from Ops Settings as CSV.
+  - People and trips become codes (a keyed HMAC); the same person always gets the same code. The key is in `app.export_key`, which no app role can read.
+  - Firms keep their ids. Times are rounded to the minute. At most 50,000 rows.
+- **Sample store**: the same kinds, logged by the same snapshot wrapper as the audit log. It starts with one booking event per seeded trip at its booking time. In Supabase, `db reset` logs the seeded trips at reset time.
+- **`lib/ai/`**: the provider interface (`summarise`, `extractDocumentFields`, `answerHelpQuestion`) and the `none` provider, the only one.
+  - `suggest()` returns "unavailable" while a feature's flag is off, with `none`, or when a provider fails. It never throws.
+  - `redactPersonalData()` takes names, phone numbers and emails out of text before it could reach a provider.
+- **Flags** in `lib/config.ts`: `aiOpsCopilot`, `aiDocAssist` and `aiHelpAssistant`, all off. Ops Settings shows them read-only.
+- **Ops placeholder spots** (`components/ops/ai-suggestion.tsx`), hidden while the flags are off:
+  - an incident summary on each incident, which fills the note box and still needs Save;
+  - document fields on a document waiting for review, compared with the typed expiry, never approving by itself.
+  - Each needs a click to ask, and another to use.
+- **A real provider later** must run on the server (an edge function), keep its key out of the app, get only redacted text, and needs Lionel's yes plus a legal check.
+
 ## Who may see what (RLS)
 
 Roles come from `riders`, `drivers` and `admins` (platform_admin, firm_admin, company_admin). One person can hold several roles. The helpers in schema `app` (`app.rider_id()`, `app.driver_id()`, `app.is_platform()`, `app.admin_firm()`, `app.admin_company()`) are used by every policy.

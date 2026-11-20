@@ -2,7 +2,7 @@ import type { CsvCell } from "./csv"
 import { placeName } from "./places"
 import type { pilotReport } from "./report"
 import { KIGALI_TZ } from "./time"
-import type { Car, Company, CompanyInvoice, Driver, FeeInvoice, Firm, Rider, Trip } from "./types"
+import type { Car, Company, CompanyInvoice, Driver, EventExportRow, FeeInvoice, Firm, Rider, Trip } from "./types"
 
 // CSV exports for Ops (trips, invoices, pilot report, and the selected rows of the Ops tables), for RRA and RURA. Pure functions so tests can check every figure.
 // Money is whole Rwf, without "Rwf" or separators, so spreadsheets can add it up. Times are Kigali time.
@@ -141,5 +141,13 @@ export function ridersCsv(riders: Rider[], ref: { companies: Company[]; trips: T
   return {
     header: ["Rider", "Company", "Language", "Joined (Kigali)", "Trips"],
     rows: riders.map((rider) => [rider.id, nameOf(ref.companies, rider.companyId), rider.language, kigaliStamp(rider.createdAt), ref.trips.filter((trip) => trip.riderId === rider.id).length]),
+  }
+}
+
+/** Phase 13: the anonymised events export. People and trips are codes; the event's details are one JSON column. */
+export function eventsCsv(rows: EventExportRow[]): CsvTable {
+  return {
+    header: ["Time (Kigali)", "Kind", "Trip code", "Firm", "Driver code", "Rider code", "Details"],
+    rows: rows.map((row) => [kigaliStamp(row.at), row.kind, row.trip ?? "", row.firm ?? "", row.driver ?? "", row.rider ?? "", JSON.stringify(row.data)]),
   }
 }

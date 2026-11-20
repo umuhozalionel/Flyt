@@ -120,7 +120,7 @@ export function CompleteScreen(props: {
           {ratingTags.map((key) => {
             const tag = t(key)
             return (
-              <button key={key} aria-pressed={tags.includes(tag)} onClick={() => setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))} className={`min-h-9 rounded-full border px-3 py-1.5 text-xs ${tags.includes(tag) ? "border-primary bg-primary/10" : ""}`}>
+              <button key={key} aria-pressed={tags.includes(tag)} onClick={() => setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))} className={`min-h-11 rounded-full border px-3 py-1.5 text-xs ${tags.includes(tag) ? "border-primary bg-primary/10" : ""}`}>
                 {tag}
               </button>
             )

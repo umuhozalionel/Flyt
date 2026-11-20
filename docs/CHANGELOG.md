@@ -2,6 +2,19 @@
 
 Newest first. Dates are in Kigali time.
 
+## Phase 13: AI-ready foundations, no AI calls (2026-11-20)
+
+- **Events log**: trip steps, expired offers, incidents (type only), document reviews and driver approvals. No names, phones, free text or GPS.
+  - Platform admins see all events; firm admins see their own firm's.
+  - Kept 365 days by default, set in Ops Settings (30 to 730), and deleted nightly.
+- **Anonymised export** (Ops Settings, CSV, platform admins only): people and trips become codes, the same person always the same code.
+- **`lib/ai/`**: one interface for summaries, document fields and help answers, plus a "none" provider. It strips names, phone numbers and emails before any text could leave.
+- **Flags** `aiOpsCopilot`, `aiDocAssist` and `aiHelpAssistant`, all off and shown read-only in Settings.
+- **Ops suggestion spots** on incidents and on documents waiting for review. They are hidden while the flags are off. Each needs a click to ask and a click to use.
+- **Phase 11 follow-up**: 7 buttons still at 36 px are now 44 px, and the "Sample data" badge has a 44 px tap area.
+- **Old test fixed**: the document storage test predated the Phase 9 authenticator rule. It now checks both cases: a platform admin is refused without the authenticator and allowed with it.
+- **Tests**: 26 new database tests (`supabase/tests/events_test.sql`) and 8 new unit tests (`tests/phase13.test.ts`).
+
 ## Phase 12: cloud guide and final check (2026-11-20)
 
 - **CLOUD.md is complete**: create the project, push the database, sign-in settings, first Ops sign-in, push notifications with a real test, SMS sign-in, the pilot site, a final checklist, and keeping it safe. Every local step was run.

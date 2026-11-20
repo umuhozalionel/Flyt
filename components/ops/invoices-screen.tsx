@@ -28,7 +28,7 @@ function NextStatusButton({ kind, id, status, busy, onMove }: { kind: "fee" | "c
   const next = nextInvoiceStatus[status]
   if (!next) return null
   return (
-    <Button size="sm" variant="outline" className="min-h-9" disabled={busy} onClick={() => onMove(kind, id, next)}>
+    <Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => onMove(kind, id, next)}>
       {t(next === "sent" ? "ops.invoices.markSent" : "ops.invoices.markPaid")}
     </Button>
   )

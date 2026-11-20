@@ -55,6 +55,8 @@ import type {
   TipDetails,
   Viewer,
   AuditEntry,
+  EventExportRow,
+  FlytEvent,
   Place,
   PlaceDistance,
   PushSettings,
@@ -81,6 +83,7 @@ export type Topic =
   | "places"
   | "audit"
   | "positions"
+  | "events"
 
 export interface BookingInput {
   riderId: string
@@ -297,6 +300,12 @@ export interface DataSource {
   getDriverPositions(): Promise<DriverPosition[]>
   /** A trip's route points, for incidents. Ops only; kept 30 days. */
   getTripRoute(tripId: string): Promise<RoutePoint[]>
+
+  // Phase 13: events (AI-ready foundations). Read only: the database writes them.
+  /** The newest events this admin may see (platform: all; firm admin: their firm), at most 1,000. */
+  getEvents(): Promise<FlytEvent[]>
+  /** Platform admins only: events between two Kigali days (inclusive), with people and trips as codes. */
+  exportEvents(fromDay: string, toDay: string): Promise<EventExportRow[]>
 
   // Pricing
   setActivePlan(name: PlanName): Promise<PricingConfig>

@@ -322,6 +322,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"events": {
+                  Row: {
+                    "at": string,"data": NonNullable<Json>,"driver_id": string | null,"firm_id": string | null,"id": number,"kind": string,"rider_id": string | null,"trip_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"data"?: NonNullable<Json>,"driver_id"?: string | null,"firm_id"?: string | null,"id"?: never,"kind": string,"rider_id"?: string | null,"trip_id"?: string | null
+                  }
+                  Update: {
+                    "at"?: string,"data"?: NonNullable<Json>,"driver_id"?: string | null,"firm_id"?: string | null,"id"?: never,"kind"?: string,"rider_id"?: string | null,"trip_id"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"favourite_drivers": {
                   Row: {
                     "created_at": string,"driver_id": string,"rider_id": string
@@ -1298,6 +1312,11 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"events_export":
+{ Args: { "p_from": string,"p_to": string }; Returns: {
+              "at": string,"data": Json,"driver": string,"firm": string,"kind": string,"rider": string,"trip": string
+            }[]
+                           },
 "expire_offers":
 { Args: Record<PropertyKey, never>; Returns: number
                            },

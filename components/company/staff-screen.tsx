@@ -82,7 +82,7 @@ export function CompanyStaff() {
                     <Td className="text-right tabular-nums">{month.trips}</Td>
                     <Td>{routes.map((route) => route.name).join(", ") || "—"}</Td>
                     <Td className="text-right">
-                      <Button size="sm" variant="outline" className="min-h-9" onClick={() => setRemoving(rider)} aria-label={t("company.staff.removeLabel", { name: rider.name })}>
+                      <Button size="sm" variant="outline" className="min-h-11" onClick={() => setRemoving(rider)} aria-label={t("company.staff.removeLabel", { name: rider.name })}>
                         <Trash2 className="size-4" /> {t("company.staff.remove")}
                       </Button>
                     </Td>

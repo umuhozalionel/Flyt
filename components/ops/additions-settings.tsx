@@ -63,7 +63,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
                 </span>
               </span>
               <Badge variant={target.active ? "default" : "outline"}>{t(target.active ? "ops.bonus.active" : "ops.bonus.inactive")}</Badge>
-              <Button variant="outline" className="min-h-9" onClick={() => setEditing(target)}>
+              <Button variant="outline" className="min-h-11" onClick={() => setEditing(target)}>
                 {t("common.edit")}
               </Button>
             </li>

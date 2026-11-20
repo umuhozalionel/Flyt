@@ -104,6 +104,10 @@ export const reportPosition: DataSource["reportPosition"] = (driverId, position)
 export const getDriverPositions = () => source.getDriverPositions()
 export const getTripRoute = (tripId: string) => source.getTripRoute(tripId)
 
+// Phase 13: events log and its anonymised export
+export const getEvents = () => source.getEvents()
+export const exportEvents = (fromDay: string, toDay: string) => source.exportEvents(fromDay, toDay)
+
 export const setActivePlan: DataSource["setActivePlan"] = (name) => source.setActivePlan(name)
 export const updatePlan: DataSource["updatePlan"] = (name, values) => source.updatePlan(name, values)
 export const updateAirportZones: DataSource["updateAirportZones"] = (zones) => source.updateAirportZones(zones)

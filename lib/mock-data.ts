@@ -6,6 +6,7 @@ import { defaultSettings } from "./additions"
 import { defaultPlaceData } from "./places"
 import type {
   DriverPosition,
+  FlytEvent,
   RoutePoint,
   AuditEntry,
   Place,
@@ -86,6 +87,10 @@ export interface MockDb {
   /** Phase 10: last GPS positions and trip route points. Optional so samples saved before Phase 10 still load. */
   positions?: DriverPosition[]
   routePoints?: RoutePoint[]
+  /** Phase 13: the events log, newest first. Optional so older samples still load. */
+  events?: FlytEvent[]
+  /** Phase 13: the key behind the export codes, made once per browser. */
+  exportKey?: string
 }
 
 /** A fixed 4-digit PIN for each seeded trip, so the demo is the same every time. */

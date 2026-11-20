@@ -34,7 +34,7 @@ export function SampleBadge() {
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200" aria-haspopup="dialog">
+      <button type="button" onClick={() => setOpen(true)} className="relative inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-full after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200" aria-haspopup="dialog">
         <FlaskConical className="size-3.5" aria-hidden /> {t("sample.badge")}
       </button>
       {open && (

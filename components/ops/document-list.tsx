@@ -5,11 +5,13 @@ import { DocumentBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select, Textarea } from "@/components/ui/input"
+import type { DocumentFields } from "@/lib/ai"
 import * as api from "@/lib/api"
 import { documentStatus } from "@/lib/documents"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { daysBetween, kigaliDay } from "@/lib/time"
 import type { ComplianceDocument, DocumentType } from "@/lib/types"
+import { AiSuggestion } from "./ai-suggestion"
 import { errorText, useOps } from "./ops-context"
 
 const rejectReasons: TranslationKey[] = ["ops.docs.reasonUnreadable", "ops.docs.reasonWrongDoc", "ops.docs.reasonDate", "ops.docs.reasonOther"]
@@ -71,19 +73,28 @@ export function DocumentList({ documents, owner, ownerId }: { documents: Complia
                 </button>
               )}
               {status === "rejected" && doc.rejectReason && <p className="mt-1 text-xs text-destructive">{t("ops.docs.rejectedBecause", { reason: doc.rejectReason })}</p>}
-              {status === "pending_review" &&
-                (isPlatform ? (
+              {status === "pending_review" && isPlatform && (
                   <div className="mt-2 flex flex-wrap justify-end gap-2">
-                    <Button size="sm" variant="outline" className="min-h-9" disabled={busy} onClick={() => setRejecting(doc.type)}>
+                    <Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => setRejecting(doc.type)}>
                       {t("ops.docs.reject")}
                     </Button>
-                    <Button size="sm" className="min-h-9" disabled={busy} onClick={() => void decide(doc.type, "approve")}>
+                    <Button size="sm" className="min-h-11" disabled={busy} onClick={() => void decide(doc.type, "approve")}>
                       {t("ops.docs.approve")}
                     </Button>
                   </div>
-                ) : (
-                  <p className="mt-1 text-xs text-muted-foreground">{t("ops.docs.waitingReview")}</p>
-                ))}
+              )}
+              {status === "pending_review" && isPlatform && doc.hasFile && (
+                <AiSuggestion<DocumentFields>
+                  feature="aiDocAssist"
+                  ask={async (provider) => {
+                    const fileUrl = await api.getDocumentFileUrl(owner, ownerId, doc.type)
+                    return fileUrl ? provider.extractDocumentFields({ documentType: doc.type, fileUrl }) : { status: "unavailable", reason: "failed" }
+                  }}
+                  show={(fields) => <p>{t("ai.docFields", { expiry: fields.expiryDate ?? "—", number: fields.documentNumber ?? "—" })}</p>}
+                  onUse={(fields) => toast(t(fields.expiryDate && fields.expiryDate === doc.expiryDate ? "ai.docMatch" : "ai.docNoMatch", { typed: doc.expiryDate ?? "—", read: fields.expiryDate ?? "—" }))}
+                />
+              )}
+              {status === "pending_review" && !isPlatform && <p className="mt-1 text-xs text-muted-foreground">{t("ops.docs.waitingReview")}</p>}
             </li>
           )
         })}

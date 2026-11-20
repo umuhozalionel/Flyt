@@ -1,5 +1,13 @@
 // Features that are not part of version 1 stay off. Anything behind a false flag is hidden.
-export const featureFlags = { publicSharedRides: false, privateOwnerCars: false, cardPayments: false } as const
+export const featureFlags = {
+  publicSharedRides: false,
+  privateOwnerCars: false,
+  cardPayments: false,
+  // Phase 13: AI features (lib/ai). Off until Lionel picks a provider; each suggestion still needs a person's click.
+  aiOpsCopilot: false,
+  aiDocAssist: false,
+  aiHelpAssistant: false,
+} as const
 
 /** "mock" (default) runs the demo in the browser with no backend. "supabase" uses the Supabase adapter. */
 export const dataSource: "mock" | "supabase" = process.env.NEXT_PUBLIC_DATA_SOURCE === "supabase" ? "supabase" : "mock"

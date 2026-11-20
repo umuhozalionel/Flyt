@@ -169,3 +169,9 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - `cloud:check` no longer looks at the local test codes (they only reach the cloud through `config push`, which still refuses them). It now also refuses a secret key in the app's settings.
 - The pilot site on Netlify needs `NEXT_PUBLIC_DATA_SOURCE` out of `netlify.toml` (file settings win over the dashboard). Not changed: it is Lionel's call (listed in CLOUD.md).
 - A signed-out visitor calling `report_position` gets "Sign in first" from the function. Its execute right was left as is: no migration change in this phase.
+
+**Phase 13 choices (Claude, within the approved plan)**
+- Events keep ids, statuses, places and Rwf, never names, phone numbers, incident text or GPS. Kept 365 days by default (an Ops setting, 30 to 730).
+- The export replaces riders, drivers and trips with keyed codes, so patterns survive but nobody can be named from the file. Firms keep their ids (they are businesses). Platform admins only.
+- AI suggestions only ever fill a box or show a comparison. A person clicks to ask and clicks again to use, and still saves or approves themselves.
+- The help assistant has an interface but no screen spot yet: riders and drivers have no help screen to put it on.

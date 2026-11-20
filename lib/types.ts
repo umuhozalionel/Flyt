@@ -308,6 +308,37 @@ export interface AppSettings {
   scheduledReminderMinutes: number
   /** Straight-line GPS km times this = road km to a pickup (Phase 10). 1.0 to 2.0, tuned after the pilot. */
   gpsRoadFactor: number
+  /** Phase 13: days the events log is kept, 30 to 730. */
+  eventsKeepDays: number
+}
+
+/** Phase 13: what kind of thing happened. */
+export type EventKind = "trip_status" | "offer_expired" | "incident_reported" | "document_reviewed" | "driver_approval"
+
+/**
+ * Phase 13: one thing that happened, for later AI features and reports. Written only by the database (or the sample
+ * store). No names, phone numbers, free text or GPS: only ids, statuses, places and Rwf amounts.
+ */
+export interface FlytEvent {
+  id: string
+  at: string
+  kind: EventKind
+  tripId?: string
+  firmId?: string
+  driverId?: string
+  riderId?: string
+  data: Record<string, string | number | boolean | null>
+}
+
+/** Phase 13: an event in the anonymised export. People and trips are codes; the same person always gets the same code. */
+export interface EventExportRow {
+  at: string
+  kind: EventKind
+  trip?: string
+  firm?: string
+  driver?: string
+  rider?: string
+  data: FlytEvent["data"]
 }
 
 /** A driver's last GPS position (Phase 10). Kept only while they are online or on a trip. */

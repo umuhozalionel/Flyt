@@ -16,7 +16,7 @@ import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSe
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
-import type { AdminUser, AppNotification, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
+import type { AdminUser, AppNotification, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, JobOffer, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { DataSource, QuoteInput, RideQuote, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -219,6 +219,7 @@ function release(trip: Trip) {
 function expireOffers() {
   const now = Date.now()
   let changed = false
+  const before = eventSnapshot()
   for (const offer of store().offers) {
     if (offer.status === "pending" && Date.parse(offer.expiresAt) <= now) {
       offer.status = "expired"
@@ -227,7 +228,10 @@ function expireOffers() {
       changed = true
     }
   }
-  if (changed) commit(["notifications", "offers", "trips", "drivers", "cars"])
+  if (changed) {
+    logEventChanges(before, eventSnapshot())
+    commit(["notifications", "offers", "trips", "drivers", "cars", "events"])
+  }
 }
 
 function backToQueue(trip: Trip) {
@@ -941,6 +945,30 @@ export const mockSource: DataSource = {
     return clone(keepRecent(s.routePoints ?? [], Date.now()).filter((point) => point.tripId === tripId))
   },
 
+  // Phase 13: events. No RLS in the sample store: Ops shows a firm admin only their firm's rows.
+  async getEvents() {
+    await delay()
+    const s = store()
+    const keepFrom = Date.now() - (s.settings.eventsKeepDays ?? defaultSettings.eventsKeepDays) * 86_400_000
+    s.events = (s.events ??= seedEvents(s)).filter((event) => Date.parse(event.at) >= keepFrom)
+    return clone(s.events.slice(0, 1000))
+  },
+
+  async exportEvents(fromDay, toDay) {
+    await delay()
+    requirePlatform(actingAdmin()?.id)
+    if (!fromDay || !toDay || toDay < fromDay) throw new Error("Pick a start and an end day")
+    const s = store()
+    return (s.events ??= seedEvents(s))
+      .filter((event) => {
+        const day = kigaliDay(new Date(event.at))
+        return day >= fromDay && day <= toDay
+      })
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .slice(0, 50_000)
+      .map((event) => ({ at: event.at.slice(0, 16) + ":00.000Z", kind: event.kind, trip: pseudonym("trip", event.tripId), firm: event.firmId, driver: pseudonym("driver", event.driverId), rider: pseudonym("rider", event.riderId), data: { ...event.data } }))
+  },
+
   async setActivePlan(name) {
     await delay()
     const pricing = store().pricing
@@ -1201,6 +1229,7 @@ export const mockSource: DataSource = {
     await delay()
     const s = store()
     if (key === "gpsRoadFactor" && (typeof value !== "number" || !(value >= 1 && value <= 2))) throw new Error("The road factor must be between 1.0 and 2.0")
+    if (key === "eventsKeepDays" && (typeof value !== "number" || !Number.isInteger(value) || value < 30 || value > 730)) throw new Error("Keep events between 30 and 730 days")
     s.settings = { ...defaultSettings, ...s.settings, [key]: value }
     commit(["extras"])
     return clone(s.settings)
@@ -1647,6 +1676,99 @@ function auditDiff(before: Record<string, Rows>, after: Record<string, Rows>) {
   }
 }
 
+// ── Events for the sample store (Phase 13; Postgres writes them with triggers, see 20261120000800_events_ai_ready.sql) ──
+// The same kinds and fields: no names, phone numbers, free text or GPS.
+type EventSnapshot = {
+  trips: Record<string, Trip>
+  offers: Record<string, JobOffer>
+  incidents: Set<string>
+  documents: Record<string, { review?: string; firmId: string; driverId?: string; type: string; owner: "driver" | "car" }>
+  approvals: Record<string, string>
+}
+
+function eventSnapshot(): EventSnapshot {
+  const s = store()
+  const documents: EventSnapshot["documents"] = {}
+  for (const driver of s.drivers) for (const doc of driver.documents) documents[`${driver.id}:${doc.type}`] = { review: doc.review, firmId: driver.firmId, driverId: driver.id, type: doc.type, owner: "driver" }
+  for (const car of s.cars) for (const doc of car.documents) documents[`${car.id}:${doc.type}`] = { review: doc.review, firmId: car.firmId, type: doc.type, owner: "car" }
+  return {
+    trips: Object.fromEntries(s.trips.map((trip) => [trip.id, { ...trip }])),
+    offers: Object.fromEntries(s.offers.map((offer) => [offer.id, { ...offer }])),
+    incidents: new Set(s.incidents.map((incident) => incident.id)),
+    documents,
+    approvals: Object.fromEntries(s.drivers.map((driver) => [driver.id, driver.approval])),
+  }
+}
+
+let eventCount = 0
+function addEvent(event: Omit<FlytEvent, "id" | "at">) {
+  const s = store()
+  const events = (s.events ??= seedEvents(s))
+  events.unshift({ id: `event-${Date.now()}-${(eventCount += 1)}`, at: nowIso(), ...event })
+  if (events.length > 2000) events.length = 2000
+}
+
+const tripData = (trip: Trip, from?: string): FlytEvent["data"] => ({
+  status: trip.status,
+  from: from ?? null,
+  type: trip.type,
+  pickup: trip.pickup,
+  dropoff: trip.dropoff,
+  km: trip.distanceKm,
+  fare: trip.fare,
+  company: !!trip.companyId,
+  scheduled: !!trip.scheduledFor,
+})
+
+/** The sample's first events: one booking per seeded trip, at its booking time (like the trips inserted by seed.sql). */
+function seedEvents(s: MockDb): FlytEvent[] {
+  return s.trips
+    .map((trip, index) => ({ id: `event-seed-${index}`, at: trip.createdAt, kind: "trip_status" as const, tripId: trip.id, firmId: trip.firmId, driverId: trip.driverId, riderId: trip.riderId, data: tripData(trip) }))
+    .sort((a, b) => b.at.localeCompare(a.at))
+}
+
+function logEventChanges(before: EventSnapshot, after: EventSnapshot) {
+  for (const trip of Object.values(after.trips)) {
+    const was = before.trips[trip.id]
+    if (!was || was.status !== trip.status) addEvent({ kind: "trip_status", tripId: trip.id, firmId: trip.firmId, driverId: trip.driverId, riderId: trip.riderId, data: tripData(trip, was?.status) })
+  }
+  for (const offer of Object.values(after.offers)) {
+    if (offer.status === "expired" && before.offers[offer.id]?.status === "pending") addEvent({ kind: "offer_expired", tripId: offer.tripId, firmId: after.trips[offer.tripId]?.firmId, driverId: offer.driverId, data: {} })
+  }
+  for (const incident of store().incidents) {
+    if (before.incidents.has(incident.id)) continue
+    const trip = incident.tripId ? after.trips[incident.tripId] : undefined
+    addEvent({ kind: "incident_reported", tripId: incident.tripId, firmId: trip?.firmId, driverId: trip?.driverId, riderId: trip?.riderId, data: { type: incident.type } })
+  }
+  for (const [key, doc] of Object.entries(after.documents)) {
+    const was = before.documents[key]?.review
+    if (was === "pending_review" && (doc.review === "on_file" || doc.review === "rejected")) {
+      addEvent({ kind: "document_reviewed", firmId: doc.firmId, driverId: doc.driverId, data: { document: doc.type, review: doc.review === "on_file" ? "approved" : "rejected", owner: doc.owner } })
+    }
+  }
+  for (const [driverId, approval] of Object.entries(after.approvals)) {
+    const was = before.approvals[driverId]
+    if (was && was !== approval) addEvent({ kind: "driver_approval", firmId: store().drivers.find((driver) => driver.id === driverId)?.firmId, driverId, data: { approval, from: was } })
+  }
+}
+
+/** A short code for a person or trip in the anonymised export: the same id gives the same code in this browser. */
+function pseudonym(kind: string, id: string | undefined) {
+  if (!id) return undefined
+  const s = store()
+  const key = (s.exportKey ??= Math.random().toString(36).slice(2))
+  let h1 = 0xdeadbeef
+  let h2 = 0x41c6ce57
+  for (const char of key + ":" + id) {
+    const code = char.charCodeAt(0)
+    h1 = Math.imul(h1 ^ code, 2654435761)
+    h2 = Math.imul(h2 ^ code, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${kind}-${((h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0")).slice(0, 12)}`
+}
+
 // Wrap every write so its changes are logged, like the Postgres triggers. Reads and sign-in are not wrapped.
 const notAudited = new Set(["subscribe", "resetDemo", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition"])
 for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
@@ -1654,10 +1776,16 @@ for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
   if (typeof original !== "function" || name.startsWith("get") || notAudited.has(name)) continue
   ;(mockSource as unknown as Record<string, unknown>)[name] = async function (this: DataSource, ...args: unknown[]) {
     const before = auditSnapshot()
+    const eventsBefore = eventSnapshot()
     const result = await (original as (...input: unknown[]) => Promise<unknown>).apply(this, args)
     const count = store().audit.length
+    const eventTotal = store().events?.length
     auditDiff(before, auditSnapshot())
-    if (store().audit.length !== count) commit(["audit"])
+    logEventChanges(eventsBefore, eventSnapshot())
+    const topics: Topic[] = []
+    if (store().audit.length !== count) topics.push("audit")
+    if (store().events?.length !== eventTotal) topics.push("events")
+    if (topics.length) commit(topics)
     return result
   }
 }

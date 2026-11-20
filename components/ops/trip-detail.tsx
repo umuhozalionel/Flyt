@@ -180,7 +180,7 @@ function FareCorrections({ trip, canCorrect }: { trip: Trip; canCorrect: boolean
       title={t("ops.trips.corrections")}
       action={
         canCorrect && (
-          <Button size="sm" variant="outline" className="min-h-9" onClick={() => { setFare(String(trip.fare)); setOpen(true) }}>
+          <Button size="sm" variant="outline" className="min-h-11" onClick={() => { setFare(String(trip.fare)); setOpen(true) }}>
             {t("ops.trips.correct")}
           </Button>
         )

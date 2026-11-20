@@ -1,6 +1,6 @@
 "use client"
 
-import { BellRing, Flag, Pencil, Plus, Power, Trash2 } from "lucide-react"
+import { BellRing, Download, Flag, Pencil, Plus, Power, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,9 +9,12 @@ import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
 import { featureFlags } from "@/lib/config"
+import { downloadCsv } from "@/lib/csv"
+import { eventsCsv } from "@/lib/exports"
 import { formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import type { AdminRole, AdminUser } from "@/lib/types"
+import { kigaliDay } from "@/lib/time"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import { AdditionsSettings } from "./additions-settings"
@@ -112,6 +115,7 @@ export function SettingsScreen() {
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <PushSettingsCard />
         <RoadFactorCard />
+        <EventsCard />
         <FeatureFlagsCard />
       </div>
       <AdditionsSettings firms={data.allFirms} />
@@ -368,6 +372,83 @@ function RoadFactorCard() {
         </Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">{t("gps.roadFactorHint")}</p>
+    </Card>
+  )
+}
+
+/** Phase 13: how long the events log is kept, and its anonymised export. Platform admins only (this screen is). */
+function EventsCard() {
+  const t = useT()
+  const { toast } = useOps()
+  const settings = useLive(() => api.getSettings(), ["extras"])
+  const events = useLive(() => api.getEvents(), ["events"])
+  const [value, setValue] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const today = kigaliDay()
+  const [from, setFrom] = useState(() => kigaliDay(new Date(Date.now() - 30 * 86_400_000)))
+  const [to, setTo] = useState(today)
+  const current = settings.data?.eventsKeepDays
+  const shown = value ?? (current != null ? String(current) : "")
+  const parsed = Number(shown)
+  const valid = Number.isInteger(parsed) && parsed >= 30 && parsed <= 730
+  return (
+    <Card title={t("events.title")}>
+      <p className="text-sm text-muted-foreground">{t("events.detail")}</p>
+      {events.data && <p className="mt-1 text-sm">{t("events.count", { count: events.data.length >= 1000 ? "1,000+" : events.data.length })}</p>}
+      <form
+        className="mt-3 flex flex-wrap items-end gap-2"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (!valid) return
+          setBusy(true)
+          try {
+            await api.setSetting("eventsKeepDays", parsed)
+            setValue(undefined)
+            toast(t("events.saved"))
+          } catch (caught) {
+            toast(errorText(caught, t("ops.actionFailed")))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Field id="events-keep" label={t("events.keepDays")} className="w-40">
+          <Input id="events-keep" inputMode="numeric" value={shown} disabled={!settings.data} onChange={(event) => setValue(event.target.value)} aria-invalid={!valid} />
+        </Field>
+        <Button type="submit" className="min-h-11" disabled={busy || !valid || parsed === current}>
+          {busy ? t("common.saving") : t("pushSettings.save")}
+        </Button>
+      </form>
+      <p className="mt-2 text-xs text-muted-foreground">{t("events.keepHint")}</p>
+      <form
+        className="mt-4 flex flex-wrap items-end gap-2"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          setBusy(true)
+          try {
+            const rows = await api.exportEvents(from, to)
+            if (!rows.length) return toast(t("events.none"))
+            const table = eventsCsv(rows)
+            downloadCsv(`flyt-events-${from}-to-${to}.csv`, table.header, table.rows)
+            toast(t("events.exported", { count: rows.length }))
+          } catch (caught) {
+            toast(errorText(caught, t("ops.actionFailed")))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Field id="events-from" label={t("events.from")}>
+          <Input id="events-from" type="date" max={to} value={from} onChange={(event) => setFrom(event.target.value)} />
+        </Field>
+        <Field id="events-to" label={t("events.to")}>
+          <Input id="events-to" type="date" min={from} max={today} value={to} onChange={(event) => setTo(event.target.value)} />
+        </Field>
+        <Button type="submit" variant="outline" className="min-h-11" disabled={busy || !from || !to || to < from}>
+          <Download className="size-4" aria-hidden /> {t("events.export")}
+        </Button>
+      </form>
+      <p className="mt-2 text-xs text-muted-foreground">{t("events.exportHint")}</p>
     </Card>
   )
 }

@@ -6,12 +6,14 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, Select, Textarea } from "@/components/ui/input"
 import * as api from "@/lib/api"
+import { redactPersonalData } from "@/lib/ai"
 import { formatDate } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import type { Incident, IncidentStatus, LostItem, LostItemStatus } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
+import { AiSuggestion } from "./ai-suggestion"
 import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
 
 const statuses: IncidentStatus[] = ["open", "investigating", "closed"]
@@ -129,6 +131,19 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
       ) : (
         <p className="mt-1 text-sm text-muted-foreground">{t("ops.incidents.noNotes")}</p>
       )}
+      <AiSuggestion<string>
+        feature="aiOpsCopilot"
+        ask={(provider) =>
+          provider.summarise({
+            purpose: "incident",
+            // Names, phone numbers and emails are taken out before any provider sees the text.
+            text: redactPersonalData([incident.description, ...incident.notes].join("\n"), [rider?.name ?? "", data.drivers.find((item) => item.id === trip?.driverId)?.name ?? ""]),
+            maxWords: 60,
+          })
+        }
+        show={(summary) => <p>{summary}</p>}
+        onUse={(summary) => setNote(summary)}
+      />
       <form
         className="mt-3 flex flex-col gap-2"
         onSubmit={(event) => {

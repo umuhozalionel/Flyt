@@ -6,6 +6,8 @@ import { defaultSettings } from "../additions"
 import type {
   AdminUser,
   AuditEntry,
+  EventExportRow,
+  FlytEvent,
   Place,
   PushSettings,
   SystemHealth,
@@ -163,6 +165,7 @@ const settingKeys: Record<keyof AppSettings, string> = {
   requestWaitingMinutes: "request_waiting_minutes",
   scheduledReminderMinutes: "scheduled_reminder_minutes",
   gpsRoadFactor: "gps_road_factor",
+  eventsKeepDays: "events_keep_days",
 }
 
 async function loadSettings(): Promise<AppSettings> {
@@ -546,6 +549,17 @@ export const supabaseSource: DataSource = {
   async getTripRoute(tripId) {
     const rows = await select<{ tripId: string; lat: number; lng: number; at: string }>("trip_route_points", { trip_id: tripId })
     return rows.map(({ tripId: id, lat, lng, at }) => ({ tripId: id, lat, lng, at })).sort((a, b) => a.at.localeCompare(b.at))
+  },
+
+  // ── Phase 13: events. Written by database triggers; RLS limits firm admins to their firm. ──
+  async getEvents() {
+    const { data, error } = await db().from("events").select("*").order("at", { ascending: false }).limit(1000)
+    fail(error)
+    return camelAll<FlytEvent & { id: number }>(data as Row[]).map((row) => ({ ...row, id: String(row.id), tripId: row.tripId ?? undefined, firmId: row.firmId ?? undefined, driverId: row.driverId ?? undefined, riderId: row.riderId ?? undefined }))
+  },
+  async exportEvents(fromDay, toDay) {
+    const rows = await rpc<EventExportRow[]>("events_export", { p_from: fromDay, p_to: toDay })
+    return (rows ?? []).map((row) => ({ ...row, trip: row.trip ?? undefined, firm: row.firm ?? undefined, driver: row.driver ?? undefined, rider: row.rider ?? undefined }))
   },
 
   getSettings: loadSettings,
