@@ -100,7 +100,7 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
         </Field>
         <p className="text-xs text-muted-foreground sm:col-span-3">{t("ops.pricing.example", { fare: formatMoney(distanceFare(5, plan)), seat: formatMoney(sharedSeatFare(5, plan)) })}</p>
         <div className="flex justify-end sm:col-span-3">
-          <Button type="submit" className="min-h-10" disabled={busy || !changed}>
+          <Button type="submit" className="min-h-11" disabled={busy || !changed}>
             {busy ? t("common.saving") : t("ops.pricing.save")}
           </Button>
         </div>
@@ -108,10 +108,10 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
       {confirming && (
         <Dialog title={t("ops.pricing.confirmTitle", { name: plan.name })} description={t("ops.pricing.confirmDetail")} onClose={() => setConfirming(false)} closeLabel={t("common.close")}>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setConfirming(false)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setConfirming(false)}>
               {t("ops.form.cancel")}
             </Button>
-            <Button className="min-h-10" disabled={busy} onClick={() => void run(() => api.setActivePlan(plan.name), t("ops.pricing.activated", { name: plan.name })).then(() => setConfirming(false))}>
+            <Button className="min-h-11" disabled={busy} onClick={() => void run(() => api.setActivePlan(plan.name), t("ops.pricing.activated", { name: plan.name })).then(() => setConfirming(false))}>
               {t("ops.pricing.makeActive")}
             </Button>
           </div>
@@ -235,7 +235,7 @@ function AirportZones({ pricing }: { pricing: PricingConfig }) {
           ))}
         </ul>
         <div className="mt-3 flex justify-end">
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : t("ops.pricing.saveZones")}
           </Button>
         </div>
@@ -278,7 +278,7 @@ function FirmPricing({ firm }: { firm?: Firm }) {
             </Field>
             <p className="text-xs text-muted-foreground sm:col-span-2">{t("ops.pricing.ratesDetail")}</p>
             <div className="flex justify-end sm:col-span-2">
-              <Button type="submit" className="min-h-10" disabled={busy || !changed}>
+              <Button type="submit" className="min-h-11" disabled={busy || !changed}>
                 {busy ? t("common.saving") : t("ops.pricing.saveRates")}
               </Button>
             </div>

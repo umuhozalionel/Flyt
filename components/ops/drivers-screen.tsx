@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Pencil, Plus, Search, Star } from "lucide-react"
+import { ArrowLeft, Ban, Download, Pencil, Plus, Search, Star } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -10,9 +10,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
+import { downloadCsv } from "@/lib/csv"
 import { driverDocumentTypes } from "@/lib/documents"
+import { driversCsv } from "@/lib/exports"
 import { formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { worstDocumentStatus } from "@/lib/ops"
@@ -22,6 +24,7 @@ import { DocumentInputs, DocumentList } from "./document-list"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 export function ApprovalBadge({ approval }: { approval: DriverApproval }) {
   const t = useT()
@@ -33,12 +36,58 @@ export function DriversScreen() {
   const router = useRouter()
   const id = useSearchParams().get("id")
   const { data, error } = useOpsData()
-  const [query, setQuery] = useState("")
+  const { isPlatform, toast } = useOps()
   const [adding, setAdding] = useState(false)
+  const [suspending, setSuspending] = useState<Driver[] | undefined>()
+  const [busy, setBusy] = useState(false)
+  const table = useTable<Driver, { query: string; approval: string; presence: string; firm: string }>({
+    id: "drivers",
+    getId: (driver) => driver.id,
+    sorters: {
+      name: (driver) => driver.name,
+      firm: (driver) => data?.allFirms.find((firm) => firm.id === driver.firmId)?.name,
+      car: (driver) => data?.cars.find((car) => car.id === driver.carId)?.plate,
+      presence: (driver) => driver.status,
+      approval: (driver) => driver.approval,
+      documents: (driver) => worstDocumentStatus(driver.documents),
+      rating: (driver) => driver.rating,
+    },
+    defaultFilters: { query: "", approval: "", presence: "", firm: "" },
+  })
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   if (id) return <DriverDetail driverId={id} data={data} onBack={() => router.push("/ops/drivers")} />
-  const rows = data.drivers.filter((driver) => matches(query, driver.name, driver.phone, data.cars.find((car) => car.id === driver.carId)?.plate, data.allFirms.find((firm) => firm.id === driver.firmId)?.name))
+  const { filters } = table
+  const rows = data.drivers.filter(
+    (driver) =>
+      (!filters.approval || driver.approval === filters.approval) &&
+      (!filters.presence || driver.status === filters.presence) &&
+      (!filters.firm || driver.firmId === filters.firm) &&
+      matches(filters.query, driver.name, driver.phone, data.cars.find((car) => car.id === driver.carId)?.plate, data.allFirms.find((firm) => firm.id === driver.firmId)?.name),
+  )
+  const view = table.view(rows)
+  const csv = (list: Driver[]) => {
+    const csvTable = driversCsv(list, { firms: data.allFirms, cars: data.cars })
+    downloadCsv("flyt-drivers.csv", csvTable.header, csvTable.rows)
+  }
+
+  async function suspendAll(list: Driver[]) {
+    setBusy(true)
+    let done = 0
+    try {
+      for (const driver of list) {
+        await api.setDriverApproval(driver.id, "suspended")
+        done += 1
+      }
+      toast(t("table.suspendDone", { count: done }))
+      table.clearSelection()
+    } catch (caught) {
+      toast(errorText(caught, t("ops.actionFailed")))
+    } finally {
+      setBusy(false)
+      setSuspending(undefined)
+    }
+  }
 
   return (
     <>
@@ -46,32 +95,71 @@ export function DriversScreen() {
         title={t("ops.drivers.title")}
         detail={t("ops.drivers.detail", { count: data.drivers.length })}
         action={
-          <Button className="min-h-10" onClick={() => setAdding(true)} disabled={!data.firms.length}>
+          <Button className="min-h-11" onClick={() => setAdding(true)} disabled={!data.firms.length}>
             <Plus className="size-4" /> {t("ops.drivers.add")}
           </Button>
         }
       />
-      <div className="relative mb-4 max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label={t("ops.drivers.search")} placeholder={t("ops.drivers.search")} className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <SavedFilters table={table} />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Field id="driver-search" label={t("table.search")} className="lg:col-span-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input id="driver-search" type="search" placeholder={t("ops.drivers.search")} className="pl-9" value={filters.query} onChange={table.setFilter("query")} />
+          </div>
+        </Field>
+        <Field id="driver-approval" label={t("ops.drivers.approval")}>
+          <Select id="driver-approval" value={filters.approval} onChange={table.setFilter("approval")}>
+            <option value="">{t("ops.all")}</option>
+            {(["pending", "approved", "suspended"] as const).map((approval) => (
+              <option key={approval} value={approval}>
+                {t(`ops.approval.${approval}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="driver-presence" label={t("ops.drivers.presence")}>
+          <Select id="driver-presence" value={filters.presence} onChange={table.setFilter("presence")}>
+            <option value="">{t("ops.all")}</option>
+            {(["online", "on_trip", "offline"] as const).map((presence) => (
+              <option key={presence} value={presence}>
+                {t(`ops.presence.${presence}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {isPlatform && (
+          <Field id="driver-firm" label={t("ops.drivers.firm")}>
+            <Select id="driver-firm" value={filters.firm} onChange={table.setFilter("firm")}>
+              <option value="">{t("ops.all")}</option>
+              {data.allFirms.map((firm) => (
+                <option key={firm.id} value={firm.id}>
+                  {firm.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
       <Table>
         <THead>
           <tr>
-            <Th>{t("ops.drivers.name")}</Th>
-            <Th>{t("ops.drivers.firm")}</Th>
-            <Th>{t("ops.drivers.car")}</Th>
-            <Th>{t("ops.drivers.presence")}</Th>
-            <Th>{t("ops.drivers.approval")}</Th>
-            <Th>{t("ops.drivers.documents")}</Th>
-            <Th className="text-right">{t("ops.drivers.rating")}</Th>
+            <SelectAllTh ids={view.pageRows.map((driver) => driver.id)} selected={table.selected} onChange={table.setMany} />
+            <SortTh table={table} column="name">{t("ops.drivers.name")}</SortTh>
+            <SortTh table={table} column="firm">{t("ops.drivers.firm")}</SortTh>
+            <SortTh table={table} column="car">{t("ops.drivers.car")}</SortTh>
+            <SortTh table={table} column="presence">{t("ops.drivers.presence")}</SortTh>
+            <SortTh table={table} column="approval">{t("ops.drivers.approval")}</SortTh>
+            <SortTh table={table} column="documents">{t("ops.drivers.documents")}</SortTh>
+            <SortTh table={table} column="rating" className="text-right">{t("ops.drivers.rating")}</SortTh>
           </tr>
         </THead>
         <TBody>
-          {rows.map((driver) => (
+          {view.pageRows.map((driver) => (
             <Tr key={driver.id}>
+              <SelectCell checked={table.selected.has(driver.id)} label={t("table.selectRow", { name: driver.name })} onChange={() => table.toggle(driver.id)} />
               <Td>
-                <Link href={`/ops/drivers?id=${driver.id}`} className="font-semibold hover:underline">
+                <Link href={`/ops/drivers?id=${driver.id}`} className="font-semibold hover:underline py-3 -my-3">
                   {driver.name}
                 </Link>
                 <span className="block text-xs text-muted-foreground">{formatPhone(driver.phone)}</span>
@@ -91,13 +179,44 @@ export function DriversScreen() {
           ))}
           {!rows.length && (
             <tr>
-              <Td colSpan={7} className="py-8 text-center text-muted-foreground">
+              <Td colSpan={8} className="py-8 text-center text-muted-foreground">
                 {t("ops.drivers.none")}
               </Td>
             </tr>
           )}
         </TBody>
       </Table>
+      <Pager page={view.page} pageCount={view.pageCount} total={view.total} onPage={table.setPage} />
+      <BulkBar count={view.picked.length} onClear={table.clearSelection}>
+        <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
+          <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
+        </Button>
+        <Button
+          variant="destructive"
+          className="min-h-11"
+          disabled={busy || !view.picked.some((driver) => driver.approval !== "suspended" && !driver.suspendAfterTrip)}
+          onClick={() => setSuspending(view.picked.filter((driver) => driver.approval !== "suspended" && !driver.suspendAfterTrip))}
+        >
+          <Ban className="size-4" aria-hidden /> {t("table.suspendSelected")}
+        </Button>
+      </BulkBar>
+      {suspending && (
+        <Dialog title={t("table.suspendSelected")} description={t("table.suspendConfirm", { count: suspending.length })} onClose={() => setSuspending(undefined)} closeLabel={t("common.close")}>
+          <ul className="mb-4 max-h-48 overflow-auto text-sm">
+            {suspending.map((driver) => (
+              <li key={driver.id}>{driver.name}</li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" className="min-h-11" onClick={() => setSuspending(undefined)}>
+              {t("table.keep")}
+            </Button>
+            <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void suspendAll(suspending)}>
+              {t("table.suspendSelected")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
       {adding && <AddDriverDialog data={data} onClose={() => setAdding(false)} onAdded={(driver) => router.push(`/ops/drivers?id=${driver.id}`)} />}
     </>
   )
@@ -111,7 +230,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
   const [editing, setEditing] = useState(false)
   const driver = data.drivers.find((item) => item.id === driverId)
   const back = (
-    <Button variant="outline" className="min-h-10" onClick={onBack}>
+    <Button variant="outline" className="min-h-11" onClick={onBack}>
       <ArrowLeft className="size-4" /> {t("ops.drivers.back")}
     </Button>
   )
@@ -140,16 +259,16 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
         detail={firm?.name}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setEditing(true)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>
             {isPlatform && driver.approval !== "approved" && (
-              <Button className="min-h-10" disabled={busy} onClick={() => void setApproval("approved")}>
+              <Button className="min-h-11" disabled={busy} onClick={() => void setApproval("approved")}>
                 {t("ops.drivers.approve")}
               </Button>
             )}
             {driver.approval !== "suspended" && !driver.suspendAfterTrip && (
-              <Button variant="destructive" className="min-h-10" disabled={busy} onClick={() => void setApproval("suspended")}>
+              <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void setApproval("suspended")}>
                 {t("ops.drivers.suspend")}
               </Button>
             )}
@@ -163,8 +282,8 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
           <Facts
             rows={[
               [t("ops.drivers.phone"), formatPhone(driver.phone)],
-              [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline">{firm.name}</Link> : "—"],
-              [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],
+              [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline py-3 -my-3">{firm.name}</Link> : "—"],
+              [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline py-3 -my-3">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],
               [t("ops.drivers.presence"), t(`ops.presence.${driver.status}` as TranslationKey)],
               [t("ops.drivers.zone"), placeName(driver.zone)],
               [
@@ -263,10 +382,10 @@ function AddDriverDialog({ data, onClose, onAdded }: { data: OpsData; onClose: (
         </Field>
         <DocumentInputs idPrefix="driver-doc" types={driverDocumentTypes} values={documents} onChange={(type, value) => setDocuments((current) => ({ ...current, [type]: value }))} />
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : t("ops.drivers.save")}
           </Button>
         </div>
@@ -327,10 +446,10 @@ function EditDriverDialog({ driver, data, onClose }: { driver: Driver; data: Ops
         </Field>
         <p className="text-xs text-muted-foreground sm:col-span-2">{t("edit.driverNote")}</p>
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : t("edit.save")}
           </Button>
         </div>

@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Pencil, Plus } from "lucide-react"
+import { ArrowLeft, Download, Pencil, Plus, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -9,10 +9,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
 import { defaultPlatformFee, platformFeeChoices } from "@/lib/config"
+import { downloadCsv } from "@/lib/csv"
 import { EXPIRY_WARNING_DAYS } from "@/lib/documents"
+import { firmsCsv } from "@/lib/exports"
 import { formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { feesOwed, worstDocumentStatus } from "@/lib/ops"
@@ -20,7 +22,8 @@ import { daysBetween, kigaliDay } from "@/lib/time"
 import type { Firm, FirmStatus, FirmType, PlatformFeePercent } from "@/lib/types"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
-import { Card, Facts, LoadError, Loading, PageHeader } from "./ops-ui"
+import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 function LicenceExpiry({ day }: { day: string }) {
   const t = useT()
@@ -40,9 +43,32 @@ export function FirmsScreen() {
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
   const [adding, setAdding] = useState(false)
+  const table = useTable<Firm, { query: string; status: string; type: string }>({
+    id: "firms",
+    getId: (firm) => firm.id,
+    sorters: {
+      name: (firm) => firm.name,
+      licence: (firm) => firm.ruraLicenceNo,
+      expiry: (firm) => firm.licenceExpiry,
+      status: (firm) => firm.status,
+      fee: (firm) => firm.feePercent,
+      fleet: (firm) => data?.cars.filter((car) => car.firmId === firm.id).length ?? 0,
+      owed: (firm) => (data ? feesOwed(firm, data.trips, data.feeInvoices).total : 0),
+    },
+    defaultFilters: { query: "", status: "", type: "" },
+  })
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   if (id) return <FirmDetail firmId={id} data={data} onBack={() => router.push("/ops/firms")} />
+  const { filters } = table
+  const rows = data.firms.filter(
+    (firm) => (!filters.status || firm.status === filters.status) && (!filters.type || firm.type === filters.type) && matches(filters.query, firm.name, firm.ruraLicenceNo, firm.tin),
+  )
+  const view = table.view(rows)
+  const csv = (list: Firm[]) => {
+    const csvTable = firmsCsv(list)
+    downloadCsv("flyt-firms.csv", csvTable.header, csvTable.rows)
+  }
 
   return (
     <>
@@ -51,29 +77,60 @@ export function FirmsScreen() {
         detail={t("ops.firms.detail")}
         action={
           isPlatform && (
-            <Button className="min-h-10" onClick={() => setAdding(true)}>
+            <Button className="min-h-11" onClick={() => setAdding(true)}>
               <Plus className="size-4" /> {t("ops.firms.add")}
             </Button>
           )
         }
       />
+      <SavedFilters table={table} />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field id="firm-search" label={t("table.search")} className="lg:col-span-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input id="firm-search" type="search" placeholder={t("table.firmSearch")} className="pl-9" value={filters.query} onChange={table.setFilter("query")} />
+          </div>
+        </Field>
+        <Field id="firm-status" label={t("ops.firms.status")}>
+          <Select id="firm-status" value={filters.status} onChange={table.setFilter("status")}>
+            <option value="">{t("ops.all")}</option>
+            {(["active", "pending_licence", "suspended"] as const).map((status) => (
+              <option key={status} value={status}>
+                {t(`ops.firmStatus.${status}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="firm-type" label={t("table.firmType")}>
+          <Select id="firm-type" value={filters.type} onChange={table.setFilter("type")}>
+            <option value="">{t("ops.all")}</option>
+            {(["taxi", "rental"] as const).map((type) => (
+              <option key={type} value={type}>
+                {t(`ops.firmType.${type}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
       <Table>
         <THead>
           <tr>
-            <Th>{t("ops.firms.name")}</Th>
-            <Th>{t("ops.firms.licence")}</Th>
-            <Th>{t("ops.firms.expiry")}</Th>
-            <Th>{t("ops.firms.status")}</Th>
-            <Th className="text-right">{t("ops.firms.fee")}</Th>
-            <Th className="text-right">{t("ops.firms.fleet")}</Th>
-            <Th className="text-right">{t("ops.firms.owed")}</Th>
+            <SelectAllTh ids={view.pageRows.map((firm) => firm.id)} selected={table.selected} onChange={table.setMany} />
+            <SortTh table={table} column="name">{t("ops.firms.name")}</SortTh>
+            <SortTh table={table} column="licence">{t("ops.firms.licence")}</SortTh>
+            <SortTh table={table} column="expiry">{t("ops.firms.expiry")}</SortTh>
+            <SortTh table={table} column="status">{t("ops.firms.status")}</SortTh>
+            <SortTh table={table} column="fee" className="text-right">{t("ops.firms.fee")}</SortTh>
+            <SortTh table={table} column="fleet" className="text-right">{t("ops.firms.fleet")}</SortTh>
+            <SortTh table={table} column="owed" className="text-right">{t("ops.firms.owed")}</SortTh>
           </tr>
         </THead>
         <TBody>
-          {data.firms.map((firm) => (
+          {view.pageRows.map((firm) => (
             <Tr key={firm.id}>
+              <SelectCell checked={table.selected.has(firm.id)} label={t("table.selectRow", { name: firm.name })} onChange={() => table.toggle(firm.id)} />
               <Td>
-                <Link href={`/ops/firms?id=${firm.id}`} className="font-semibold hover:underline">
+                <Link href={`/ops/firms?id=${firm.id}`} className="font-semibold hover:underline py-3 -my-3">
                   {firm.name}
                 </Link>
                 <span className="block text-xs text-muted-foreground">{t(`ops.firmType.${firm.type}` as TranslationKey)}</span>
@@ -90,8 +147,21 @@ export function FirmsScreen() {
               <Td className="text-right font-semibold tabular-nums">{formatMoney(feesOwed(firm, data.trips, data.feeInvoices).total)}</Td>
             </Tr>
           ))}
+          {!rows.length && (
+            <tr>
+              <Td colSpan={8} className="py-8 text-center text-muted-foreground">
+                {t("table.none")}
+              </Td>
+            </tr>
+          )}
         </TBody>
       </Table>
+      <Pager page={view.page} pageCount={view.pageCount} total={view.total} onPage={table.setPage} />
+      <BulkBar count={view.picked.length} onClear={table.clearSelection}>
+        <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
+          <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
+        </Button>
+      </BulkBar>
       {adding && <FirmDialog onClose={() => setAdding(false)} onSaved={(firm) => router.push(`/ops/firms?id=${firm.id}`)} />}
     </>
   )
@@ -108,7 +178,7 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
   const [editing, setEditing] = useState(false)
   const firm = data.firms.find((item) => item.id === firmId)
   const back = (
-    <Button variant="outline" className="min-h-10" onClick={onBack}>
+    <Button variant="outline" className="min-h-11" onClick={onBack}>
       <ArrowLeft className="size-4" /> {t("ops.firms.back")}
     </Button>
   )
@@ -166,7 +236,7 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
             <ul className="divide-y text-sm">
               {cars.map((car) => (
                 <li key={car.id} className="flex items-center gap-2 py-2">
-                  <Link href={`/ops/cars?id=${car.id}`} className="font-medium hover:underline">
+                  <Link href={`/ops/cars?id=${car.id}`} className="font-medium hover:underline py-3 -my-3">
                     {car.plate}
                   </Link>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">
@@ -185,7 +255,7 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
             <ul className="divide-y text-sm">
               {drivers.map((driver) => (
                 <li key={driver.id} className="flex items-center gap-2 py-2">
-                  <Link href={`/ops/drivers?id=${driver.id}`} className="font-medium hover:underline">
+                  <Link href={`/ops/drivers?id=${driver.id}`} className="font-medium hover:underline py-3 -my-3">
                     {driver.name}
                   </Link>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground">{t(`ops.presence.${driver.status}` as TranslationKey)}</span>
@@ -302,10 +372,10 @@ function FirmDialog({ firm: editing, onClose, onSaved }: { firm?: Firm; onClose:
           <Input id="firm-daily" type="number" min={1} step={1} inputMode="numeric" value={form.dailyRate} onChange={set("dailyRate")} />
         </Field>
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : t("ops.firms.save")}
           </Button>
         </div>

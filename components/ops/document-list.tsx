@@ -66,7 +66,7 @@ export function DocumentList({ documents, owner, ownerId }: { documents: Complia
                 <DocumentBadge status={status} />
               </div>
               {doc.hasFile && (
-                <button type="button" className="mt-1 text-xs font-medium text-primary hover:underline" onClick={() => void openFile(doc.type)}>
+                <button type="button" className="mt-1 text-xs font-medium text-primary hover:underline py-3 -my-3" onClick={() => void openFile(doc.type)}>
                   {t("ops.docs.viewFile")}
                 </button>
               )}
@@ -122,10 +122,10 @@ function RejectDialog({ docName, busy, onClose, onConfirm }: { docName: string; 
           </Field>
         )}
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" variant="destructive" className="min-h-10" disabled={busy || !reason}>
+          <Button type="submit" variant="destructive" className="min-h-11" disabled={busy || !reason}>
             {t("ops.docs.reject")}
           </Button>
         </div>

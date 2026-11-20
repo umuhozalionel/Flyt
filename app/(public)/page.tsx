@@ -129,10 +129,10 @@ export default function Page() {
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <span>{t("common.copyright")}</span>
           <div className="flex gap-5">
-            <a href="#terms" className="hover:text-foreground">
+            <a href="#terms" className="py-3 -my-3 hover:text-foreground">
               {t("common.terms")}
             </a>
-            <a href="#privacy" className="hover:text-foreground">
+            <a href="#privacy" className="py-3 -my-3 hover:text-foreground">
               {t("common.privacy")}
             </a>
             <span>{t("start.location")}</span>

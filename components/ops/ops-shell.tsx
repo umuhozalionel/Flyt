@@ -77,7 +77,7 @@ function Sidebar() {
       <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("ops.title")}</p>
       <nav className="mt-6 flex flex-col gap-1 overflow-y-auto" aria-label={t("ops.nav.label")}>
         {items.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={`flex min-h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium ${active(href) ? "bg-primary text-primary-foreground" : "hover:bg-sidebar-accent"}`}>
+          <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={`flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium ${active(href) ? "bg-primary text-primary-foreground" : "hover:bg-sidebar-accent"}`}>
             <Icon className="size-4" /> {t(label)}
           </Link>
         ))}

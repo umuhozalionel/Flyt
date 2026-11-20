@@ -37,7 +37,7 @@ export function DevSignIn({ onSignedIn, toast }: { onSignedIn: () => void | Prom
       <Field id="dev-password" label={t("signin.dev.password")}>
         <Input id="dev-password" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
       </Field>
-      <Button type="submit" variant="outline" className="min-h-10" disabled={busy}>
+      <Button type="submit" variant="outline" className="min-h-11" disabled={busy}>
         {t("signin.dev.submit")}
       </Button>
     </form>

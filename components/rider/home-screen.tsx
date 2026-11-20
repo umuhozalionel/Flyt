@@ -48,7 +48,7 @@ export function HomeScreen(props: {
             <CarFront className="size-5" />
           </span>
           <span className="flex-1">
-            <span className="block text-xs opacity-80">{activeTrip.status === "requested" ? t("rider.home.findingRide") : t("rider.home.activeRide")}</span>
+            <span className="block text-xs opacity-95">{activeTrip.status === "requested" ? t("rider.home.findingRide") : t("rider.home.activeRide")}</span>
             <span className="font-semibold">{t("common.route", { from: placeName(activeTrip.pickup), to: placeName(activeTrip.dropoff) })}</span>
           </span>
           <ArrowRight className="size-5" />
@@ -84,7 +84,7 @@ export function HomeScreen(props: {
       <section className="px-5 pt-6">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{t("rider.home.recentTrips")}</h2>
-          <button onClick={props.onSeeAll} className="text-sm font-semibold text-primary">
+          <button onClick={props.onSeeAll} className="-mr-2 min-h-11 px-2 text-sm font-semibold text-primary">
             {t("rider.home.seeAll")}
           </button>
         </div>

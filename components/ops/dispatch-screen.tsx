@@ -1,11 +1,13 @@
 "use client"
 
-import { Clock3, Heart, Home, MapPin, Star, UserRound } from "lucide-react"
+import { Clock3, Heart, Home, Keyboard, MapPin, Star, UserRound } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useCallback, useEffect, useState } from "react"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dialog } from "@/components/ui/dialog"
 import * as api from "@/lib/api"
 import { demoAutoDispatch } from "@/lib/config"
 import { formatDate, formatMoney, formatTime } from "@/lib/format"
@@ -22,6 +24,45 @@ import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { CancelTripDialog, LoadError, Loading, PageHeader } from "./ops-ui"
 
+/** Phase 11: Dispatch keyboard shortcuts. They act on the focused trip card and never while typing or in a dialog. */
+export const dispatchShortcuts = [
+  ["j", "ops.shortcuts.next"],
+  ["k", "ops.shortcuts.previous"],
+  ["1 2 3", "ops.shortcuts.assign"],
+  ["r", "ops.shortcuts.reassign"],
+  ["o", "ops.shortcuts.open"],
+  ["c", "ops.shortcuts.cancel"],
+  ["?", "ops.shortcuts.help"],
+] as const
+
+function useDispatchKeys(onHelp: () => void, onOpen: (tripId: string) => void) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return
+      const target = event.target as HTMLElement | null
+      if (target?.closest("input, select, textarea, [contenteditable='true']") || document.querySelector("[role='dialog']")) return
+      const cards = [...document.querySelectorAll<HTMLElement>("[data-trip-card]")]
+      const current = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-trip-card]") ?? undefined
+      const index = current ? cards.indexOf(current) : -1
+      const click = (selector: string) => current?.querySelector<HTMLButtonElement>(selector)?.click()
+      const key = event.key
+      if (key === "?") onHelp()
+      else if (key === "j" || key === "k") {
+        if (!cards.length) return
+        const next = key === "j" ? Math.min(cards.length - 1, index + 1) : Math.max(0, index < 0 ? 0 : index - 1)
+        cards[next].focus()
+        cards[next].scrollIntoView({ block: "nearest" })
+      } else if (["1", "2", "3"].includes(key)) click(`[data-assign="${key}"]`)
+      else if (key === "r") click("[data-reassign]")
+      else if (key === "c") click("[data-cancel]")
+      else if (key === "o" && current?.dataset.tripCard) onOpen(current.dataset.tripCard)
+      else return
+      event.preventDefault()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [onHelp, onOpen])
+}
 
 export function DispatchScreen() {
   const t = useT()
@@ -36,6 +77,11 @@ export function DispatchScreen() {
   const [cancelling, setCancelling] = useState<string>()
   const [reassigning, setReassigning] = useState<string>()
   const [auto, setAuto] = useAutoDispatch()
+  const router = useRouter()
+  const [help, setHelp] = useState(false)
+  const openHelp = useCallback(() => setHelp(true), [])
+  const openTrip = useCallback((tripId: string) => router.push(`/ops/trips?id=${tripId}`), [router])
+  useDispatchKeys(openHelp, openTrip)
 
   // An offer past its 20 seconds is expired on the next read, which sends the trip back to the queue.
   const overdue = data?.offers.some((offer) => offer.status === "pending" && Date.parse(offer.expiresAt) <= now)
@@ -97,12 +143,17 @@ export function DispatchScreen() {
         title={t("ops.dispatch.title")}
         detail={t("ops.dispatch.detail")}
         action={
-          demoAutoDispatch ? (
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
-              {t("ops.dispatch.autoDemo")}
-            </label>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="min-h-11" onClick={() => setHelp(true)} aria-keyshortcuts="?">
+              <Keyboard className="size-4" aria-hidden /> {t("ops.shortcuts.title")}
+            </Button>
+            {demoAutoDispatch && (
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-sm">
+                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
+                {t("ops.dispatch.autoDemo")}
+              </label>
+            )}
+          </div>
         }
       />
       {demoAutoDispatch && auto && <p className="-mt-2 mb-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{t("ops.dispatch.autoOnNote")}</p>}
@@ -127,6 +178,24 @@ export function DispatchScreen() {
           onClose={() => setCancelling(undefined)}
           onConfirm={(reason) => void run(`${cancelling}-cancel`, () => api.cancelTrip(cancelling, "ops", reason), t("ops.dispatch.cancelled", { id: cancelling })).then((ok) => ok && setCancelling(undefined))}
         />
+      )}
+      {help && (
+        <Dialog title={t("ops.shortcuts.title")} description={t("ops.shortcuts.detail")} onClose={() => setHelp(false)} closeLabel={t("common.close")}>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            {dispatchShortcuts.map(([keys, label]) => (
+              <div key={keys} className="contents">
+                <dt>
+                  {keys.split(" ").map((key) => (
+                    <kbd key={key} className="mr-1 inline-grid min-w-7 place-items-center rounded-md border bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold">
+                      {key}
+                    </kbd>
+                  ))}
+                </dt>
+                <dd className="text-muted-foreground">{t(label)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Dialog>
       )}
     </>
   )
@@ -172,9 +241,15 @@ function DispatchCard(props: {
   const suggestions = showSuggestions ? suggestDrivers(trip, data.drivers, data.cars, data.allFirms, { firmId: props.scopeFirm }, 3, props.extras) : []
 
   return (
-    <article className="rounded-2xl border bg-card p-4" aria-label={t("ops.dispatch.tripLabel", { id: trip.id })}>
+    <article
+      data-trip-card={trip.id}
+      tabIndex={0}
+      className="rounded-2xl border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      aria-label={t("ops.dispatch.tripLabel", { id: trip.id })}
+      aria-keyshortcuts="j k 1 2 3 r o c"
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={`/ops/trips?id=${trip.id}`} className="font-semibold hover:underline">
+        <Link href={`/ops/trips?id=${trip.id}`} className="font-semibold hover:underline py-3 -my-3">
           {trip.id}
         </Link>
         <Badge variant="outline">{t(`tripType.${trip.type}` as TranslationKey)}</Badge>
@@ -245,7 +320,7 @@ function DispatchCard(props: {
                       </span>
                     )}
                   </span>
-                  <Button className="min-h-10 min-w-24" variant={index === 0 ? "default" : "outline"} disabled={!!props.busy} onClick={() => props.onAssign(row.driver.id)}>
+                  <Button className="min-h-11 min-w-24" variant={index === 0 ? "default" : "outline"} disabled={!!props.busy} onClick={() => props.onAssign(row.driver.id)} data-assign={index + 1} aria-keyshortcuts={String(index + 1)}>
                     {props.busy === `${trip.id}-${row.driver.id}` ? t("common.saving") : t(needsDriver ? "ops.dispatch.assign" : "ops.dispatch.reassignTo")}
                   </Button>
                 </li>
@@ -259,16 +334,16 @@ function DispatchCard(props: {
       {needsDriver && !props.canAssign && <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-muted-foreground">{t("ops.dispatch.openQueueNote")}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         {reassignableStatuses.includes(trip.status) && (props.canAssign || driver?.firmId === props.scopeFirm) && (
-          <Button variant="outline" className="min-h-10" disabled={!!props.busy} onClick={props.onReassignToggle} aria-expanded={props.reassigning}>
+          <Button variant="outline" className="min-h-11" disabled={!!props.busy} onClick={props.onReassignToggle} aria-expanded={props.reassigning} data-reassign aria-keyshortcuts="r">
             {props.reassigning ? t("ops.dispatch.hideReassign") : t("ops.dispatch.reassign")}
           </Button>
         )}
         {props.demo && offer && (
-          <Button variant="secondary" className="min-h-10" disabled={!!props.busy} onClick={() => props.onDemoAccept(offer.id)}>
+          <Button variant="secondary" className="min-h-11" disabled={!!props.busy} onClick={() => props.onDemoAccept(offer.id)}>
             {t("ops.dispatch.demoAccept")}
           </Button>
         )}
-        <Button variant="ghost" className="ml-auto min-h-10 text-destructive" disabled={!!props.busy} onClick={props.onCancel}>
+        <Button variant="ghost" className="ml-auto min-h-11 text-destructive" disabled={!!props.busy} onClick={props.onCancel} data-cancel aria-keyshortcuts="c">
           {t("ops.dispatch.cancel")}
         </Button>
       </div>

@@ -27,7 +27,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
   const { isPlatform } = useOps()
   const trip = data.trips.find((item) => item.id === tripId)
   const back = (
-    <Button variant="outline" className="min-h-10" onClick={onBack}>
+    <Button variant="outline" className="min-h-11" onClick={onBack}>
       <ArrowLeft className="size-4" /> {t("ops.trips.back")}
     </Button>
   )
@@ -52,8 +52,8 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
                 [t("ops.trips.rider"), rider ? `${rider.name} · ${formatPhone(rider.phone)}` : trip.riderId],
                 [t("ops.trips.company"), company?.name ?? "—"],
                 [t("ops.trips.firm"), firm ? `${firm.name} · ${firm.ruraLicenceNo}` : "—"],
-                [t("ops.trips.driver"), driver ? <Link href={`/ops/drivers?id=${driver.id}`} className="text-primary hover:underline">{driver.name}</Link> : "—"],
-                [t("ops.trips.car"), car ? <Link href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline">{`${car.plate} · ${car.colour} ${car.make} ${car.model}`}</Link> : "—"],
+                [t("ops.trips.driver"), driver ? <Link href={`/ops/drivers?id=${driver.id}`} className="text-primary hover:underline py-3 -my-3">{driver.name}</Link> : "—"],
+                [t("ops.trips.car"), car ? <Link href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline py-3 -my-3">{`${car.plate} · ${car.colour} ${car.make} ${car.model}`}</Link> : "—"],
                 [t("ops.trips.distance"), hire ? t(trip.type === "hourly" ? "ops.trips.hours" : "ops.trips.days", { count: trip.hireQuantity ?? 1 }) : t("common.km", { km: trip.distanceKm })],
                 [t("ops.trips.plan"), trip.planName],
                 ...(trip.commuteRouteId ? ([[t("ops.trips.route"), trip.commuteRouteId]] as [string, string][]) : []),
@@ -212,10 +212,10 @@ function FareCorrections({ trip, canCorrect }: { trip: Trip; canCorrect: boolean
               <Input id="correct-reason" required maxLength={200} value={reason} onChange={(event) => setReason(event.target.value)} />
             </Field>
             <div className="mt-2 flex justify-end gap-2">
-              <Button type="button" variant="outline" className="min-h-10" onClick={() => setOpen(false)}>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setOpen(false)}>
                 {t("ops.form.cancel")}
               </Button>
-              <Button type="submit" className="min-h-10" disabled={busy || !reason.trim() || fare.trim() === "" || Number(fare) === trip.fare}>
+              <Button type="submit" className="min-h-11" disabled={busy || !reason.trim() || fare.trim() === "" || Number(fare) === trip.fare}>
                 {busy ? t("common.saving") : t("ops.trips.correctSave")}
               </Button>
             </div>

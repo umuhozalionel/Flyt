@@ -2,6 +2,18 @@
 
 Newest first. Dates are in Kigali time.
 
+## Phase 11: look, feel and accessibility (2026-11-20)
+
+- **Brand colours** in light and dark are now design tokens, with a darker Flyt green so white text on it passes WCAG AA (was 4.1:1, now 5.3:1). Grey text, red and new success and warning colours pass too.
+- **Tap targets** of 44 px everywhere (buttons, fields, links in text, tick boxes, dialog close).
+- **Accessibility**: the axe scan (WCAG 2.2 AA) found 4 kinds of issue on 24 screens before; it finds none now. Dialogs keep focus inside and return it when they close.
+- **Ops tables** (Trips, Drivers, Cars, Riders, Firms, Companies): sort by any column, pages of 25, search and filters on every table, saved filters, tick rows for a CSV of just those rows, and "Suspend selected" for drivers.
+- **Dispatch keyboard shortcuts** (j, k, 1 2 3, r, o, c, ?), with a visible focus ring and a help window.
+- **Longer French and Kinyarwanda labels**: no screen overflows at 360 px with all text 40% longer.
+- **Speed**: the map library now loads after the screen has painted. Lighthouse mobile: start page 94, driver 95, Ops 72 to 75, rider 64 to 67 (most of the rider time is the app's own code and in-browser sample data). Accessibility 100 and SEO 100 on every page checked.
+- **Screenshots**: before and after of every main screen, with the scan reports.
+- **Tests**: 6 new unit tests (`tests/phase11.test.ts`): sorting, and the CSV of selected rows (riders' names and phones never in it).
+
 ## Phase 10: live driver GPS (2026-11-20)
 
 - **Driver app** shares the phone's position about every 10 seconds while online or on a trip, and says that in the browser sharing needs Flyt open. Going offline stops it and deletes the last position.

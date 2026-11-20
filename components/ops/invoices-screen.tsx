@@ -125,7 +125,7 @@ export function InvoicesScreen() {
             <Field id="invoice-run" label={t("ops.invoices.runPeriod")}>
               <Input id="invoice-run" type="month" required max={kigaliMonth()} value={runPeriod} onChange={(event) => setRunPeriod(event.target.value)} />
             </Field>
-            <Button type="submit" className="min-h-10" disabled={busy}>
+            <Button type="submit" className="min-h-11" disabled={busy}>
               {t("ops.invoices.generate")}
             </Button>
           </form>

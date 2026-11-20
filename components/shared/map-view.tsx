@@ -134,7 +134,13 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
     let cancelled = false
     let timer = 0
     const markers = carMarkers.current
-    void import("maplibre-gl")
+    // Phase 11: the map library is large. Load it once the screen has painted, so the booking sheet shows first.
+    const afterPaint = new Promise<void>((resolve) => {
+      if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(() => resolve(), { timeout: 1200 })
+      else setTimeout(resolve, 200)
+    })
+    void afterPaint
+      .then(() => import("maplibre-gl"))
       .then((lib) => {
         if (cancelled || !holder.current) return
         libRef.current = lib

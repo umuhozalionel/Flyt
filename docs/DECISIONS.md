@@ -157,3 +157,10 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - Route points start when the driver sets off to the pickup and end at drop-off. A last position not updated for a day is also deleted.
 - Riders see the driver's live position from assignment to drop-off of their own trip (the same window as the driver card).
 - The road factor is rounded to two decimals and must be 1.0 to 2.0. Fares never use GPS.
+
+**Phase 11 choices (Claude, within the approved plan)**
+- Flyt green is a little darker (`oklch(0.5 0.14 159)`) so white text on buttons passes WCAG AA. Dark mode keeps the lighter green.
+- Saved filters are kept per browser, not in the database (no data model change).
+- Bulk actions are only CSV of the ticked rows, and on Drivers "Suspend selected" with a confirm step. Approving in bulk is left out: each approval needs its documents checked.
+- Dispatch shortcuts act only on the trip that has focus, so one key never acts on a trip nobody looked at.
+- Lighthouse was run locally on sample data. The rider page's score is held back by the app's own JavaScript; a big gain needs data loaded on the server, which the planned Vite + Capacitor port rules out. Left as is.

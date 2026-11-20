@@ -50,7 +50,7 @@ export function RouteCard({ route, riders, trips, companyName, riderHref, action
           {members.map((rider) => (
             <li key={rider.id} className="rounded-full border px-3 py-1">
               {riderHref ? (
-                <Link href={riderHref(rider.id)} className="hover:underline">
+                <Link href={riderHref(rider.id)} className="hover:underline py-3 -my-3">
                   {rider.name}
                 </Link>
               ) : (

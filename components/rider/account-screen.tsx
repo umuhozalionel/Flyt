@@ -79,7 +79,7 @@ export function AccountScreen(props: {
         <label className="flex min-h-14 items-center gap-3 px-4">
           <Globe2 className="size-4 text-muted-foreground" />
           <span className="flex-1 text-sm font-medium">{t("rider.account.languageLabel")}</span>
-          <select aria-label={t("rider.account.languageLabel")} value={rider.language} onChange={(event) => props.onLanguage(event.target.value as Language)} className="min-h-10 rounded-lg border bg-background px-2 text-sm">
+          <select aria-label={t("rider.account.languageLabel")} value={rider.language} onChange={(event) => props.onLanguage(event.target.value as Language)} className="min-h-11 rounded-lg border bg-background px-2 text-sm">
             {languages.map((language) => (
               <option key={language.id} value={language.id}>
                 {language.label}

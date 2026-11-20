@@ -70,10 +70,10 @@ export function NotificationBell({ viewer, portalLink, className = "" }: { viewe
           ) : (
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" className="min-h-10" disabled={!unread.length} onClick={() => void api.markNotificationsRead(viewer)}>
+                <Button variant="outline" className="min-h-11" disabled={!unread.length} onClick={() => void api.markNotificationsRead(viewer)}>
                   <Check className="size-4" /> {t("notify.markAll")}
                 </Button>
-                <Button variant="ghost" className="ml-auto min-h-10" onClick={() => setSettings(true)}>
+                <Button variant="ghost" className="ml-auto min-h-11" onClick={() => setSettings(true)}>
                   {t("notify.settings")}
                 </Button>
               </div>

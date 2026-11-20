@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Pencil, Plus, Search } from "lucide-react"
+import { ArrowLeft, Download, Pencil, Plus, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -10,9 +10,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
+import { downloadCsv } from "@/lib/csv"
 import { carDocumentTypes, documentStatus } from "@/lib/documents"
+import { carsCsv } from "@/lib/exports"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { placeName, places } from "@/lib/places"
 import type { Car, CarAvailability, DocumentType, PlaceId } from "@/lib/types"
@@ -20,6 +22,7 @@ import { DocumentInputs, DocumentList } from "./document-list"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 function AvailabilityBadge({ availability }: { availability: CarAvailability }) {
   const t = useT()
@@ -42,12 +45,39 @@ export function CarsScreen() {
   const router = useRouter()
   const id = useSearchParams().get("id")
   const { data, error } = useOpsData()
-  const [query, setQuery] = useState("")
+  const { isPlatform } = useOps()
   const [adding, setAdding] = useState(false)
+  const docExpiry = (car: Car, type: DocumentType) => car.documents.find((item) => item.type === type)?.expiryDate
+  const table = useTable<Car, { query: string; availability: string; power: string; firm: string }>({
+    id: "cars",
+    getId: (car) => car.id,
+    sorters: {
+      plate: (car) => car.plate,
+      car: (car) => `${car.make} ${car.model}`,
+      firm: (car) => data?.allFirms.find((firm) => firm.id === car.firmId)?.name,
+      power: (car) => car.power,
+      availability: (car) => car.availability,
+      inspection: (car) => docExpiry(car, "inspection"),
+      insurance: (car) => docExpiry(car, "insurance"),
+    },
+    defaultFilters: { query: "", availability: "", power: "", firm: "" },
+  })
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   if (id) return <CarDetail carId={id} data={data} onBack={() => router.push("/ops/cars")} />
-  const rows = data.cars.filter((car) => matches(query, car.plate, car.make, car.model, data.allFirms.find((firm) => firm.id === car.firmId)?.name))
+  const { filters } = table
+  const rows = data.cars.filter(
+    (car) =>
+      (!filters.availability || car.availability === filters.availability) &&
+      (!filters.power || car.power === filters.power) &&
+      (!filters.firm || car.firmId === filters.firm) &&
+      matches(filters.query, car.plate, car.make, car.model, data.allFirms.find((firm) => firm.id === car.firmId)?.name),
+  )
+  const view = table.view(rows)
+  const csv = (list: Car[]) => {
+    const csvTable = carsCsv(list, data.allFirms)
+    downloadCsv("flyt-cars.csv", csvTable.header, csvTable.rows)
+  }
 
   return (
     <>
@@ -55,32 +85,71 @@ export function CarsScreen() {
         title={t("ops.cars.title")}
         detail={t("ops.cars.detail", { count: data.cars.length, electric: data.cars.filter((car) => car.power === "electric").length })}
         action={
-          <Button className="min-h-10" onClick={() => setAdding(true)} disabled={!data.firms.length}>
+          <Button className="min-h-11" onClick={() => setAdding(true)} disabled={!data.firms.length}>
             <Plus className="size-4" /> {t("ops.cars.add")}
           </Button>
         }
       />
-      <div className="relative mb-4 max-w-sm">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input type="search" aria-label={t("ops.cars.search")} placeholder={t("ops.cars.search")} className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} />
+      <SavedFilters table={table} />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Field id="car-search" label={t("table.search")} className="lg:col-span-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input id="car-search" type="search" placeholder={t("ops.cars.search")} className="pl-9" value={filters.query} onChange={table.setFilter("query")} />
+          </div>
+        </Field>
+        <Field id="car-availability" label={t("ops.cars.availability")}>
+          <Select id="car-availability" value={filters.availability} onChange={table.setFilter("availability")}>
+            <option value="">{t("ops.all")}</option>
+            {(["available", "in_use", "out_of_service"] as const).map((availability) => (
+              <option key={availability} value={availability}>
+                {t(`ops.availability.${availability}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="car-power" label={t("ops.cars.power")}>
+          <Select id="car-power" value={filters.power} onChange={table.setFilter("power")}>
+            <option value="">{t("ops.all")}</option>
+            {(["electric", "fuel"] as const).map((power) => (
+              <option key={power} value={power}>
+                {t(`ops.power.${power}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {isPlatform && (
+          <Field id="car-firm" label={t("ops.cars.firm")}>
+            <Select id="car-firm" value={filters.firm} onChange={table.setFilter("firm")}>
+              <option value="">{t("ops.all")}</option>
+              {data.allFirms.map((firm) => (
+                <option key={firm.id} value={firm.id}>
+                  {firm.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
       <Table>
         <THead>
           <tr>
-            <Th>{t("ops.cars.plate")}</Th>
-            <Th>{t("ops.cars.car")}</Th>
-            <Th>{t("ops.cars.firm")}</Th>
-            <Th>{t("ops.cars.power")}</Th>
-            <Th>{t("ops.cars.availability")}</Th>
-            <Th>{t("doc.inspection")}</Th>
-            <Th>{t("doc.insurance")}</Th>
+            <SelectAllTh ids={view.pageRows.map((car) => car.id)} selected={table.selected} onChange={table.setMany} />
+            <SortTh table={table} column="plate">{t("ops.cars.plate")}</SortTh>
+            <SortTh table={table} column="car">{t("ops.cars.car")}</SortTh>
+            <SortTh table={table} column="firm">{t("ops.cars.firm")}</SortTh>
+            <SortTh table={table} column="power">{t("ops.cars.power")}</SortTh>
+            <SortTh table={table} column="availability">{t("ops.cars.availability")}</SortTh>
+            <SortTh table={table} column="inspection">{t("doc.inspection")}</SortTh>
+            <SortTh table={table} column="insurance">{t("doc.insurance")}</SortTh>
           </tr>
         </THead>
         <TBody>
-          {rows.map((car) => (
+          {view.pageRows.map((car) => (
             <Tr key={car.id}>
+              <SelectCell checked={table.selected.has(car.id)} label={t("table.selectRow", { name: car.plate })} onChange={() => table.toggle(car.id)} />
               <Td>
-                <Link href={`/ops/cars?id=${car.id}`} className="font-semibold hover:underline">
+                <Link href={`/ops/cars?id=${car.id}`} className="font-semibold hover:underline py-3 -my-3">
                   {car.plate}
                 </Link>
               </Td>
@@ -103,13 +172,19 @@ export function CarsScreen() {
           ))}
           {!rows.length && (
             <tr>
-              <Td colSpan={7} className="py-8 text-center text-muted-foreground">
+              <Td colSpan={8} className="py-8 text-center text-muted-foreground">
                 {t("ops.cars.none")}
               </Td>
             </tr>
           )}
         </TBody>
       </Table>
+      <Pager page={view.page} pageCount={view.pageCount} total={view.total} onPage={table.setPage} />
+      <BulkBar count={view.picked.length} onClear={table.clearSelection}>
+        <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
+          <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
+        </Button>
+      </BulkBar>
       {adding && <CarDialog data={data} onClose={() => setAdding(false)} onSaved={(car) => router.push(`/ops/cars?id=${car.id}`)} />}
     </>
   )
@@ -121,7 +196,7 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
   const [editing, setEditing] = useState(false)
   const car = data.cars.find((item) => item.id === carId)
   const back = (
-    <Button variant="outline" className="min-h-10" onClick={onBack}>
+    <Button variant="outline" className="min-h-11" onClick={onBack}>
       <ArrowLeft className="size-4" /> {t("ops.cars.back")}
     </Button>
   )
@@ -136,7 +211,7 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
         detail={`${car.colour} ${car.make} ${car.model}`}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setEditing(true)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>
             {back}
@@ -154,8 +229,8 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
               [t("ops.cars.year"), String(car.year)],
               [t("ops.cars.seats"), String(car.seats)],
               [t("ops.cars.power"), t(`ops.power.${car.power}` as TranslationKey)],
-              [t("ops.cars.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline">{firm.name}</Link> : "—"],
-              [t("ops.cars.driver"), driver ? <Link key="d" href={`/ops/drivers?id=${driver.id}`} className="text-primary hover:underline">{driver.name}</Link> : "—"],
+              [t("ops.cars.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline py-3 -my-3">{firm.name}</Link> : "—"],
+              [t("ops.cars.driver"), driver ? <Link key="d" href={`/ops/drivers?id=${driver.id}`} className="text-primary hover:underline py-3 -my-3">{driver.name}</Link> : "—"],
               [t("ops.drivers.zone"), placeName(car.zone)],
             ]}
           />
@@ -274,10 +349,10 @@ function CarDialog({ car: editing, data, onClose, onSaved }: { car?: Car; data: 
           <DocumentInputs idPrefix="car-doc" types={carDocumentTypes} values={documents} onChange={(type, value) => setDocuments((current) => ({ ...current, [type]: value }))} />
         )}
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : editing ? t("edit.save") : t("ops.cars.save")}
           </Button>
         </div>

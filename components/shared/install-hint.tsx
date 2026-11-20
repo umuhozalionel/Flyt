@@ -72,7 +72,7 @@ export function InstallHint() {
       </span>
       {prompt && !ios && (
         <button
-          className="flex min-h-10 items-center gap-1 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground"
+          className="flex min-h-11 items-center gap-1 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground"
           onClick={() => {
             void prompt.prompt()
             void prompt.userChoice.finally(dismiss)

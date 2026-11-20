@@ -84,7 +84,7 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
         {trip && (
           <>
             {" · "}
-            <Link href={`/ops/trips?id=${trip.id}`} className="font-medium text-foreground hover:underline">
+            <Link href={`/ops/trips?id=${trip.id}`} className="font-medium text-foreground hover:underline py-3 -my-3">
               {t("ops.incidents.trip", { id: trip.id })}
             </Link>
             {rider && ` · ${rider.name}`}
@@ -154,7 +154,7 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
               </Select>
             </>
           )}
-          <Button type="submit" className="min-h-10" disabled={busy || !note.trim()}>
+          <Button type="submit" className="min-h-11" disabled={busy || !note.trim()}>
             {t("ops.incidents.saveNote")}
           </Button>
         </div>

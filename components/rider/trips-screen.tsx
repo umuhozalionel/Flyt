@@ -30,7 +30,7 @@ export function TripsScreen({ trips, onOpen, onBook }: { trips?: Trip[]; onOpen:
       <h1 className="text-2xl font-semibold">{t("rider.trips.title")}</h1>
       <div role="tablist" aria-label={t("rider.trips.title")} className="mt-4 grid grid-cols-3 gap-1 rounded-xl bg-secondary p-1">
         {tabs.map((item) => (
-          <button key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`min-h-10 rounded-lg text-sm font-medium ${tab === item.id ? "bg-background shadow-sm" : "text-muted-foreground"}`}>
+          <button key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`min-h-11 rounded-lg text-sm font-medium ${tab === item.id ? "bg-background shadow-sm" : "text-muted-foreground"}`}>
             {t(item.label)}
             {trips && <span className="ml-1 text-xs text-muted-foreground">{trips.filter((trip) => tripTab(trip) === item.id).length}</span>}
           </button>

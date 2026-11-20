@@ -47,10 +47,10 @@ export function CompanyStaff() {
         detail={t("company.staff.detail", { count: data.staff.length, total: data.company.staffCount })}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setDialog("invite")}>
+            <Button variant="outline" className="min-h-11" onClick={() => setDialog("invite")}>
               <MessageSquareText className="size-4" /> {t("company.staff.invite")}
             </Button>
-            <Button className="min-h-10" onClick={() => setDialog("add")}>
+            <Button className="min-h-11" onClick={() => setDialog("add")}>
               <Plus className="size-4" /> {t("company.staff.add")}
             </Button>
           </div>
@@ -101,10 +101,10 @@ export function CompanyStaff() {
       {removing && (
         <Dialog title={t("company.staff.removeTitle", { name: removing.name })} description={t("company.staff.removeDetail")} onClose={() => setRemoving(undefined)} closeLabel={t("common.close")}>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setRemoving(undefined)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setRemoving(undefined)}>
               {t("ops.form.cancel")}
             </Button>
-            <Button variant="destructive" className="min-h-10" disabled={busy} onClick={() => void remove(removing)}>
+            <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void remove(removing)}>
               {t("company.staff.remove")}
             </Button>
           </div>
@@ -141,10 +141,10 @@ function AddStaffDialog({ companyId, onClose }: { companyId: string; onClose: ()
           <Input id="staff-name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
         </Field>
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : t("company.staff.save")}
           </Button>
         </div>
@@ -170,7 +170,7 @@ function InviteDialog({ companyName, joinCode, onClose }: { companyName: string;
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
-            className="min-h-10"
+            className="min-h-11"
             onClick={() =>
               void navigator.clipboard
                 ?.writeText(text)
@@ -181,11 +181,11 @@ function InviteDialog({ companyName, joinCode, onClose }: { companyName: string;
             <Copy className="size-4" /> {t("company.staff.copy")}
           </Button>
           {smsHref ? (
-            <a href={smsHref} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground">
+            <a href={smsHref} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground">
               <MessageSquareText className="size-4" /> {t("company.staff.openSms")}
             </a>
           ) : (
-            <Button className="min-h-10" disabled>
+            <Button className="min-h-11" disabled>
               <MessageSquareText className="size-4" /> {t("company.staff.openSms")}
             </Button>
           )}

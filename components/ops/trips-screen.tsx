@@ -2,11 +2,10 @@
 
 import { Download, Search } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useState } from "react"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/input"
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
 import { downloadCsv } from "@/lib/csv"
 import { tripsCsv } from "@/lib/exports"
 import { formatDate, formatMoney } from "@/lib/format"
@@ -14,10 +13,11 @@ import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripDay } from "@/lib/ops"
 import { kigaliDay } from "@/lib/time"
 import { placeName } from "@/lib/places"
-import type { TripStatus, TripType } from "@/lib/types"
+import type { Trip, TripStatus, TripType } from "@/lib/types"
 import { useOps } from "./ops-context"
 import { useOpsData } from "./ops-data"
 import { LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 import { TripDetail } from "./trip-detail"
 
 const statuses: TripStatus[] = ["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress", "completed", "cancelled_by_rider", "cancelled_by_driver", "no_driver_found"]
@@ -29,8 +29,23 @@ export function TripsScreen() {
   const id = useSearchParams().get("id")
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
-  const [filters, setFilters] = useState({ day: "", status: "", type: "", firm: "", company: "", query: "" })
-  const set = (key: keyof typeof filters) => (event: { target: { value: string } }) => setFilters((current) => ({ ...current, [key]: event.target.value }))
+  const table = useTable<Trip, { day: string; status: string; type: string; firm: string; company: string; query: string }>({
+    id: "trips",
+    getId: (trip) => trip.id,
+    sorters: {
+      trip: (trip) => trip.id,
+      when: (trip) => trip.scheduledFor ?? trip.createdAt,
+      route: (trip) => `${placeName(trip.pickup)} ${placeName(trip.dropoff)}`,
+      rider: (trip) => data?.riders.find((item) => item.id === trip.riderId)?.name,
+      driver: (trip) => data?.drivers.find((item) => item.id === trip.driverId)?.name,
+      status: (trip) => trip.status,
+      fare: (trip) => trip.fare,
+    },
+    defaultSort: { column: "when", dir: "desc" },
+    defaultFilters: { day: "", status: "", type: "", firm: "", company: "", query: "" },
+  })
+  const { filters } = table
+  const set = table.setFilter
 
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
@@ -50,6 +65,11 @@ export function TripsScreen() {
     )
   })
   const total = rows.reduce((sum, trip) => sum + trip.fare, 0)
+  const view = table.view(rows)
+  const csv = (list: Trip[]) => {
+    const csvTable = tripsCsv(list, data)
+    downloadCsv(`flyt-trips-${filters.day || kigaliDay()}.csv`, csvTable.header, csvTable.rows)
+  }
 
   return (
     <>
@@ -61,15 +81,13 @@ export function TripsScreen() {
             variant="outline"
             className="min-h-11"
             disabled={!rows.length}
-            onClick={() => {
-              const table = tripsCsv(rows, data)
-              downloadCsv(`flyt-trips-${filters.day || kigaliDay()}.csv`, table.header, table.rows)
-            }}
+            onClick={() => csv(view.sorted)}
           >
             <Download className="size-4" aria-hidden /> {t("csv.download")}
           </Button>
         }
       />
+      <SavedFilters table={table} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Field id="trip-search" label={t("ops.trips.search")} className="lg:col-span-2">
           <div className="relative">
@@ -127,20 +145,22 @@ export function TripsScreen() {
       <Table>
         <THead>
           <tr>
-            <Th>{t("ops.trips.trip")}</Th>
-            <Th>{t("ops.trips.when")}</Th>
-            <Th>{t("ops.trips.route")}</Th>
-            <Th>{t("ops.trips.rider")}</Th>
-            <Th>{t("ops.trips.driver")}</Th>
-            <Th>{t("ops.trips.status")}</Th>
-            <Th className="text-right">{t("ops.trips.fare")}</Th>
+            <SelectAllTh ids={view.pageRows.map((trip) => trip.id)} selected={table.selected} onChange={table.setMany} />
+            <SortTh table={table} column="trip">{t("ops.trips.trip")}</SortTh>
+            <SortTh table={table} column="when">{t("ops.trips.when")}</SortTh>
+            <SortTh table={table} column="route">{t("ops.trips.route")}</SortTh>
+            <SortTh table={table} column="rider">{t("ops.trips.rider")}</SortTh>
+            <SortTh table={table} column="driver">{t("ops.trips.driver")}</SortTh>
+            <SortTh table={table} column="status">{t("ops.trips.status")}</SortTh>
+            <SortTh table={table} column="fare" className="text-right">{t("ops.trips.fare")}</SortTh>
           </tr>
         </THead>
         <TBody>
-          {rows.map((trip) => (
+          {view.pageRows.map((trip) => (
             <Tr key={trip.id} className="cursor-pointer" onClick={() => router.push(`/ops/trips?id=${trip.id}`)}>
+              <SelectCell checked={table.selected.has(trip.id)} label={t("table.selectRow", { name: trip.id })} onChange={() => table.toggle(trip.id)} />
               <Td>
-                <button className="font-semibold hover:underline" onClick={() => router.push(`/ops/trips?id=${trip.id}`)}>
+                <button className="font-semibold hover:underline py-3 -my-3" onClick={() => router.push(`/ops/trips?id=${trip.id}`)}>
                   {trip.id}
                 </button>
                 <span className="block text-xs text-muted-foreground">{t(`tripType.${trip.type}` as TranslationKey)}</span>
@@ -159,13 +179,19 @@ export function TripsScreen() {
           ))}
           {!rows.length && (
             <tr>
-              <Td colSpan={7} className="py-8 text-center text-muted-foreground">
+              <Td colSpan={8} className="py-8 text-center text-muted-foreground">
                 {t("ops.trips.none")}
               </Td>
             </tr>
           )}
         </TBody>
       </Table>
+      <Pager page={view.page} pageCount={view.pageCount} total={view.total} onPage={table.setPage} />
+      <BulkBar count={view.picked.length} onClear={table.clearSelection}>
+        <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
+          <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
+        </Button>
+      </BulkBar>
     </>
   )
 }

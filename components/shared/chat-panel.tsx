@@ -83,7 +83,7 @@ export function ChatPanel(props: { tripId: string; channel: ChatChannel; me: { s
               {quickReplies[props.me.sender].map((reply) => {
                 const label = t(`chat.quick.${reply}` as TranslationKey)
                 return (
-                  <button key={reply} disabled={busy} onClick={() => void send(label, true)} className="min-h-10 shrink-0 rounded-full border bg-card px-3 text-sm font-medium hover:border-primary">
+                  <button key={reply} disabled={busy} onClick={() => void send(label, true)} className="min-h-11 shrink-0 rounded-full border bg-card px-3 text-sm font-medium hover:border-primary">
                     {label}
                   </button>
                 )

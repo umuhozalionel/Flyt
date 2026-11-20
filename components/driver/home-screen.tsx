@@ -37,7 +37,7 @@ export function PresenceButton({ driver, busy, onToggle }: { driver: Driver; bus
     >
       <span>
         {driver.status === "on_trip" ? t("driver.home.onTrip") : online ? t("driver.home.online") : t("driver.map.goOnline")}
-        <span className="block text-sm font-normal opacity-80">{online ? t("driver.home.tapOffline") : t("driver.home.tapOnline")}</span>
+        <span className="block text-sm font-normal opacity-95">{online ? t("driver.home.tapOffline") : t("driver.home.tapOnline")}</span>
       </span>
       <span className={`relative h-9 w-16 shrink-0 rounded-full ${online ? "bg-primary-foreground/30" : "bg-secondary"}`}>
         <span className={`absolute top-1 size-7 rounded-full shadow transition-all ${online ? "left-8 bg-primary-foreground" : "left-1 bg-foreground/60"}`} />

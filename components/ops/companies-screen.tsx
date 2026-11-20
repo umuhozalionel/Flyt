@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Pencil, Plus } from "lucide-react"
+import { ArrowLeft, Download, Pencil, Plus, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -9,9 +9,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
 import { companyMonth, companyStaff, companyTrips } from "@/lib/company"
+import { downloadCsv } from "@/lib/csv"
+import { companiesCsv } from "@/lib/exports"
 import { formatMoney, formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { placeName } from "@/lib/places"
@@ -19,7 +21,8 @@ import type { Company, CompanyStatus } from "@/lib/types"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { InvoiceStatusBadge } from "./invoices-screen"
-import { Card, Facts, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
+import { Card, Facts, LoadError, Loading, matches, PageHeader, PlatformOnly } from "./ops-ui"
+import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 export function CompanyStatusBadge({ status }: { status: CompanyStatus }) {
   const t = useT()
@@ -33,10 +36,31 @@ export function CompaniesScreen() {
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
   const [adding, setAdding] = useState(false)
+  const table = useTable<Company, { query: string; status: string }>({
+    id: "companies",
+    getId: (company) => company.id,
+    sorters: {
+      name: (company) => company.name,
+      contact: (company) => company.contactName,
+      staff: (company) => company.staffCount,
+      trips: (company) => (data ? companyMonth(data.trips, company.id).trips : 0),
+      spend: (company) => (data ? companyMonth(data.trips, company.id).spend : 0),
+      code: (company) => company.joinCode,
+      status: (company) => company.status,
+    },
+    defaultFilters: { query: "", status: "" },
+  })
   if (!isPlatform) return <PlatformOnly />
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   if (id) return <CompanyDetail companyId={id} data={data} onBack={() => router.push("/ops/companies")} />
+  const { filters } = table
+  const rows = data.companies.filter((company) => (!filters.status || company.status === filters.status) && matches(filters.query, company.name, company.contactName, company.phone, company.joinCode))
+  const view = table.view(rows)
+  const csv = (list: Company[]) => {
+    const csvTable = companiesCsv(list)
+    downloadCsv("flyt-companies.csv", csvTable.header, csvTable.rows)
+  }
 
   return (
     <>
@@ -44,30 +68,51 @@ export function CompaniesScreen() {
         title={t("ops.companies.title")}
         detail={t("ops.companies.detail")}
         action={
-          <Button className="min-h-10" onClick={() => setAdding(true)}>
+          <Button className="min-h-11" onClick={() => setAdding(true)}>
             <Plus className="size-4" /> {t("ops.companies.add")}
           </Button>
         }
       />
+      <SavedFilters table={table} />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field id="company-search" label={t("table.search")} className="lg:col-span-2">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input id="company-search" type="search" placeholder={t("table.companySearch")} className="pl-9" value={filters.query} onChange={table.setFilter("query")} />
+          </div>
+        </Field>
+        <Field id="company-status" label={t("ops.companies.status")}>
+          <Select id="company-status" value={filters.status} onChange={table.setFilter("status")}>
+            <option value="">{t("ops.all")}</option>
+            {(["active", "pending"] as const).map((status) => (
+              <option key={status} value={status}>
+                {t(`ops.companyStatus.${status}` as TranslationKey)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
       <Table>
         <THead>
           <tr>
-            <Th>{t("ops.companies.name")}</Th>
-            <Th>{t("ops.companies.contact")}</Th>
-            <Th className="text-right">{t("ops.companies.staff")}</Th>
-            <Th className="text-right">{t("ops.companies.monthTrips")}</Th>
-            <Th className="text-right">{t("ops.companies.monthSpend")}</Th>
-            <Th>{t("ops.companies.joinCode")}</Th>
-            <Th>{t("ops.companies.status")}</Th>
+            <SelectAllTh ids={view.pageRows.map((company) => company.id)} selected={table.selected} onChange={table.setMany} />
+            <SortTh table={table} column="name">{t("ops.companies.name")}</SortTh>
+            <SortTh table={table} column="contact">{t("ops.companies.contact")}</SortTh>
+            <SortTh table={table} column="staff" className="text-right">{t("ops.companies.staff")}</SortTh>
+            <SortTh table={table} column="trips" className="text-right">{t("ops.companies.monthTrips")}</SortTh>
+            <SortTh table={table} column="spend" className="text-right">{t("ops.companies.monthSpend")}</SortTh>
+            <SortTh table={table} column="code">{t("ops.companies.joinCode")}</SortTh>
+            <SortTh table={table} column="status">{t("ops.companies.status")}</SortTh>
           </tr>
         </THead>
         <TBody>
-          {data.companies.map((company) => {
+          {view.pageRows.map((company) => {
             const month = companyMonth(data.trips, company.id)
             return (
               <Tr key={company.id}>
+                <SelectCell checked={table.selected.has(company.id)} label={t("table.selectRow", { name: company.name })} onChange={() => table.toggle(company.id)} />
                 <Td>
-                  <Link href={`/ops/companies?id=${company.id}`} className="font-semibold hover:underline">
+                  <Link href={`/ops/companies?id=${company.id}`} className="font-semibold hover:underline py-3 -my-3">
                     {company.name}
                   </Link>
                 </Td>
@@ -85,8 +130,21 @@ export function CompaniesScreen() {
               </Tr>
             )
           })}
+          {!rows.length && (
+            <tr>
+              <Td colSpan={8} className="py-8 text-center text-muted-foreground">
+                {t("table.none")}
+              </Td>
+            </tr>
+          )}
         </TBody>
       </Table>
+      <Pager page={view.page} pageCount={view.pageCount} total={view.total} onPage={table.setPage} />
+      <BulkBar count={view.picked.length} onClear={table.clearSelection}>
+        <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
+          <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
+        </Button>
+      </BulkBar>
       {adding && <CompanyDialog onClose={() => setAdding(false)} onSaved={(company) => router.push(`/ops/companies?id=${company.id}`)} />}
     </>
   )
@@ -98,7 +156,7 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
   const [editing, setEditing] = useState(false)
   const company = data.companies.find((item) => item.id === companyId)
   const back = (
-    <Button variant="outline" className="min-h-10" onClick={onBack}>
+    <Button variant="outline" className="min-h-11" onClick={onBack}>
       <ArrowLeft className="size-4" /> {t("ops.companies.back")}
     </Button>
   )
@@ -115,7 +173,7 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
         detail={t("ops.companies.detailHint")}
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setEditing(true)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>
             {back}
@@ -141,7 +199,7 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
             <ul className="divide-y text-sm">
               {staff.map((rider) => (
                 <li key={rider.id} className="flex items-center gap-2 py-2">
-                  <Link href={`/ops/riders?id=${rider.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                  <Link href={`/ops/riders?id=${rider.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline py-3 -my-3">
                     {rider.name}
                   </Link>
                   <span className="text-muted-foreground">{formatPhone(rider.phone)}</span>
@@ -173,7 +231,7 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
             <ul className="divide-y text-sm">
               {routes.map((route) => (
                 <li key={route.id} className="py-2">
-                  <Link href="/ops/commutes" className="font-medium hover:underline">
+                  <Link href="/ops/commutes" className="font-medium hover:underline py-3 -my-3">
                     {route.name}
                   </Link>
                   <span className="block text-xs text-muted-foreground">
@@ -254,10 +312,10 @@ function CompanyDialog({ company: editing, onClose, onSaved }: { company?: Compa
           <Input id="co-code" value={form.joinCode} maxLength={20} onChange={set("joinCode")} />
         </Field>
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
+          <Button type="submit" className="min-h-11" disabled={busy}>
             {busy ? t("common.saving") : editing ? t("edit.save") : t("ops.companies.save")}
           </Button>
         </div>

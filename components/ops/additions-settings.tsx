@@ -44,7 +44,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
       <Card
         title={t("ops.bonus.title")}
         action={
-          <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" role="switch" className="size-4 accent-[var(--primary)]" checked={on} disabled={busy || !settings.data} onChange={(event) => void run(() => api.setSetting("bonusesEnabled", event.target.checked), t(event.target.checked ? "ops.bonus.turnedOn" : "ops.bonus.turnedOff"))} />
             {t(on ? "ops.bonus.on" : "ops.bonus.off")}
           </label>
@@ -69,7 +69,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
             </li>
           ))}
         </ul>
-        <Button variant="outline" className="mt-3 min-h-10" onClick={() => setEditing({ name: "", period: "week", target: 20, active: true })}>
+        <Button variant="outline" className="mt-3 min-h-11" onClick={() => setEditing({ name: "", period: "week", target: 20, active: true })}>
           <Plus className="size-4" /> {t("ops.bonus.add")}
         </Button>
       </Card>
@@ -125,7 +125,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
                 ))}
               </Select>
             </Field>
-            <label className="flex min-h-10 items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!editing.active} onChange={(event) => setEditing({ ...editing, active: event.target.checked })} />
               {t("ops.bonus.activeLabel")}
             </label>
@@ -151,7 +151,7 @@ export function TipsSwitch({ firm }: { firm: Firm }) {
         <span className="block font-medium">{t("ops.tips.title")}</span>
         <span className="text-xs text-muted-foreground">{t("ops.tips.note")}</span>
       </span>
-      <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
         <input
           type="checkbox"
           role="switch"

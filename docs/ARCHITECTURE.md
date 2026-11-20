@@ -72,6 +72,18 @@ Places and the distance table live in the database (`places`, `place_distances`)
 - Distance to a pickup (`lib/gps.ts`, `app.driver_km_to()`): with GPS from the last 2 minutes, straight-line km times the **road factor**, an Ops setting (Settings, 1.0 to 2.0, 1.3 to start). Without it, the zone table, as before. Dispatch suggestions, pickup times and the rider's "arriving in" use it.
 - Fares never use GPS: they still come from the place distance table.
 
+## Design and accessibility (Phase 11)
+
+- **Colour tokens** live in `app/globals.css` (`:root` for light, `.dark` for dark) and are used through Tailwind names (`bg-primary`, `text-muted-foreground`, `text-success`, `bg-warning-soft`, …). Never hard-code a colour in a screen.
+  - Flyt green `--primary` is `oklch(0.5 0.14 159)` in light (white text on it: 5.3:1) and `oklch(0.7 0.14 158)` in dark.
+  - `--muted-foreground`, `--destructive`, `--success` and `--warning*` are all at least 4.5:1 on the page and on their own tint.
+- **Tap targets** are at least 44 by 44 px: `min-h-11` on buttons, inputs and selects; links inside text get `py-3 -my-3` so the hit area grows without moving the text. Tick boxes sit in a 44 px label.
+- **Dialogs** (`components/ui/dialog.tsx`) move focus in, keep Tab inside, close on Escape and give focus back on close.
+- **Ops tables** use `components/ops/table-tools.tsx`: `useTable` (filters, saved filters per browser, sort, pages of 25, ticked rows), `SortTh`, `SelectCell`, `SelectAllTh`, `Pager`, `SavedFilters` and `BulkBar`. Bulk actions: CSV of the ticked rows on every table, and "Suspend selected" on Drivers (with a confirm step). Rider CSVs have no names or phone numbers.
+- **Dispatch shortcuts**: j / k move between trips, 1 2 3 assign a suggested driver, r reassign, o open, c cancel (asks for a reason), ? shows the list. Off while typing or in a dialog.
+- **Longer labels**: layouts wrap rather than clip. Checked at 360 px with every text made 40% longer.
+- **Checks**: `axe-core` (WCAG 2.2 AA rules) on 24 screens, and Lighthouse mobile. The map library loads after the first paint.
+
 ## Who may see what (RLS)
 
 Roles come from `riders`, `drivers` and `admins` (platform_admin, firm_admin, company_admin). One person can hold several roles. The helpers in schema `app` (`app.rider_id()`, `app.driver_id()`, `app.is_platform()`, `app.admin_firm()`, `app.admin_company()`) are used by every policy.

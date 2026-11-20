@@ -387,8 +387,9 @@ export default function RiderApp() {
                 <ArrowLeft className="size-5" />
               </button>
             ) : (
-              <button onClick={() => go("account")} className="grid size-11 place-items-center rounded-full bg-secondary" aria-label={t("rider.nav.account")}>
-                {rider ? <span className="text-sm font-bold">{initials(rider.name)}</span> : <UserRound className="size-5" />}
+              <button onClick={() => go("account")} className="grid size-11 place-items-center rounded-full bg-secondary">
+                <span className="sr-only">{t("rider.nav.account")}</span>
+                {rider ? <span aria-hidden className="text-sm font-bold">{initials(rider.name)}</span> : <UserRound className="size-5" aria-hidden />}
               </button>
             )}
           </span>

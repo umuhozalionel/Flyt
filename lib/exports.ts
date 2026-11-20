@@ -2,9 +2,9 @@ import type { CsvCell } from "./csv"
 import { placeName } from "./places"
 import type { pilotReport } from "./report"
 import { KIGALI_TZ } from "./time"
-import type { Car, Company, CompanyInvoice, Driver, FeeInvoice, Firm, Trip } from "./types"
+import type { Car, Company, CompanyInvoice, Driver, FeeInvoice, Firm, Rider, Trip } from "./types"
 
-// CSV exports for Ops (trips, invoices, pilot report), for RRA and RURA. Pure functions so tests can check every figure.
+// CSV exports for Ops (trips, invoices, pilot report, and the selected rows of the Ops tables), for RRA and RURA. Pure functions so tests can check every figure.
 // Money is whole Rwf, without "Rwf" or separators, so spreadsheets can add it up. Times are Kigali time.
 // Rider names and phone numbers are left out: these files go to tax and transport offices.
 
@@ -92,5 +92,54 @@ export function pilotReportCsv(report: ReturnType<typeof pilotReport>): CsvTable
       row("Receipts issued", (plan) => plan.receipts),
       row("Incidents", (plan) => plan.incidents),
     ],
+  }
+}
+
+const nameOf = <T extends { id: string; name: string }>(list: T[], id: string | undefined) => (id ? (list.find((item) => item.id === id)?.name ?? id) : "")
+
+/** Phase 11 bulk action: the selected drivers. Phone numbers are left out (the file may leave Ops). */
+export function driversCsv(drivers: Driver[], ref: { firms: Firm[]; cars: Car[] }): CsvTable {
+  return {
+    header: ["Driver", "Name", "Firm", "Car plate", "Presence", "Approval", "Zone", "Rating", "Documents expiring first"],
+    rows: drivers.map((driver) => [
+      driver.id,
+      driver.name,
+      nameOf(ref.firms, driver.firmId),
+      ref.cars.find((car) => car.id === driver.carId)?.plate ?? "",
+      driver.status,
+      driver.approval,
+      placeName(driver.zone),
+      driver.rating,
+      driver.documents.map((doc) => doc.expiryDate).filter(Boolean).sort()[0] ?? "",
+    ]),
+  }
+}
+
+export function carsCsv(cars: Car[], firms: Firm[]): CsvTable {
+  return {
+    header: ["Car", "Plate", "Firm", "Make", "Model", "Colour", "Year", "Seats", "Power", "Availability", "Zone"],
+    rows: cars.map((car) => [car.id, car.plate, nameOf(firms, car.firmId), car.make, car.model, car.colour, car.year, car.seats, car.power, car.availability, placeName(car.zone)]),
+  }
+}
+
+export function firmsCsv(firms: Firm[]): CsvTable {
+  return {
+    header: ["Firm", "Name", "Type", "RURA licence", "Licence expiry", "TIN", "Flyt fee (%)", "Hourly rate (Rwf)", "Daily rate (Rwf)", "Status"],
+    rows: firms.map((firm) => [firm.id, firm.name, firm.type, firm.ruraLicenceNo, firm.licenceExpiry, firm.tin, firm.feePercent, firm.hourlyRate ?? "", firm.dailyRate ?? "", firm.status]),
+  }
+}
+
+export function companiesCsv(companies: Company[]): CsvTable {
+  return {
+    header: ["Company", "Name", "Contact", "Staff", "Status"],
+    rows: companies.map((company) => [company.id, company.name, company.contactName, company.staffCount, company.status]),
+  }
+}
+
+/** Riders: no names or phone numbers, only what Ops needs to count. */
+export function ridersCsv(riders: Rider[], ref: { companies: Company[]; trips: Trip[] }): CsvTable {
+  return {
+    header: ["Rider", "Company", "Language", "Joined (Kigali)", "Trips"],
+    rows: riders.map((rider) => [rider.id, nameOf(ref.companies, rider.companyId), rider.language, kigaliStamp(rider.createdAt), ref.trips.filter((trip) => trip.riderId === rider.id).length]),
   }
 }

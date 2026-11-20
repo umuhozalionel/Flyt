@@ -107,10 +107,10 @@ export function CancelTripDialog({ tripId, busy, onConfirm, onClose }: { tripId:
           </Field>
         )}
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.cancel.keep")}
           </Button>
-          <Button type="submit" variant="destructive" className="min-h-10" disabled={busy || !reason}>
+          <Button type="submit" variant="destructive" className="min-h-11" disabled={busy || !reason}>
             {busy ? t("common.saving") : t("ops.cancel.confirm")}
           </Button>
         </div>

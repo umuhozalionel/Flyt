@@ -32,7 +32,7 @@ export function CompanyOverview() {
         <Kpi label={t("company.overview.unpaid")} value={formatMoney(unpaid)} detail={t("company.overview.unpaidDetail")} />
       </div>
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title={t("company.overview.recent")} action={<Link href="/company/trips" className="text-sm font-medium hover:underline">{t("company.overview.allTrips")}</Link>}>
+        <Card title={t("company.overview.recent")} action={<Link href="/company/trips" className="text-sm font-medium hover:underline py-3 -my-3">{t("company.overview.allTrips")}</Link>}>
           {recent.length ? (
             <ul className="divide-y text-sm">
               {recent.map((trip) => (
@@ -52,7 +52,7 @@ export function CompanyOverview() {
             <p className="text-sm text-muted-foreground">{t("company.trips.none")}</p>
           )}
         </Card>
-        <Card title={t("company.overview.commutes")} action={<Link href="/company/routes" className="text-sm font-medium hover:underline">{t("company.overview.allRoutes")}</Link>}>
+        <Card title={t("company.overview.commutes")} action={<Link href="/company/routes" className="text-sm font-medium hover:underline py-3 -my-3">{t("company.overview.allRoutes")}</Link>}>
           <p className="text-sm">{runs.length ? t("company.overview.commuteDetail", { runs: runs.length, seats }) : t("company.overview.noCommutes")}</p>
           <ul className="mt-3 divide-y text-sm">
             {data.routes.map((route) => (

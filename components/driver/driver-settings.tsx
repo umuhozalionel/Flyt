@@ -50,7 +50,7 @@ export function DriverPreferencesCard({ driver, toast }: { driver: Driver; toast
           {tripTypes.map((type) => {
             const on = chosen.includes(type)
             return (
-              <button key={type} aria-pressed={on} onClick={() => setTypes(on ? chosen.filter((item) => item !== type) : [...chosen, type])} className={`min-h-10 rounded-full border px-3 text-sm ${on ? "border-primary bg-primary/10 font-semibold" : ""}`}>
+              <button key={type} aria-pressed={on} onClick={() => setTypes(on ? chosen.filter((item) => item !== type) : [...chosen, type])} className={`min-h-11 rounded-full border px-3 text-sm ${on ? "border-primary bg-primary/10 font-semibold" : ""}`}>
                 {t(`tripType.${type}` as TranslationKey)}
               </button>
             )
@@ -67,7 +67,7 @@ export function DriverPreferencesCard({ driver, toast }: { driver: Driver; toast
         {home ? (
           <div className="mt-2 flex items-center gap-2">
             <p className="flex-1 text-sm text-muted-foreground">{t("prefs.headingHomeOn", { zone: places.find((place) => place.id === mine.headingHomeZone)?.name ?? "", time: formatTime(mine.headingHomeUntil!) })}</p>
-            <Button variant="outline" className="min-h-10" disabled={busy} onClick={() => void save({ zone: "" }, t("prefs.headingHomeOff"))}>
+            <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void save({ zone: "" }, t("prefs.headingHomeOff"))}>
               {t("prefs.stop")}
             </Button>
           </div>
