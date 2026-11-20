@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next"
+import Script from "next/script"
 import { Providers } from "@/components/shared/providers"
 import { themeScript } from "@/components/shared/theme"
 import en from "@/lib/i18n/en"
@@ -35,10 +36,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
       <body className="antialiased">
+        {/* Sets light or dark before the page paints, so there is no flash. In the Vite/Capacitor port it moves into index.html. */}
+        <Script id="flyt-theme" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
         <Providers>{children}</Providers>
       </body>
     </html>

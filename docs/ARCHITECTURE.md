@@ -14,6 +14,9 @@ lib/api.ts  ── the only data door
 
 - **Routes** live in `app/`, in route groups: `(public)` holds the start page and the trip-share page, then `(rider)/rider`, `(driver)/driver`, `(ops)/ops` and `(company)/company`. Groups do not change the URLs.
 - **Next.js is used for routing only.** There are no server actions, API routes or middleware, and every page loads its data in the browser. This keeps the screens ready to move to Vite + Capacitor for the phone apps.
+- **Light or dark before the first paint**: `app/layout.tsx` runs `themeScript` (from `components/shared/theme.tsx`) through `next/script` with `strategy="beforeInteractive"`, never a raw `<script>` tag (React warns about those). In the Vite/Capacitor port this script moves into `index.html`, in `<head>`.
+- **Browser-only values after mount**: anything that reads `localStorage`, `window` or the clock waits for `useMounted()` (`lib/use-mounted.ts`) or `useStored`, so the first browser render matches the server's HTML.
+- **Dev overlay**: every phase's check includes `npm run dev` showing 0 issues in the Next.js dev overlay on every route.
 - **ESLint enforces the data door.** A screen that imports mock data, `lib/data/*` or `@supabase/*` fails the lint check.
 - **Shared code**: `components/shared` holds the map, sheets, chat, notifications, toasts and badges. `components/ui` holds the base controls. `lib/` holds the rules: pricing, ETAs, trip moves, invoices, the report, documents, time and formatting.
 

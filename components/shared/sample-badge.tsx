@@ -6,16 +6,19 @@ import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import * as api from "@/lib/api"
 import { useT } from "@/lib/i18n"
+import { useMounted } from "@/lib/use-mounted"
 
 /**
  * Sample mode only (NEXT_PUBLIC_DATA_SOURCE=mock): a small "Sample data" badge next to the logo. Tapping it explains
  * that nothing is real and offers "Reset demo", which puts every sample record back as it was. Hidden with Supabase.
+ * Drawn only after mount: its text follows the language saved in this browser, which the server cannot know.
  */
 export function SampleBadge() {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  if (!api.isDemoData) return null
+  const mounted = useMounted()
+  if (!api.isDemoData || !mounted) return null
 
   async function reset() {
     setBusy(true)
