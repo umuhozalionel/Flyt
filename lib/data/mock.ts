@@ -1,7 +1,8 @@
 import { offerSeconds } from "../config"
 import { documentBlocks } from "../documents"
 import { riderForDriver } from "../driver"
-import { kmBetween, pickupEtas, pickupMinutes } from "../eta"
+import { pickupEtas, pickupMinutes } from "../eta"
+import { driverKmTo, type GpsContext } from "../gps"
 import { makeJoinCode } from "../company"
 import { canInvoicePeriod, generateInvoices, nextInvoiceStatus } from "../invoices"
 import { kigaliDay } from "../time"
@@ -15,7 +16,7 @@ import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSe
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
-import type { AdminUser, AppNotification, AuditEntry, Car, Company, Driver, Firm, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
+import type { AdminUser, AppNotification, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { DataSource, QuoteInput, RideQuote, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -142,7 +143,7 @@ function runReminders(now = Date.now()) {
     }
     if (trip.status === "driver_arriving" && trip.acceptedAt) {
       const driver = s.drivers.find((item) => item.id === trip.driverId)
-      const eta = driver ? pickupMinutes(kmBetween(driver.zone, trip.pickup)) : undefined
+      const eta = driver ? pickupMinutes(driverKmTo(driver, trip.pickup, gpsContext(s)).km) : undefined
       if (eta != null && Date.parse(trip.acceptedAt) + Math.max(eta - 2, 0) * 60_000 <= now) notify(riderKey(trip), "driver_arriving", "Driver almost there", "About 2 minutes away.", `trip:${trip.id}:arriving`, trip.id)
     }
     if (trip.status === "requested" && Date.parse(trip.createdAt) < now - s.settings.requestWaitingMinutes * 60_000) {
@@ -406,7 +407,7 @@ export const mockSource: DataSource = {
     await delay(120)
     expireOffers()
     const s = store()
-    return pickupEtas(pickup, types, s.drivers, s.cars, s.firms)
+    return pickupEtas(pickup, types, s.drivers, s.cars, s.firms, gpsContext(s))
   },
 
   async createBooking(input) {
@@ -902,8 +903,42 @@ export const mockSource: DataSource = {
     if (presence === "online" && driver.approval !== "approved") throw new Error("Your account is not approved yet")
     if (presence === "online" && driver.documents.some((doc) => documentBlocks(doc))) throw new Error("A document is expired, missing or rejected. Send a new one before going online")
     driver.status = presence
-    commit(["drivers"])
+    // Going offline forgets the last position at once (as the Postgres trigger does).
+    const s = store()
+    if (presence === "offline") s.positions = (s.positions ?? []).filter((item) => item.driverId !== driverId)
+    commit(["drivers", "positions"])
     return clone(driver)
+  },
+
+  async reportPosition(driverId, position) {
+    const s = store()
+    const driver = findDriver(driverId)
+    if (driver.status === "offline") throw new Error("Go online to share your location")
+    const { lat, lng } = position
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -2.95 || lat > -1 || lng < 28.8 || lng > 31) throw new Error("This location is outside Rwanda")
+    const positions = (s.positions ??= [])
+    const last = positions.find((item) => item.driverId === driverId)
+    const now = Date.now()
+    if (last && now - Date.parse(last.at) < GPS_MIN_GAP_MS) return
+    const row: DriverPosition = { driverId, lat, lng, accuracyM: position.accuracy, heading: position.heading, speedMps: position.speed, at: new Date(now).toISOString() }
+    s.positions = [...positions.filter((item) => item.driverId !== driverId), row]
+    if (driver.status === "on_trip") {
+      const trip = s.trips.find((item) => item.driverId === driverId && ["driver_arriving", "driver_arrived", "in_progress"].includes(item.status))
+      if (trip) s.routePoints = [...keepRecent(s.routePoints ?? [], now), { tripId: trip.id, lat, lng, at: row.at }]
+    }
+    commit(["positions"])
+  },
+
+  async getDriverPositions() {
+    const s = store()
+    // No RLS in the sample store: screens pick what they may show (Ops by scope, riders only their trip's driver).
+    const online = new Set(s.drivers.filter((driver) => driver.status !== "offline").map((driver) => driver.id))
+    return clone((s.positions ?? []).filter((item) => online.has(item.driverId)))
+  },
+
+  async getTripRoute(tripId) {
+    const s = store()
+    return clone(keepRecent(s.routePoints ?? [], Date.now()).filter((point) => point.tripId === tripId))
   },
 
   async setActivePlan(name) {
@@ -1115,7 +1150,7 @@ export const mockSource: DataSource = {
     if (!trip || endedStatuses.includes(trip.status)) return undefined
     const driver = s.drivers.find((item) => item.id === trip.driverId)
     const car = s.cars.find((item) => item.id === trip.carId)
-    const eta = driver && trip.status === "driver_arriving" ? pickupMinutes(kmBetween(driver.zone, trip.pickup)) : undefined
+    const eta = driver && trip.status === "driver_arriving" ? pickupMinutes(driverKmTo(driver, trip.pickup, gpsContext(s)).km) : undefined
     return clone({
       status: trip.status,
       type: trip.type,
@@ -1165,6 +1200,7 @@ export const mockSource: DataSource = {
   async setSetting(key, value) {
     await delay()
     const s = store()
+    if (key === "gpsRoadFactor" && (typeof value !== "number" || !(value >= 1 && value <= 2))) throw new Error("The road factor must be between 1.0 and 2.0")
     s.settings = { ...defaultSettings, ...s.settings, [key]: value }
     commit(["extras"])
     return clone(s.settings)
@@ -1519,6 +1555,14 @@ export const mockSource: DataSource = {
   },
 }
 
+/** Live positions and the road factor, for pickup estimates (lib/gps.ts). */
+const gpsContext = (s: MockDb): GpsContext => ({ positions: s.positions ?? [], roadFactor: s.settings.gpsRoadFactor ?? defaultSettings.gpsRoadFactor })
+
+/** Positions sent again within 5 seconds are ignored, and route points are kept 30 days (as in Postgres). */
+const GPS_MIN_GAP_MS = 5_000
+const ROUTE_KEEP_MS = 30 * 86_400_000
+const keepRecent = (points: RoutePoint[], now: number) => points.filter((point) => now - Date.parse(point.at) <= ROUTE_KEEP_MS)
+
 // ── Audit log for the sample store (Postgres writes it with triggers; see supabase/migrations/20261120000500) ──
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
@@ -1604,7 +1648,7 @@ function auditDiff(before: Record<string, Rows>, after: Record<string, Rows>) {
 }
 
 // Wrap every write so its changes are logged, like the Postgres triggers. Reads and sign-in are not wrapped.
-const notAudited = new Set(["subscribe", "resetDemo", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut"])
+const notAudited = new Set(["subscribe", "resetDemo", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition"])
 for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
   const original = mockSource[name]
   if (typeof original !== "function" || name.startsWith("get") || notAudited.has(name)) continue

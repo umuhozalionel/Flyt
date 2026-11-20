@@ -87,13 +87,13 @@ async function select<T>(table: keyof Database["public"]["Tables"], match?: Reco
 // ── Change notices: local listeners, plus Supabase Realtime for trips, offers and drivers ────
 const listeners = new Set<{ topics: Topic[]; callback: () => void }>()
 let channel: RealtimeChannel | undefined
-const realtimeTopics: Record<string, Topic> = { trips: "trips", job_offers: "offers", drivers: "drivers", notifications: "notifications", chat_messages: "chat" }
+const realtimeTopics: Record<string, Topic> = { trips: "trips", job_offers: "offers", drivers: "drivers", notifications: "notifications", chat_messages: "chat", driver_positions: "positions" }
 
 function notify(topics: Topic[]) {
   for (const listener of listeners) if (listener.topics.some((topic) => topics.includes(topic))) listener.callback()
 }
 
-const allTopics: Topic[] = ["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit"]
+const allTopics: Topic[] = ["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit", "positions"]
 
 function ensureRealtime() {
   if (channel || typeof window === "undefined" || !supabaseAnonKey) return
@@ -162,6 +162,7 @@ const settingKeys: Record<keyof AppSettings, string> = {
   pointsRedemptionEnabled: "points_redemption_enabled",
   requestWaitingMinutes: "request_waiting_minutes",
   scheduledReminderMinutes: "scheduled_reminder_minutes",
+  gpsRoadFactor: "gps_road_factor",
 }
 
 async function loadSettings(): Promise<AppSettings> {
@@ -534,6 +535,18 @@ export const supabaseSource: DataSource = {
   getLostItems: () => select<LostItem>("lost_items"),
   reportLostItem: (tripId, description) => write(["extras", "incidents", "chat"], async () => one<LostItem>(await rpc("report_lost_item", { p_trip: tripId, p_description: description }))),
   updateLostItem: (itemId, status) => write(["extras"], async () => one<LostItem>(await rpc("update_lost_item", { p_item: itemId, p_status: status }))),
+
+  // ── Phase 10: live GPS ──
+  // Not announced to this tab: other screens get it through Realtime, and the driver's own map uses the phone's reading.
+  reportPosition: async (_driverId, { lat, lng, accuracy, heading, speed }) => void (await rpc("report_position", { p_lat: lat, p_lng: lng, p_accuracy: accuracy ?? null, p_heading: heading ?? null, p_speed: speed ?? null })),
+  async getDriverPositions() {
+    const rows = await select<{ driverId: string; lat: number; lng: number; accuracyM: number | null; heading: number | null; speedMps: number | null; at: string }>("driver_positions")
+    return rows.map((row) => ({ driverId: row.driverId, lat: row.lat, lng: row.lng, accuracyM: row.accuracyM ?? undefined, heading: row.heading ?? undefined, speedMps: row.speedMps ?? undefined, at: row.at }))
+  },
+  async getTripRoute(tripId) {
+    const rows = await select<{ tripId: string; lat: number; lng: number; at: string }>("trip_route_points", { trip_id: tripId })
+    return rows.map(({ tripId: id, lat, lng, at }) => ({ tripId: id, lat, lng, at })).sort((a, b) => a.at.localeCompare(b.at))
+  },
 
   getSettings: loadSettings,
   async setSetting(key, value) {

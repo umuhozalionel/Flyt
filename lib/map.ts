@@ -52,7 +52,7 @@ export function hashOf(text: string) {
 const METRES_PER_DEGREE = 111_320
 
 /**
- * Where to draw a car that is in a zone. Drivers share their zone, not GPS, so each car is drawn on a slow loop
+ * Where to draw a car with no recent GPS (Phase 10 uses live GPS when there is one). Each car is drawn on a slow loop
  * 250 to 650 m around its zone, at a spot fixed by its key. It looks alive without claiming a real position.
  */
 export function carPosition(key: string, zone: PlaceId, now: number): LngLat {
@@ -104,7 +104,7 @@ export function isKigaliNight(now: number) {
 }
 
 /**
- * Where to draw the car on a trip, from the timeline and the time estimates (there is no live GPS in version 1):
+ * Where to draw the car on a trip when the driver has no recent GPS, from the timeline and the time estimates:
  * on its way it moves from the driver's zone to the pickup, then sits at the pickup, then moves to the drop-off.
  */
 export function tripCarPosition(trip: Pick<Trip, "status" | "pickup" | "dropoff" | "acceptedAt" | "startedAt" | "distanceKm">, driverZone: PlaceId | undefined, now: number): LngLat | undefined {

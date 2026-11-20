@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Star } from "lucide-react"
+import { ArrowLeft, Download, Star } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { MapView } from "@/components/shared/map-view"
@@ -10,11 +10,14 @@ import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input } from "@/components/ui/input"
 import * as api from "@/lib/api"
+import { downloadCsv } from "@/lib/csv"
+import { kigaliStamp } from "@/lib/exports"
 import { formatDate, formatMoney, formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { feePercentOf, tripTimeline } from "@/lib/ops"
 import { placeName } from "@/lib/places"
 import type { Trip } from "@/lib/types"
+import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import type { OpsData } from "./ops-data"
 import { Card, Facts, PageHeader } from "./ops-ui"
@@ -119,6 +122,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
               ]}
             />
           </Card>
+          <RouteCard tripId={trip.id} />
           <Card title={t("ops.trips.incidents", { count: incidents.length })}>
             {incidents.length ? (
               <ul className="flex flex-col gap-3 text-sm">
@@ -218,6 +222,27 @@ function FareCorrections({ trip, canCorrect }: { trip: Trip; canCorrect: boolean
           </form>
         </Dialog>
       )}
+    </Card>
+  )
+}
+
+/** Phase 10: the driver's GPS points on this trip, for incidents. Kept 30 days. Ops only (RLS). */
+function RouteCard({ tripId }: { tripId: string }) {
+  const t = useT()
+  const route = useLive(() => api.getTripRoute(tripId), ["positions", "trips"], [tripId])
+  const points = route.data ?? []
+  return (
+    <Card
+      title={t("gps.routeTitle")}
+      action={
+        points.length > 0 && (
+          <Button variant="outline" className="min-h-11" onClick={() => downloadCsv(`flyt-route-${tripId}.csv`, ["Time (Kigali)", "Latitude", "Longitude"], points.map((point) => [kigaliStamp(point.at), point.lat, point.lng]))}>
+            <Download className="size-4" aria-hidden /> {t("csv.download")}
+          </Button>
+        )
+      }
+    >
+      <p className="text-sm text-muted-foreground">{points.length ? t("gps.routePoints", { count: points.length, from: formatDate(points[0].at), to: formatDate(points[points.length - 1].at) }) : t("gps.noRoute")}</p>
     </Card>
   )
 }

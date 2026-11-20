@@ -5,7 +5,9 @@ import { useState } from "react"
 import { MapView, type MapCar } from "@/components/shared/map-view"
 import * as api from "@/lib/api"
 import { useT } from "@/lib/i18n"
+import { lngLatOf } from "@/lib/gps"
 import { carPosition, tripCarPosition, type LngLat } from "@/lib/map"
+import { useDriverPosition } from "@/lib/use-driver-position"
 import type { LocationState } from "@/lib/use-location"
 import { useLive } from "@/lib/use-live"
 import { useNow } from "@/lib/use-now"
@@ -24,7 +26,9 @@ export function RiderMap({ screen, draft, current, me, location, onLocate, sheet
   const onTrip = screen === "trip" && trip
   const pickup = onTrip || screen === "finding" ? trip?.pickup : screen === "book" ? draft.pickup : undefined
   const dropoff = onTrip || screen === "finding" ? trip?.dropoff : screen === "book" ? draft.dropoff : undefined
-  const tripCar = onTrip ? tripCarPosition(trip, current?.driver?.zone, now) : undefined
+  // The driver's live GPS during the rider's own active trip; otherwise an estimate from the timeline.
+  const live = useDriverPosition(onTrip ? current?.driver?.id : undefined, now)
+  const tripCar = onTrip ? (live.position ? lngLatOf(live.position) : tripCarPosition(trip, current?.driver?.zone, now)) : undefined
 
   return (
     <>

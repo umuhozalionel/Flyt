@@ -29,6 +29,8 @@ How to run Flyt day to day during the pilot. Everything here is done in Flyt Ope
 | Places riders can pick, and distances between them | **Places**. A changed distance affects new trips only |
 | Notifications set-up | Settings, **Notifications** |
 | Who changed what | **Audit log**: money, prices, roles, approvals and suspensions, with who and when. Nobody can edit it |
+| GPS road factor | Settings, **GPS road factor** (1.0 to 2.0). Straight-line km to a pickup times this = road km. Start at 1.3; after the pilot, compare with real trips and adjust |
+| A driver's route on a trip | Trips, open the trip, **Driver's route** (CSV). Kept 30 days, for incidents |
 | Is everything running | **System health**: database, database version, scheduled jobs, notifications, map tiles and recent errors |
 
 ## Every day
@@ -73,6 +75,7 @@ On **Drivers**, choose Suspend and give a reason. If the driver is on a trip, th
 | The map shows a plain map without streets | The map tiles are not loading. Booking still works. Check again later |
 | Notifications stop | Check **System health**, then Settings, **Notifications** |
 | A firm's licence expires | Open the firm, **Edit firm**, and set it to "pending licence" or "suspended". A firm that is not active gets no trips |
+| A driver shows in the wrong place, or not at all | Their phone shares GPS only while Flyt is open and online. Ask them to keep Flyt open and allow location. Without GPS, Flyt uses their zone |
 | Someone leaves the team | Settings, **Turn off** next to their name. Their access ends at once |
 | A scheduled job failed | **System health** shows the job, its last run and the error |
 

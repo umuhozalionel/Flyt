@@ -25,7 +25,7 @@ import type {
 
 export const tripTypes: TripType[] = ["private", "shared_commute", "hourly", "daily", "airport"]
 
-export const defaultSettings: AppSettings = { bonusesEnabled: false, pointsPer1000Rwf: 1, pointsRedemptionEnabled: false, requestWaitingMinutes: 5, scheduledReminderMinutes: 30 }
+export const defaultSettings: AppSettings = { bonusesEnabled: false, pointsPer1000Rwf: 1, pointsRedemptionEnabled: false, requestWaitingMinutes: 5, scheduledReminderMinutes: 30, gpsRoadFactor: 1.3 }
 
 // ── Trip PIN ─────────────────────────────────────────────────────────────────────────────
 export const PIN_MAX_TRIES = 5

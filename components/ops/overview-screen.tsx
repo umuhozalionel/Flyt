@@ -8,12 +8,14 @@ import { formatDate, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { documentAlerts, openIncidents, opsKpis, unassignedRequests } from "@/lib/ops"
 import { placeName } from "@/lib/places"
+import { useDriverPositions } from "@/lib/use-driver-position"
 import { Card, Kpi, LoadError, Loading, PageHeader } from "./ops-ui"
 import { useOpsData } from "./ops-data"
 
 export function OverviewScreen() {
   const t = useT()
   const { data, error } = useOpsData()
+  const gps = useDriverPositions()
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   const kpis = opsKpis(data.trips, data.drivers)
@@ -22,7 +24,7 @@ export function OverviewScreen() {
   const incidents = openIncidents(data.incidents)
   const pins = data.drivers
     .filter((driver) => driver.status === "online" || driver.status === "on_trip")
-    .map((driver) => ({ id: driver.id, label: `${driver.name} · ${data.cars.find((car) => car.id === driver.carId)?.plate ?? ""}`, zone: driver.zone, state: driver.status as "online" | "on_trip" }))
+    .map((driver) => ({ id: driver.id, label: `${driver.name} · ${data.cars.find((car) => car.id === driver.carId)?.plate ?? ""}`, zone: driver.zone, state: driver.status as "online" | "on_trip", position: gps.positions.find((item) => item.driverId === driver.id) }))
 
   return (
     <>

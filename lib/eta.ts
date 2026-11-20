@@ -1,9 +1,10 @@
+import { driverKmTo, type GpsContext } from "./gps"
 import { distanceBetween } from "./places"
 import { firmsOffering } from "./pricing"
 import type { Car, Driver, Firm, PlaceId, TripType } from "./types"
 
-// Time estimates. Without live GPS in version 1, a driver is placed at their zone and Kigali traffic
-// is taken as 2.5 minutes per km (about 24 km/h), plus 2 minutes to reach the car and set off.
+// Time estimates. Kigali traffic is taken as 2.5 minutes per km (about 24 km/h), plus 2 minutes to reach the car
+// and set off. The distance to a pickup uses the driver's live GPS when recent (lib/gps.ts), else their zone.
 export const MINUTES_PER_KM = 2.5
 export const PICKUP_BUFFER_MINUTES = 2
 
@@ -25,7 +26,7 @@ export function minutesLeft(totalMinutes: number, since: string | undefined, now
  * Minutes until the nearest free car could reach a pickup, for each ride type.
  * A type with no free car is left out. Hire types only count firms that set that rate.
  */
-export function pickupEtas(pickup: PlaceId, types: TripType[], drivers: Driver[], cars: Car[], firms: Firm[]): Partial<Record<TripType, number>> {
+export function pickupEtas(pickup: PlaceId, types: TripType[], drivers: Driver[], cars: Car[], firms: Firm[], gps: GpsContext = {}): Partial<Record<TripType, number>> {
   const result: Partial<Record<TripType, number>> = {}
   for (const type of types) {
     const firmIds = new Set(firmsOffering(type, firms).map((firm) => firm.id))
@@ -33,7 +34,7 @@ export function pickupEtas(pickup: PlaceId, types: TripType[], drivers: Driver[]
     for (const driver of drivers) {
       if (!firmIds.has(driver.firmId) || driver.approval !== "approved" || driver.status !== "online") continue
       if (cars.find((car) => car.id === driver.carId)?.availability !== "available") continue
-      const km = kmBetween(driver.zone, pickup)
+      const { km } = driverKmTo(driver, pickup, gps)
       if (best == null || km < best) best = km
     }
     if (best != null) result[type] = pickupMinutes(best)

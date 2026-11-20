@@ -1,10 +1,11 @@
 import { documentStatus, EXPIRY_WARNING_DAYS } from "./documents"
 import { feeInvoiceFor } from "./invoices"
 import { kmBetween } from "./eta"
+import { driverKmTo } from "./gps"
 import { daysBetween, kigaliDay, kigaliMonth } from "./time"
 import { activeStatuses } from "./trip-rules"
 import { headingHome, preferencesOf, prefsAllow } from "./additions"
-import type { AdminUser, Car, ComplianceDocument, DocumentStatus, DocumentType, Driver, DriverPreferences, FavouriteDriver, FeeInvoice, Firm, Incident, PlaceId, Trip } from "./types"
+import type { AdminUser, Car, ComplianceDocument, DocumentStatus, DocumentType, Driver, DriverPosition, DriverPreferences, FavouriteDriver, FeeInvoice, Firm, Incident, PlaceId, Trip } from "./types"
 
 // Figures and rules for the Flyt Operations dashboard. Pure functions, so tests can check every number.
 
@@ -99,10 +100,11 @@ export function unassignedRequests(trips: Trip[], now: Date = new Date()): Trip[
 
 export const openIncidents = (incidents: Incident[]) => incidents.filter((incident) => incident.status !== "closed")
 
-export interface DriverSuggestion { driver: Driver; car: Car; firm: Firm; km: number; favourite?: boolean; headingHome?: boolean }
+/** live: km came from the driver's GPS (Phase 10), not their zone. */
+export interface DriverSuggestion { driver: Driver; car: Car; firm: Firm; km: number; live?: boolean; favourite?: boolean; headingHome?: boolean }
 
 /** Driver preferences and the rider's favourites, used to shape suggestions (Phase 6B). */
-export interface SuggestionExtras { preferences?: DriverPreferences[]; favourites?: FavouriteDriver[]; now?: number }
+export interface SuggestionExtras { preferences?: DriverPreferences[]; favourites?: FavouriteDriver[]; now?: number; positions?: DriverPosition[]; roadFactor?: number }
 
 /** Road km from a driver's zone to the pickup. 0 when they are in the same place. */
 export function kmToPickup(zone: PlaceId, pickup: PlaceId) {
@@ -129,7 +131,8 @@ export function suggestDrivers(trip: Trip, drivers: Driver[], cars: Car[], firms
     const prefs = preferencesOf(driver.id, extras.preferences ?? [])
     if (!prefsAllow(trip, prefs, now)) continue
     const favourite = (extras.favourites ?? []).some((item) => item.riderId === trip.riderId && item.driverId === driver.id)
-    rows.push({ driver, car, firm, km: kmToPickup(driver.zone, trip.pickup), favourite, headingHome: headingHome(prefs, now) })
+    const distance = driverKmTo(driver, trip.pickup, { positions: extras.positions, roadFactor: extras.roadFactor, now })
+    rows.push({ driver, car, firm, km: distance.km, live: distance.live, favourite, headingHome: headingHome(prefs, now) })
   }
   const favouriteFirst = trip.status === "scheduled"
   return rows.sort((a, b) => (favouriteFirst ? Number(!!b.favourite) - Number(!!a.favourite) : 0) || a.km - b.km || b.driver.rating - a.driver.rating).slice(0, limit)

@@ -24,6 +24,7 @@ import { EarningsScreen } from "./earnings-screen"
 import { DriverHome, PresenceButton } from "./home-screen"
 import { OfferScreen } from "./offer-screen"
 import { DriverProfileScreen } from "./profile-screen"
+import { GpsBanner, useGpsSharing } from "./gps-sharing"
 import { DriverSignIn } from "./sign-in-screen"
 import { DriverTripScreen } from "./trip-screen"
 
@@ -58,6 +59,7 @@ export default function DriverApp() {
   const offer = offers.data?.find((item) => item.status === "pending")
   const secondsLeft = offer ? Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now) / 1000)) : 0
   const liveTrip = trips.data?.find((trip) => liveStatuses.includes(trip.status))
+  const gps = useGpsSharing(driver)
   const focusId = offer && secondsLeft > 0 ? offer.tripId : liveTrip?.id ?? afterTripId
   const job = useLive(() => (focusId && driverId ? api.getDriverJob(focusId, driverId) : Promise.resolve(undefined)), ["trips", "riders"], [focusId, driverId])
   const current = job.data?.trip.id === focusId ? job.data : undefined
@@ -158,9 +160,11 @@ export default function DriverApp() {
             {tab === "home" && (
               // Map first: the driver's car on the map, a big Go online button over it, and the day in a sheet.
               <div className="relative h-[calc(100dvh-8.75rem)] overflow-hidden">
-                <MapView full cars={[{ key: driver.id, position: carPosition(driver.id, driver.zone, Math.floor(now / 3000) * 3000), state: driver.status === "on_trip" ? "on_trip" : "free" }]} center={placeLngLat(driver.zone)} padding={{ bottom: sheetHeight, top: 96 }} label={t("driver.map.label")} />
-                <div className="absolute inset-x-3 top-3 z-[5]">
+                {/* The phone's own GPS when it is shared; otherwise the car is drawn around its zone. */}
+                <MapView full cars={[{ key: driver.id, position: gps.position ?? carPosition(driver.id, driver.zone, Math.floor(now / 3000) * 3000), state: driver.status === "on_trip" ? "on_trip" : "free" }]} center={gps.position ?? placeLngLat(driver.zone)} padding={{ bottom: sheetHeight, top: 140 }} label={t("driver.map.label")} />
+                <div className="absolute inset-x-3 top-3 z-[5] flex flex-col gap-2">
                   <PresenceButton driver={driver} busy={busy} onToggle={(next) => void run(() => api.setDriverPresence(driver.id, next ? "online" : "offline"), () => toast(next ? t("driver.home.nowOnline") : t("driver.home.nowOffline")))} />
+                  <GpsBanner state={gps.state} />
                 </div>
                 <MapSheet label={t("driver.nav.home")} maxShare={0.6} onHeight={setSheetHeight}>
                   <DriverHome driver={driver} firm={firm} earnings={earnings} toConfirm={toConfirm} onDocuments={() => setTab("documents")} onOpenTrip={openTrip} />

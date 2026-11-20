@@ -14,6 +14,8 @@ import { useLive } from "@/lib/use-live"
 import { formatMoney, initials } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { driveMinutes, kmBetween, minutesLeft, pickupMinutes } from "@/lib/eta"
+import { driverKmTo } from "@/lib/gps"
+import { useDriverPosition } from "@/lib/use-driver-position"
 import { placeName } from "@/lib/places"
 import { useNow } from "@/lib/use-now"
 import { useAutoDispatch } from "@/lib/use-demo"
@@ -46,8 +48,14 @@ export function TripScreen(props: {
   }, [trip.status])
 
   const now = useNow(15_000)
-  // Estimates from the driver's zone and the trip distance (see lib/eta.ts), counting down from when the driver set off.
-  const toPickup = driver ? minutesLeft(pickupMinutes(kmBetween(driver.zone, trip.pickup)), trip.acceptedAt, now) : undefined
+  // With the driver's live GPS (Phase 10): minutes from where they are now. Without it: from their zone, counting
+  // down from when they set off (see lib/eta.ts).
+  const live = useDriverPosition(driver && trip.status === "driver_arriving" ? driver.id : undefined, now)
+  const toPickup = !driver
+    ? undefined
+    : live.position
+      ? Math.max(1, driveMinutes(driverKmTo(driver, trip.pickup, { positions: live.positions, roadFactor: live.roadFactor, now }).km))
+      : minutesLeft(pickupMinutes(kmBetween(driver.zone, trip.pickup)), trip.acceptedAt, now)
   const toDropoff = trip.distanceKm > 0 ? minutesLeft(driveMinutes(trip.distanceKm), trip.startedAt, now) : undefined
 
   const heading =

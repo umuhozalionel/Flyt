@@ -150,3 +150,10 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - The audit log is written by the database, not by the app, so no change can skip it. It leaves out secrets.
 - Feature flags stay read-only in Ops. Turning one on is a code change and Lionel's decision.
 - CSV exports leave out rider names and phone numbers.
+
+**Phase 10 choices (Claude, within the approved plan)**
+- A position counts as live for 2 minutes. Older than that, the driver counts as being at their zone.
+- The phone sends about every 10 seconds; the server ignores a second reading within 5 seconds, and refuses readings outside Rwanda.
+- Route points start when the driver sets off to the pickup and end at drop-off. A last position not updated for a day is also deleted.
+- Riders see the driver's live position from assignment to drop-off of their own trip (the same window as the driver card).
+- The road factor is rounded to two decimals and must be 1.0 to 2.0. Fares never use GPS.

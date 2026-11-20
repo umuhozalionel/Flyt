@@ -244,6 +244,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"driver_positions": {
+                  Row: {
+                    "accuracy_m": number | null,"at": string,"driver_id": string,"heading": number | null,"lat": number,"lng": number,"speed_mps": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accuracy_m"?: number | null,"at"?: string,"driver_id": string,"heading"?: number | null,"lat": number,"lng": number,"speed_mps"?: number | null
+                  }
+                  Update: {
+                    "accuracy_m"?: number | null,"at"?: string,"driver_id"?: string,"heading"?: number | null,"lat"?: number,"lng"?: number,"speed_mps"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_positions_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: true
+      referencedRelation: "drivers"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"driver_preferences": {
                   Row: {
                     "driver_id": string,"heading_home_until": string | null,"heading_home_zone": string | null,"ride_types": (Database["public"]['Enums']["trip_type"])[]
@@ -636,6 +656,32 @@ isOneToOne: true
       foreignKeyName: "trip_pins_trip_id_fkey"
       columns: ["trip_id"]
 isOneToOne: true
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trip_route_points": {
+                  Row: {
+                    "at": string,"driver_id": string,"id": number,"lat": number,"lng": number,"trip_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"driver_id": string,"id"?: never,"lat": number,"lng": number,"trip_id": string
+                  }
+                  Update: {
+                    "at"?: string,"driver_id"?: string,"id"?: never,"lat"?: number,"lng"?: number,"trip_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "trip_route_points_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "trip_route_points_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
       referencedRelation: "trips"
       referencedColumns: ["id"]
     }
@@ -1588,6 +1634,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"report_position":
+{ Args: { "p_accuracy"?: number,"p_heading"?: number,"p_lat": number,"p_lng": number,"p_speed"?: number }; Returns: undefined
+                           },
 "respond_offer":
 { Args: { "p_accept": boolean,"p_offer": string }; Returns: {
               "accepted_at": string | null,

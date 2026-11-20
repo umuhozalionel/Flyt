@@ -2,6 +2,15 @@
 
 Newest first. Dates are in Kigali time.
 
+## Phase 10: live driver GPS (2026-11-20)
+
+- **Driver app** shares the phone's position about every 10 seconds while online or on a trip, and says that in the browser sharing needs Flyt open. Going offline stops it and deletes the last position.
+- **Stored**: each driver's last position, and a trip's route points for incidents, deleted after 30 days.
+- **Who sees it**: riders only their own active trip's driver; firm admins only their drivers; platform admins all online drivers; nobody an offline driver.
+- **Distances**: dispatch suggestions (with a "GPS" tag), pickup times and the rider's "arriving in" use live GPS times the road factor, zones otherwise. Fares unchanged.
+- **Ops**: the live map draws cars where they are; Settings has the GPS road factor (1.3); a trip shows the driver's route with CSV.
+- **Tests**: 28 new database tests (`supabase/tests/gps_test.sql`), 6 new unit tests (`tests/gps.test.ts`).
+
 ## Phase 9: run Flyt from the dashboard (2026-11-20)
 
 - **Admin sign-in by email.** Ops and the company portal send a 6-digit code by email. Locally, codes show in the local mail inbox (Mailpit). Phone sign-in stays for older team rows.

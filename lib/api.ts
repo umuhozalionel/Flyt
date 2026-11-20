@@ -100,6 +100,9 @@ export const getDriverTrips: DataSource["getDriverTrips"] = (driverId) => source
 export const getDriverJob: DataSource["getDriverJob"] = (tripId, driverId) => source.getDriverJob(tripId, driverId)
 export const submitDocument: DataSource["submitDocument"] = (driverId, type, expiryDate, file) => source.submitDocument(driverId, type, expiryDate, file)
 export const setDriverPresence: DataSource["setDriverPresence"] = (driverId, presence) => source.setDriverPresence(driverId, presence)
+export const reportPosition: DataSource["reportPosition"] = (driverId, position) => source.reportPosition(driverId, position)
+export const getDriverPositions = () => source.getDriverPositions()
+export const getTripRoute = (tripId: string) => source.getTripRoute(tripId)
 
 export const setActivePlan: DataSource["setActivePlan"] = (name) => source.setActivePlan(name)
 export const updatePlan: DataSource["updatePlan"] = (name, values) => source.updatePlan(name, values)

@@ -15,6 +15,7 @@ import { placeName } from "@/lib/places"
 import { reassignableStatuses } from "@/lib/trip-rules"
 import type { Trip } from "@/lib/types"
 import { useAutoDispatch } from "@/lib/use-demo"
+import { useDriverPositions } from "@/lib/use-driver-position"
 import { useLive } from "@/lib/use-live"
 import { useNow } from "@/lib/use-now"
 import { errorText, useOps } from "./ops-context"
@@ -28,6 +29,8 @@ export function DispatchScreen() {
   const { scope, toast, admin, isPlatform } = useOps()
   const preferences = useLive(() => api.getDriverPreferences(), ["extras"])
   const favourites = useLive(() => (isPlatform ? api.getFavouriteDrivers() : Promise.resolve([])), ["extras"], [isPlatform])
+  // Live GPS (Phase 10): distances to the pickup from where drivers are, times the road factor. Zones otherwise.
+  const gps = useDriverPositions()
   const now = useNow()
   const [busy, setBusy] = useState<string>()
   const [cancelling, setCancelling] = useState<string>()
@@ -83,7 +86,7 @@ export function DispatchScreen() {
       onCancel={() => setCancelling(trip.id)}
       scopeFirm={scope.firmId}
       canAssign={isPlatform}
-      extras={{ preferences: preferences.data, favourites: favourites.data }}
+      extras={{ preferences: preferences.data, favourites: favourites.data, positions: gps.positions, roadFactor: gps.roadFactor }}
       demo={auto}
     />
   )
@@ -217,7 +220,14 @@ function DispatchCard(props: {
                       {row.driver.name} <span className="text-muted-foreground">· {row.car.plate}</span>
                     </span>
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Star className="size-3 fill-amber-400 text-amber-400" /> {row.driver.rating.toFixed(1)} · {placeName(row.driver.zone)} · {row.km === 0 ? t("ops.dispatch.atPickup") : t("ops.dispatch.kmAway", { km: row.km })}
+                      <Star className="size-3 fill-amber-400 text-amber-400" /> {row.driver.rating.toFixed(1)} · {row.live ? (
+                        <span className="rounded bg-primary/10 px-1 font-semibold text-primary" title={t("gps.liveHint")}>
+                          {t("gps.live")}
+                        </span>
+                      ) : (
+                        placeName(row.driver.zone)
+                      )}{" "}
+                      · {row.km === 0 ? t("ops.dispatch.atPickup") : t("ops.dispatch.kmAway", { km: row.km })}
                       {row.firm.id !== trip.firmId && <> · {row.firm.name}</>}
                     </span>
                     {(row.favourite || row.headingHome) && (

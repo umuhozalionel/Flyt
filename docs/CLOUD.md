@@ -1,6 +1,6 @@
 # Move Flyt to a cloud Supabase project
 
-> Draft. Phase 9 (admin email sign-in) is now included. Phase 10 adds GPS, and its steps are added here when it lands. Phase 12 completes this file and checks it end to end. Don't do these steps before the pilot is close: until then, the local Supabase is enough.
+> Draft. Phase 9 (admin email sign-in) and Phase 10 (driver GPS) are included. Phase 12 completes and checks this file. Phase 12 completes this file and checks it end to end. Don't do these steps before the pilot is close: until then, the local Supabase is enough.
 
 These steps are done once, on your PC, from the `F:\Typescript\Flyt` folder. Claude never creates accounts. Supabase's free plan is enough for the pilot.
 
@@ -73,6 +73,8 @@ Ops and the company portal sign in with a 6-digit code sent by email. Platform a
 6. Supabase's built-in email sender is for testing and sends only a few emails an hour. Before the pilot, set up custom SMTP under **Project Settings**, then **Authentication**, then **SMTP** (see "Needs Lionel").
 
 Locally, the codes go to the local mail inbox at http://127.0.0.1:54324 (Mailpit), so no SMTP is needed.
+
+GPS (Phase 10) needs no extra set-up: `db push` adds the tables, the rules and the daily clean-up job. The driver app asks for location permission when a driver goes online.
 
 ## 5. Point the app at the cloud project
 

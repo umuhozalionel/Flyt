@@ -300,7 +300,21 @@ export type BonusPeriod = "day" | "week" | "month"
 export interface BonusTarget { id: string; name: string; metric: "completed_trips"; period: BonusPeriod; target: number; firmId?: string; active: boolean; createdAt: string }
 export interface BonusProgress { targetId: string; name: string; period: BonusPeriod; target: number; done: number }
 
-export interface AppSettings { bonusesEnabled: boolean; pointsPer1000Rwf: number; pointsRedemptionEnabled: boolean; requestWaitingMinutes: number; scheduledReminderMinutes: number }
+export interface AppSettings {
+  bonusesEnabled: boolean
+  pointsPer1000Rwf: number
+  pointsRedemptionEnabled: boolean
+  requestWaitingMinutes: number
+  scheduledReminderMinutes: number
+  /** Straight-line GPS km times this = road km to a pickup (Phase 10). 1.0 to 2.0, tuned after the pilot. */
+  gpsRoadFactor: number
+}
+
+/** A driver's last GPS position (Phase 10). Kept only while they are online or on a trip. */
+export interface DriverPosition { driverId: string; lat: number; lng: number; accuracyM?: number; heading?: number; speedMps?: number; at: string }
+/** One point of a trip's route, kept 30 days for incidents. */
+export interface RoutePoint { tripId: string; lat: number; lng: number; at: string }
+export interface PositionInput { lat: number; lng: number; accuracy?: number; heading?: number; speed?: number }
 
 export interface RewardPointsEntry { tripId?: string; points: number; reason: string; createdAt: string }
 export interface RewardPoints { total: number; entries: RewardPointsEntry[] }

@@ -111,6 +111,7 @@ export function SettingsScreen() {
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <PushSettingsCard />
+        <RoadFactorCard />
         <FeatureFlagsCard />
       </div>
       <AdditionsSettings firms={data.allFirms} />
@@ -325,6 +326,48 @@ function FeatureFlagsCard() {
         ))}
       </ul>
       <p className="mt-2 text-xs text-muted-foreground">{t("flags.note")}</p>
+    </Card>
+  )
+}
+
+/** Phase 10: straight-line GPS km x this factor = road km to a pickup. An Ops setting, tuned after the pilot. */
+function RoadFactorCard() {
+  const t = useT()
+  const { toast } = useOps()
+  const settings = useLive(() => api.getSettings(), ["extras"])
+  const [value, setValue] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const current = settings.data?.gpsRoadFactor
+  const shown = value ?? (current != null ? current.toFixed(2) : "")
+  const parsed = Number(shown)
+  const valid = shown !== "" && Number.isFinite(parsed) && parsed >= 1 && parsed <= 2
+  return (
+    <Card title={t("gps.roadFactor")}>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (!valid) return
+          setBusy(true)
+          try {
+            await api.setSetting("gpsRoadFactor", Math.round(parsed * 100) / 100)
+            setValue(undefined)
+            toast(t("gps.roadFactorSaved"))
+          } catch (caught) {
+            toast(errorText(caught, t("ops.actionFailed")))
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        <Field id="road-factor" label={t("gps.roadFactor")} className="w-32">
+          <Input id="road-factor" inputMode="decimal" value={shown} disabled={!settings.data} onChange={(event) => setValue(event.target.value)} aria-invalid={!valid} />
+        </Field>
+        <Button type="submit" className="min-h-11" disabled={busy || !valid || parsed === current}>
+          {busy ? t("common.saving") : t("pushSettings.save")}
+        </Button>
+      </form>
+      <p className="mt-2 text-xs text-muted-foreground">{t("gps.roadFactorHint")}</p>
     </Card>
   )
 }

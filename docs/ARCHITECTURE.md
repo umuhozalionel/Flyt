@@ -64,13 +64,21 @@ Places and the distance table live in the database (`places`, `place_distances`)
 - `lib/exports.ts` builds the CSV files (trips, fee invoices, company invoices, pilot report), and `lib/csv.ts` writes them safely (quotes, no spreadsheet formulas, a byte-order mark for accents).
 - `system_health()` reports the database version, pg_cron jobs and their last run, push set-up and recent errors. The map tiles status comes from the browser (`lib/map-status.ts`).
 
+## Live driver GPS (Phase 10)
+
+- While a driver is online or on a trip, the driver app (`components/driver/gps-sharing.tsx`) sends the phone's position about every 10 seconds through `report_position()`. In the browser this works only while Flyt is open and the screen is on, and the driver app says so.
+- Stored: `driver_positions` (one row per driver, the last position) and `trip_route_points` (points on a trip from setting off to drop-off, for incidents). Route points are deleted after 30 days, by the daily `flyt-gps-cleanup` job.
+- Who sees a position (RLS): the driver; a rider only the driver of their own active trip; firm admins only their own drivers; platform admins every online driver. Going offline deletes the last position, so nobody sees an offline driver. Riders never read route points.
+- Distance to a pickup (`lib/gps.ts`, `app.driver_km_to()`): with GPS from the last 2 minutes, straight-line km times the **road factor**, an Ops setting (Settings, 1.0 to 2.0, 1.3 to start). Without it, the zone table, as before. Dispatch suggestions, pickup times and the rider's "arriving in" use it.
+- Fares never use GPS: they still come from the place distance table.
+
 ## Who may see what (RLS)
 
 Roles come from `riders`, `drivers` and `admins` (platform_admin, firm_admin, company_admin). One person can hold several roles. The helpers in schema `app` (`app.rider_id()`, `app.driver_id()`, `app.is_platform()`, `app.admin_firm()`, `app.admin_company()`) are used by every policy.
 
 | Who | Sees |
 | --- | --- |
-| Rider | Their own profile and trips, the driver card of their active trip |
+| Rider | Their own profile and trips, the driver card and live position of their active trip |
 | Driver | Their own offers, trips, documents and earnings. The rider's first name, plus the phone only from assigned to completed (rule c) |
 | Firm admin | Their firm's drivers, cars, documents, trips, offers and sent fee invoices |
 | Company admin | Their staff, company-billed trips and shared commute seats only, never staff's own MoMo or Airtel rides (rule b) |
@@ -104,7 +112,7 @@ The in-app notification centre reads the same rows, and each type can be muted.
 - `components/shared/map-view.tsx` wraps MapLibre with OpenFreeMap styles. The style URLs come from config, and there is a dark style at night in Kigali.
 - If the style or tiles fail, the map switches to a plain built-in map of our 10 places. Without WebGL, it shows a static map.
 - Routes are straight lines. Distances come from the distance table.
-- Cars are drawn moving around their zone, because there is no driver GPS before Phase 10.
+- A car with GPS from the last 2 minutes is drawn where it is. A car without it is drawn moving around its zone.
 - Tiles are never prefetched or bulk-downloaded. The browser caches only the tiles a person views.
 
 ## Installable app

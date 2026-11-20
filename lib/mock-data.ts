@@ -5,6 +5,8 @@ import { addDays, kigaliDay, kigaliMonth, previousMonth } from "./time"
 import { defaultSettings } from "./additions"
 import { defaultPlaceData } from "./places"
 import type {
+  DriverPosition,
+  RoutePoint,
   AuditEntry,
   Place,
   PlaceDistance,
@@ -81,6 +83,9 @@ export interface MockDb {
   distances: PlaceDistance[]
   audit: AuditEntry[]
   pushSettings?: { functionUrl: string; secretSet: boolean }
+  /** Phase 10: last GPS positions and trip route points. Optional so samples saved before Phase 10 still load. */
+  positions?: DriverPosition[]
+  routePoints?: RoutePoint[]
 }
 
 /** A fixed 4-digit PIN for each seeded trip, so the demo is the same every time. */

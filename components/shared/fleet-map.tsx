@@ -2,20 +2,22 @@
 
 import { MapView, type MapCar } from "@/components/shared/map-view"
 import { useT } from "@/lib/i18n"
+import { freshPosition, lngLatOf } from "@/lib/gps"
 import { carPosition } from "@/lib/map"
-import type { PlaceId } from "@/lib/types"
+import type { DriverPosition, PlaceId } from "@/lib/types"
 import { useNow } from "@/lib/use-now"
 
-export interface FleetPin { id: string; label: string; zone: PlaceId; state: "online" | "on_trip" }
+/** position: the driver's live GPS (Phase 10), drawn as is when recent. */
+export interface FleetPin { id: string; label: string; zone: PlaceId; state: "online" | "on_trip"; position?: DriverPosition }
 
 /**
- * The Ops live map: every online car, moving slowly around its zone (drivers share their zone, not GPS, in
- * version 1). Free cars are green, cars on a trip are amber. Hover a car for the driver and plate.
+ * The Ops live map: every online car. A car with recent GPS is drawn where it is; one without is drawn moving
+ * slowly around its zone. Free cars are green, cars on a trip are amber. Hover a car for the driver and plate.
  */
 export function FleetMap({ pins }: { pins: FleetPin[] }) {
   const t = useT()
   const now = useNow(3000)
-  const cars: MapCar[] = pins.map((pin) => ({ key: pin.id, position: carPosition(pin.id, pin.zone, now), state: pin.state === "on_trip" ? "on_trip" : "free", label: pin.label }))
+  const cars: MapCar[] = pins.map((pin) => ({ key: pin.id, position: pin.position && freshPosition(pin.id, { positions: [pin.position], now }) ? lngLatOf(pin.position) : carPosition(pin.id, pin.zone, now), state: pin.state === "on_trip" ? "on_trip" : "free", label: pin.label }))
   return (
     <div className="relative h-80 overflow-hidden rounded-3xl border md:h-[440px]">
       <MapView full cars={cars} label={t("ops.map.label", { count: pins.length })} />

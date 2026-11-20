@@ -172,6 +172,19 @@ const ops9 = {
   "route.riders": "Staff on this route",
   "route.noStaff": "No staff from this company have joined yet.",
   "route.saved": "Route saved",
+  "gps.asking": "Finding your location… Allow location for Flyt when your phone asks.",
+  "gps.on": "Sharing your location while you're online. Keep Flyt open: in the browser, sharing stops when you close Flyt or lock the screen.",
+  "gps.denied": "Location is off for Flyt. Turn it on in your browser settings so Ops and your rider can see you and pickup times are right. Trips still work without it.",
+  "gps.unavailable": "Your phone can't find your location right now. Flyt keeps trying. Trips still work without it.",
+  "gps.outside": "Your location looks outside Rwanda, so it isn't shared. Check your phone's location setting.",
+  "gps.live": "GPS",
+  "gps.liveHint": "Distance from the driver's live GPS",
+  "gps.roadFactor": "GPS road factor",
+  "gps.roadFactorHint": "Straight-line km to a pickup times this gives road km. 1.0 to 2.0. Start at 1.3 and tune it after the pilot. Fares never use GPS.",
+  "gps.roadFactorSaved": "Road factor saved",
+  "gps.routeTitle": "Driver's route",
+  "gps.routePoints": "{count} GPS points from {from} to {to}",
+  "gps.noRoute": "No GPS points for this trip. Points are kept 30 days.",
 } as const
 
 export default ops9

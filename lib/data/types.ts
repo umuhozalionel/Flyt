@@ -1,6 +1,9 @@
 import type { RiderForDriver } from "../driver"
 import type { FareQuote } from "../pricing"
 import type {
+  DriverPosition,
+  PositionInput,
+  RoutePoint,
   AdminUser,
   AirportZone,
   Car,
@@ -77,6 +80,7 @@ export type Topic =
   | "extras"
   | "places"
   | "audit"
+  | "positions"
 
 export interface BookingInput {
   riderId: string
@@ -287,6 +291,12 @@ export interface DataSource {
   /** A signed link to a document's file that works for 60 seconds, or undefined when there is no file. */
   getDocumentFileUrl(owner: "driver" | "car", ownerId: string, type: DocumentType): Promise<string | undefined>
   setDriverPresence(driverId: string, presence: Exclude<DriverPresence, "on_trip">): Promise<Driver>
+  /** Phase 10: the driver's phone sends its position about every 10 seconds while online or on a trip. */
+  reportPosition(driverId: string, position: PositionInput): Promise<void>
+  /** Positions this person may see (see the RLS rules in the GPS migration). Offline drivers never appear. */
+  getDriverPositions(): Promise<DriverPosition[]>
+  /** A trip's route points, for incidents. Ops only; kept 30 days. */
+  getTripRoute(tripId: string): Promise<RoutePoint[]>
 
   // Pricing
   setActivePlan(name: PlanName): Promise<PricingConfig>
