@@ -1,11 +1,13 @@
 import additions from "./en-additions"
 import polish from "./en-polish"
+import ops9 from "./en-ops9"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
 const en = {
   ...additions,
   ...polish,
+  ...ops9,
   "brand.name": "Flyt",
   "meta.title": "Flyt — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",

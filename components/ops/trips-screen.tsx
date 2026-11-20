@@ -1,14 +1,18 @@
 "use client"
 
-import { Search } from "lucide-react"
+import { Download, Search } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { downloadCsv } from "@/lib/csv"
+import { tripsCsv } from "@/lib/exports"
 import { formatDate, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripDay } from "@/lib/ops"
+import { kigaliDay } from "@/lib/time"
 import { placeName } from "@/lib/places"
 import type { TripStatus, TripType } from "@/lib/types"
 import { useOps } from "./ops-context"
@@ -49,7 +53,23 @@ export function TripsScreen() {
 
   return (
     <>
-      <PageHeader title={t("ops.trips.title")} detail={t("ops.trips.count", { count: rows.length, total: formatMoney(total) })} />
+      <PageHeader
+        title={t("ops.trips.title")}
+        detail={t("ops.trips.count", { count: rows.length, total: formatMoney(total) })}
+        action={
+          <Button
+            variant="outline"
+            className="min-h-11"
+            disabled={!rows.length}
+            onClick={() => {
+              const table = tripsCsv(rows, data)
+              downloadCsv(`flyt-trips-${filters.day || kigaliDay()}.csv`, table.header, table.rows)
+            }}
+          >
+            <Download className="size-4" aria-hidden /> {t("csv.download")}
+          </Button>
+        }
+      />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Field id="trip-search" label={t("ops.trips.search")} className="lg:col-span-2">
           <div className="relative">

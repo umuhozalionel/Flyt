@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Plus, Search } from "lucide-react"
+import { ArrowLeft, Pencil, Plus, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -110,7 +110,7 @@ export function CarsScreen() {
           )}
         </TBody>
       </Table>
-      {adding && <AddCarDialog data={data} onClose={() => setAdding(false)} onAdded={(car) => router.push(`/ops/cars?id=${car.id}`)} />}
+      {adding && <CarDialog data={data} onClose={() => setAdding(false)} onSaved={(car) => router.push(`/ops/cars?id=${car.id}`)} />}
     </>
   )
 }
@@ -118,6 +118,7 @@ export function CarsScreen() {
 function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
   const router = useRouter()
+  const [editing, setEditing] = useState(false)
   const car = data.cars.find((item) => item.id === carId)
   const back = (
     <Button variant="outline" className="min-h-10" onClick={onBack}>
@@ -130,7 +131,19 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
   const trips = data.trips.filter((trip) => trip.carId === car.id)
   return (
     <>
-      <PageHeader title={car.plate} detail={`${car.colour} ${car.make} ${car.model}`} action={back} />
+      <PageHeader
+        title={car.plate}
+        detail={`${car.colour} ${car.make} ${car.model}`}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="min-h-10" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden /> {t("common.edit")}
+            </Button>
+            {back}
+          </div>
+        }
+      />
+      {editing && <CarDialog car={car} data={data} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t("ops.cars.details")} action={<AvailabilityBadge availability={car.availability} />}>
           <Facts
@@ -166,11 +179,23 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
   )
 }
 
-function AddCarDialog({ data, onClose, onAdded }: { data: OpsData; onClose: () => void; onAdded: (car: Car) => void }) {
+/** Add a car, or (with car) edit its details and whether it is in service. The firm and documents are not changed here. */
+function CarDialog({ car: editing, data, onClose, onSaved }: { car?: Car; data: OpsData; onClose: () => void; onSaved: (car: Car) => void }) {
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ firmId: data.firms[0]?.id ?? "", plate: "", make: "", model: "", colour: "", year: String(new Date().getFullYear()), seats: "4", power: "electric" as Car["power"], zone: "city-centre" as PlaceId })
+  const [form, setForm] = useState({
+    firmId: editing?.firmId ?? data.firms[0]?.id ?? "",
+    plate: editing?.plate ?? "",
+    make: editing?.make ?? "",
+    model: editing?.model ?? "",
+    colour: editing?.colour ?? "",
+    year: String(editing?.year ?? new Date().getFullYear()),
+    seats: String(editing?.seats ?? 4),
+    power: editing?.power ?? ("electric" as Car["power"]),
+    zone: editing?.zone ?? ("city-centre" as PlaceId),
+    availability: editing?.availability ?? ("available" as CarAvailability),
+  })
   const [documents, setDocuments] = useState<Partial<Record<DocumentType, string>>>({})
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
@@ -178,9 +203,12 @@ function AddCarDialog({ data, onClose, onAdded }: { data: OpsData; onClose: () =
     event.preventDefault()
     setBusy(true)
     try {
-      const car = await api.addCar({ ...form, year: Number(form.year), seats: Number(form.seats), documents })
-      toast(t("ops.cars.added", { plate: car.plate }))
-      onAdded(car)
+      const { firmId, availability, ...details } = form
+      const car = editing
+        ? await api.updateCar(editing.id, { ...details, year: Number(form.year), seats: Number(form.seats), ...(editing.availability === "in_use" ? {} : { availability }) })
+        : await api.addCar({ ...details, firmId, year: Number(form.year), seats: Number(form.seats), documents })
+      toast(editing ? t("edit.saved", { name: car.plate }) : t("ops.cars.added", { plate: car.plate }))
+      onSaved(car)
     } catch (caught) {
       toast(errorText(caught, t("ops.actionFailed")))
       setBusy(false)
@@ -188,13 +216,13 @@ function AddCarDialog({ data, onClose, onAdded }: { data: OpsData; onClose: () =
   }
 
   return (
-    <Dialog title={t("ops.cars.add")} description={t("ops.cars.addDetail")} onClose={onClose} closeLabel={t("common.close")} wide>
+    <Dialog title={editing ? t("edit.carTitle", { plate: editing.plate }) : t("ops.cars.add")} description={editing ? undefined : t("ops.cars.addDetail")} onClose={onClose} closeLabel={t("common.close")} wide>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
         <Field id="car-plate" label={t("ops.cars.plate")} hint={t("ops.cars.plateHint")}>
           <Input id="car-plate" required autoCapitalize="characters" value={form.plate} onChange={set("plate")} />
         </Field>
         <Field id="car-firm" label={t("ops.cars.firm")}>
-          <Select id="car-firm" value={form.firmId} onChange={set("firmId")} disabled={data.firms.length === 1}>
+          <Select id="car-firm" value={form.firmId} onChange={set("firmId")} disabled={Boolean(editing) || data.firms.length === 1}>
             {data.firms.map((firm) => (
               <option key={firm.id} value={firm.id}>
                 {firm.name}
@@ -232,13 +260,25 @@ function AddCarDialog({ data, onClose, onAdded }: { data: OpsData; onClose: () =
             ))}
           </Select>
         </Field>
-        <DocumentInputs idPrefix="car-doc" types={carDocumentTypes} values={documents} onChange={(type, value) => setDocuments((current) => ({ ...current, [type]: value }))} />
+        {editing ? (
+          <Field id="car-availability" label={t("edit.availability")} hint={editing.availability === "in_use" ? t("edit.inUseHint") : undefined} className="sm:col-span-2">
+            <Select id="car-availability" value={form.availability} onChange={set("availability")} disabled={editing.availability === "in_use"}>
+              {(editing.availability === "in_use" ? ["in_use"] : ["available", "out_of_service"]).map((value) => (
+                <option key={value} value={value}>
+                  {t(`ops.availability.${value}` as TranslationKey)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : (
+          <DocumentInputs idPrefix="car-doc" types={carDocumentTypes} values={documents} onChange={(type, value) => setDocuments((current) => ({ ...current, [type]: value }))} />
+        )}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
           <Button type="submit" className="min-h-10" disabled={busy}>
-            {busy ? t("common.saving") : t("ops.cars.save")}
+            {busy ? t("common.saving") : editing ? t("edit.save") : t("ops.cars.save")}
           </Button>
         </div>
       </form>

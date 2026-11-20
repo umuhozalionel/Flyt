@@ -1,6 +1,6 @@
 # Move Flyt to a cloud Supabase project
 
-> Draft. Phase 9 adds admin email sign-in and Phase 10 adds GPS, so their steps are added here as those phases land. Phase 12 completes this file and checks it end to end. Don't do these steps before the pilot is close: until then, the local Supabase is enough.
+> Draft. Phase 9 (admin email sign-in) is now included. Phase 10 adds GPS, and its steps are added here when it lands. Phase 12 completes this file and checks it end to end. Don't do these steps before the pilot is close: until then, the local Supabase is enough.
 
 These steps are done once, on your PC, from the `F:\Typescript\Flyt` folder. Claude never creates accounts. Supabase's free plan is enough for the pilot.
 
@@ -58,10 +58,23 @@ npx supabase db push
    npx supabase functions deploy push
    ```
 
-4. Tell the database where the function is, and give it the same secret. Phase 9 adds a form for this under Ops > Settings > Notifications, so no SQL is needed.
+4. Tell the database where the function is, and give it the same secret: in Flyt Operations, open **Settings**, then **Notifications**, tap **Edit**, and enter the function address (`https://<project ref>.supabase.co/functions/v1/push`) and the same `PUSH_WEBHOOK_SECRET`. No SQL is needed. **System health** then shows notifications as set up.
 5. Run one real push test. Phase 12 adds the exact steps.
 
-## 4. Point the app at the cloud project
+## 4. Admin sign-in (email code and authenticator app)
+
+Ops and the company portal sign in with a 6-digit code sent by email. Platform admins also confirm with an authenticator app (free, works on every Supabase plan).
+
+1. In the Supabase dashboard, open **Authentication**, then **Sign In / Providers**, and check **Email** is on. Turn **Confirm email** on.
+2. Open **Authentication**, then **Email Templates**. In both **Magic Link** and **Confirm signup**, set the subject to `Your Flyt sign-in code` and paste the body from `supabase/templates/sign-in-code.html`. It shows the code with `{{ .Token }}`, not a link.
+3. Open **Authentication**, then **Multi-Factor**, and turn **Authenticator app (TOTP)** on for enrolment and verification.
+4. The first platform admin is already in the database: the migration adds Lionel (Muhozalionel@gmail.com) as the owner. Sign in at `/ops` with that email, then tap **First time? Set up your authenticator app** and scan the QR code.
+5. Everyone else is added in Ops under **Settings**, with **Invite by email**. They sign in with that email. No invite email is needed: the sign-in code is the invite.
+6. Supabase's built-in email sender is for testing and sends only a few emails an hour. Before the pilot, set up custom SMTP under **Project Settings**, then **Authentication**, then **SMTP** (see "Needs Lionel").
+
+Locally, the codes go to the local mail inbox at http://127.0.0.1:54324 (Mailpit), so no SMTP is needed.
+
+## 5. Point the app at the cloud project
 
 In the hosting settings (or `.env.local` for a local test against the cloud), set:
 

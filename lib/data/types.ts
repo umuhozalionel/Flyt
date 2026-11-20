@@ -51,6 +51,11 @@ import type {
   Tip,
   TipDetails,
   Viewer,
+  AuditEntry,
+  Place,
+  PlaceDistance,
+  PushSettings,
+  SystemHealth,
 } from "../types"
 
 /** Change topics. A subscriber is called when data in one of its topics changes, in this tab or another. */
@@ -70,6 +75,8 @@ export type Topic =
   | "notifications"
   | "chat"
   | "extras"
+  | "places"
+  | "audit"
 
 export interface BookingInput {
   riderId: string
@@ -115,6 +122,23 @@ export interface NewCarInput {
 export type NewCompanyInput = Pick<Company, "name" | "contactName" | "phone" | "staffCount" | "status"> & { joinCode?: string }
 export interface NewStaffInput { name: string; phone: string }
 export interface NewAdminInput { name: string; phone: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
+/** Invite a team member by email (Phase 9). They sign in with a code sent to that email. */
+export interface InviteAdminInput { name: string; email: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
+export interface AdminUpdate { name: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
+
+/** Admin sign-in state (Supabase): the team rows, and whether the authenticator-app step is still needed. */
+export interface AdminSession { admins: AdminUser[]; needsMfa: boolean; hasAuthenticator: boolean }
+/** A new authenticator-app link: show the QR code (or the secret to type in), then verify one code. */
+export interface MfaEnrolment { factorId: string; qrCode: string; secret: string }
+
+/** null clears an optional rate. */
+export type FirmUpdate = Partial<Omit<NewFirmInput, "hourlyRate" | "dailyRate">> & { hourlyRate?: number | null; dailyRate?: number | null }
+export type DriverUpdate = Partial<{ name: string; phone: string; zone: PlaceId; carId: string | null }>
+export type CarUpdate = Partial<Pick<Car, "plate" | "make" | "model" | "colour" | "year" | "seats" | "power" | "zone" | "availability">>
+export type CompanyUpdate = Partial<Pick<Company, "name" | "contactName" | "phone" | "staffCount" | "status" | "joinCode">>
+export type CommuteRouteInput = Omit<CommuteRoute, "id"> & { id?: string }
+export interface PlaceInput { id?: string; name: string; lat: number; lng: number }
+export interface PlaceData { places: Place[]; distances: PlaceDistance[] }
 
 /** A platform admin's decision on a document sent for review. A rejection needs a reason, which the driver sees. */
 export interface DocumentReviewInput { adminId: string; owner: "driver" | "car"; ownerId: string; type: DocumentType; decision: "approve" | "reject"; reason?: string }
@@ -227,6 +251,32 @@ export interface DataSource {
   // Team (Ops settings)
   addAdmin(input: NewAdminInput): Promise<AdminUser>
   removeAdmin(adminId: string, byAdminId: string): Promise<void>
+  /** Platform admins only. byAdminId is for the mock; Supabase checks the signed-in person. */
+  inviteAdmin(input: InviteAdminInput, byAdminId?: string): Promise<AdminUser>
+  updateAdmin(adminId: string, update: AdminUpdate, byAdminId?: string): Promise<AdminUser>
+  /** Turn access off (at once, and signed out everywhere) or back on. */
+  setAdminActive(adminId: string, active: boolean, byAdminId?: string): Promise<AdminUser>
+
+  // Admin email sign-in (Phase 9). The mock has no sessions: Ops uses the "Viewing as" switcher instead.
+  requestAdminCode(email: string): Promise<SignInCodeResult>
+  verifyAdminCode(input: { email: string; code: string; portal: AdminPortal }): Promise<AdminSession>
+  getAdminSession(portal: AdminPortal): Promise<AdminSession>
+  enrolAuthenticator(): Promise<MfaEnrolment>
+  verifyAuthenticator(code: string, factorId?: string): Promise<void>
+
+  // Run Flyt from Ops (Phase 9). Every change goes into the audit log.
+  updateFirm(firmId: string, update: FirmUpdate): Promise<Firm>
+  updateDriver(driverId: string, update: DriverUpdate, byAdminId?: string): Promise<Driver>
+  updateCar(carId: string, update: CarUpdate, byAdminId?: string): Promise<Car>
+  updateCompany(companyId: string, update: CompanyUpdate): Promise<Company>
+  saveCommuteRoute(input: CommuteRouteInput): Promise<CommuteRoute>
+  getPlaces(): Promise<PlaceData>
+  savePlace(input: PlaceInput): Promise<Place>
+  setDistance(from: PlaceId, to: PlaceId, km: number): Promise<void>
+  getPushSettings(): Promise<PushSettings>
+  setPushSettings(functionUrl: string, secret?: string): Promise<PushSettings>
+  getAuditLog(): Promise<AuditEntry[]>
+  getSystemHealth(): Promise<SystemHealth>
 
   // Drivers
   signInDriver(input: { phone: string; code?: string }): Promise<Driver>

@@ -6,7 +6,7 @@ select plan(52);
 create function pg_temp.act_as(person text) returns void language plpgsql as $$
 begin
   perform set_config('role', 'postgres', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = person || '@flyt.test'), 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = person || '@flyt.test'), 'role', 'authenticated', 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
 create function pg_temp.as_runner() returns void language plpgsql as $$

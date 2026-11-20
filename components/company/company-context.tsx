@@ -22,7 +22,7 @@ const ADMIN_KEY = "flyt-company-admin"
 
 export function CompanyProvider({ children, toast }: { children: ReactNode; toast: (message: string) => void }) {
   // Mock: a demo switcher over every company admin. Supabase: only the signed-in person's own company roles.
-  const { data } = useLive(() => (dataSource === "supabase" ? api.getSignedInAdmins("company") : api.getAdmins()), ["admins"])
+  const { data } = useLive(() => (dataSource === "supabase" ? api.getSignedInAdmins("company") : api.getAdmins().then((admins) => admins.filter((item) => item.active !== false))), ["admins"])
   const [adminId, setAdminId] = useStored<string>(ADMIN_KEY, "admin-4")
   const value = useMemo(() => {
     const admins = (data ?? []).filter((item) => item.role === "company_admin")

@@ -1,11 +1,14 @@
 "use client"
 
+import { Download } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
+import { downloadCsv } from "@/lib/csv"
+import { companyInvoicesCsv, feeInvoicesCsv } from "@/lib/exports"
 import { nextInvoiceStatus } from "@/lib/invoices"
 import { formatMoney, formatMoneyChange } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
@@ -65,7 +68,38 @@ export function InvoicesScreen() {
 
   return (
     <>
-      <PageHeader title={t("ops.invoices.title")} detail={isPlatform ? t("ops.invoices.detail") : t("ops.invoices.detailFirm")} />
+      <PageHeader
+        title={t("ops.invoices.title")}
+        detail={isPlatform ? t("ops.invoices.detail") : t("ops.invoices.detailFirm")}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="min-h-11"
+              disabled={!fees.length}
+              onClick={() => {
+                const table = feeInvoicesCsv(fees, data.allFirms)
+                downloadCsv(`flyt-fee-invoices-${period || "all"}.csv`, table.header, table.rows)
+              }}
+            >
+              <Download className="size-4" aria-hidden /> {t("csv.feeInvoices")}
+            </Button>
+            {isPlatform && (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                disabled={!bills.length}
+                onClick={() => {
+                  const table = companyInvoicesCsv(bills, data.companies)
+                  downloadCsv(`flyt-company-invoices-${period || "all"}.csv`, table.header, table.rows)
+                }}
+              >
+                <Download className="size-4" aria-hidden /> {t("csv.companyInvoices")}
+              </Button>
+            )}
+          </div>
+        }
+      />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <Field id="invoice-period" label={t("ops.invoices.period")}>
           <Select id="invoice-period" value={period} onChange={(event) => setPeriod(event.target.value)}>

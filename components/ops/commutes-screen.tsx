@@ -1,24 +1,40 @@
 "use client"
 
+import { Pencil, Plus, X } from "lucide-react"
 import Link from "next/link"
+import { useState, type ReactNode } from "react"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Dialog } from "@/components/ui/dialog"
+import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import * as api from "@/lib/api"
 import { commuteRuns } from "@/lib/commute"
 import { formatDay } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { placeName, places } from "@/lib/places"
 import type { CommuteRoute, Rider, Trip } from "@/lib/types"
-import { useOps } from "./ops-context"
-import { useOpsData } from "./ops-data"
+import { errorText, useOps } from "./ops-context"
+import { useOpsData, type OpsData } from "./ops-data"
 import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
 
 /** One commute route: stops, times, who rides it, and seats filled on each run. Shared with the company portal. */
-export function RouteCard({ route, riders, trips, companyName, riderHref }: { route: CommuteRoute; riders: Rider[]; trips: Trip[]; companyName?: string; riderHref?: (id: string) => string }) {
+export function RouteCard({ route, riders, trips, companyName, riderHref, action }: { route: CommuteRoute; riders: Rider[]; trips: Trip[]; companyName?: string; riderHref?: (id: string) => string; action?: ReactNode }) {
   const t = useT()
   const runs = commuteRuns(route, trips)
   const members = route.riderIds.map((id) => riders.find((rider) => rider.id === id)).filter((rider): rider is Rider => !!rider)
   return (
-    <Card title={route.name} action={companyName && <Badge variant="outline">{companyName}</Badge>}>
+    <Card
+      title={route.name}
+      action={
+        (companyName || action) && (
+          <span className="flex items-center gap-2">
+            {companyName && <Badge variant="outline">{companyName}</Badge>}
+            {action}
+          </span>
+        )
+      }
+    >
       <ol className="flex flex-wrap items-center gap-2 text-sm" aria-label={t("ops.commutes.stops")}>
         {route.stops.map((stop, i) => (
           <li key={stop} className="flex items-center gap-2">
@@ -77,17 +93,149 @@ export function CommutesScreen() {
   const t = useT()
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
+  const [editing, setEditing] = useState<CommuteRoute | "new">()
   if (!isPlatform) return <PlatformOnly />
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   return (
     <>
-      <PageHeader title={t("ops.commutes.title")} detail={t("ops.commutes.detail")} />
+      <PageHeader
+        title={t("ops.commutes.title")}
+        detail={t("ops.commutes.detail")}
+        action={
+          <Button className="min-h-11" disabled={!data.companies.length} onClick={() => setEditing("new")}>
+            <Plus className="size-4" aria-hidden /> {t("route.add")}
+          </Button>
+        }
+      />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {data.routes.map((route) => (
-          <RouteCard key={route.id} route={route} riders={data.riders} trips={data.trips} companyName={data.companies.find((company) => company.id === route.companyId)?.name} riderHref={(id) => `/ops/riders?id=${id}`} />
+          <RouteCard
+            key={route.id}
+            route={route}
+            riders={data.riders}
+            trips={data.trips}
+            companyName={data.companies.find((company) => company.id === route.companyId)?.name}
+            riderHref={(id) => `/ops/riders?id=${id}`}
+            action={
+              <Button variant="ghost" className="min-h-11" aria-label={t("route.editLabel", { name: route.name })} onClick={() => setEditing(route)}>
+                <Pencil className="size-4" aria-hidden /> {t("common.edit")}
+              </Button>
+            }
+          />
         ))}
       </div>
+      {data.routes.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t("route.none")}</p>}
+      {editing && <RouteDialog route={editing === "new" ? undefined : editing} data={data} onClose={() => setEditing(undefined)} />}
     </>
+  )
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** Add or edit a commute route: company, stops in order, departure times, seats per car and the staff who ride it. */
+function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: OpsData; onClose: () => void }) {
+  const t = useT()
+  const { toast } = useOps()
+  const [busy, setBusy] = useState(false)
+  const [companyId, setCompanyId] = useState(route?.companyId ?? data.companies[0]?.id ?? "")
+  const [name, setName] = useState(route?.name ?? "")
+  const [stops, setStops] = useState<string[]>(route?.stops ?? [places[0]?.id ?? "", places[1]?.id ?? ""])
+  const [times, setTimes] = useState(route?.departureTimes.join(", ") ?? "07:30")
+  const [seats, setSeats] = useState(String(route?.seatsPerCar ?? 4))
+  const [riderIds, setRiderIds] = useState<string[]>(route?.riderIds ?? [])
+  const staff = data.riders.filter((rider) => rider.companyId === companyId)
+  const departureTimes = times.split(",").map((time) => time.trim()).filter(Boolean)
+  const timesOk = departureTimes.length > 0 && departureTimes.every((time) => TIME.test(time))
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api.saveCommuteRoute({ id: route?.id, companyId, name, stops, departureTimes, seatsPerCar: Number(seats), riderIds: riderIds.filter((id) => staff.some((rider) => rider.id === id)) })
+      toast(t("route.saved"))
+      onClose()
+    } catch (caught) {
+      toast(errorText(caught, t("ops.actionFailed")))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog title={route ? t("route.editTitle", { name: route.name }) : t("route.add")} onClose={onClose} closeLabel={t("common.close")} wide>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
+        <Field id="route-company" label={t("route.company")}>
+          <Select id="route-company" value={companyId} onChange={(event) => setCompanyId(event.target.value)} disabled={Boolean(route)}>
+            {data.companies.map((company) => (
+              <option key={company.id} value={company.id}>
+                {company.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="route-name" label={t("route.name")}>
+          <Input id="route-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1 text-sm font-medium">{t("ops.commutes.stops")}</legend>
+          <ol className="flex flex-col gap-2">
+            {stops.map((stop, index) => (
+              <li key={index} className="flex items-center gap-2">
+                <span className="w-6 text-right text-sm tabular-nums text-muted-foreground">{index + 1}.</span>
+                <Select aria-label={t("route.stopLabel", { number: index + 1 })} value={stop} onChange={(event) => setStops((current) => current.map((item, i) => (i === index ? event.target.value : item)))}>
+                  {places.map((place) => (
+                    <option key={place.id} value={place.id}>
+                      {place.name}
+                    </option>
+                  ))}
+                </Select>
+                <Button type="button" variant="ghost" className="min-h-11 min-w-11" disabled={stops.length <= 2} aria-label={t("route.removeStop", { number: index + 1 })} onClick={() => setStops((current) => current.filter((_, i) => i !== index))}>
+                  <X className="size-4" aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ol>
+          <Button type="button" variant="outline" className="mt-2 min-h-11" disabled={stops.length >= 8} onClick={() => setStops((current) => [...current, places[0]?.id ?? ""])}>
+            <Plus className="size-4" aria-hidden /> {t("route.addStop")}
+          </Button>
+        </fieldset>
+        <Field id="route-times" label={t("route.times")} hint={t("route.timesHint")}>
+          <Input id="route-times" required value={times} onChange={(event) => setTimes(event.target.value)} aria-invalid={!timesOk} />
+        </Field>
+        <Field id="route-seats" label={t("route.seats")}>
+          <Input id="route-seats" required type="number" min={1} max={8} step={1} inputMode="numeric" value={seats} onChange={(event) => setSeats(event.target.value)} />
+        </Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1 text-sm font-medium">{t("route.riders")}</legend>
+          {staff.length ? (
+            <ul className="grid gap-1 sm:grid-cols-2">
+              {staff.map((rider) => (
+                <li key={rider.id}>
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="size-4"
+                      checked={riderIds.includes(rider.id)}
+                      onChange={(event) => setRiderIds((current) => (event.target.checked ? [...current, rider.id] : current.filter((id) => id !== rider.id)))}
+                    />
+                    {rider.name}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("route.noStaff")}</p>
+          )}
+        </fieldset>
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
+            {t("ops.form.cancel")}
+          </Button>
+          <Button type="submit" className="min-h-11" disabled={busy || !name.trim() || !timesOk || new Set(stops).size < 2}>
+            {busy ? t("common.saving") : t("edit.save")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   )
 }

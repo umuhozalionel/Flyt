@@ -233,12 +233,12 @@ insert into public.incidents (id, trip_id, type, description, status, notes, rep
   ('INC-302', 'FLT-2431', 'safety', 'Rider pressed SOS and asked for an operations check-in.', 'open', '{}', 'rider', pg_temp.at(499)),
   ('INC-303', null, 'damage', 'Minor door mark noted after inspection of RAC 157 C.', 'closed', array['Firm confirmed it was there before the pilot.']::text[], 'ops', pg_temp.at(-16380));
 
-insert into public.admins (id, name, phone, role, firm_id, company_id) values
-  ('admin-1', 'Ange Uwimana', '+250 788 200 001', 'platform_admin', null, null),
-  ('admin-2', 'Jean Paul Mugenzi', '+250 788 200 002', 'firm_admin', 'firm-1', null),
-  ('admin-3', 'Odette Nyiransabimana', '+250 788 200 003', 'firm_admin', 'firm-2', null),
-  ('admin-4', 'Solange Mutesi', '+250 788 600 101', 'company_admin', null, 'co-1'),
-  ('admin-5', 'Olivier Ndayisaba', '+250 788 600 102', 'company_admin', null, 'co-2');
+insert into public.admins (id, name, phone, email, role, firm_id, company_id) values
+  ('admin-1', 'Ange Uwimana', '+250 788 200 001', 'admin-1@flyt.test', 'platform_admin', null, null),
+  ('admin-2', 'Jean Paul Mugenzi', '+250 788 200 002', 'admin-2@flyt.test', 'firm_admin', 'firm-1', null),
+  ('admin-3', 'Odette Nyiransabimana', '+250 788 200 003', 'admin-3@flyt.test', 'firm_admin', 'firm-2', null),
+  ('admin-4', 'Solange Mutesi', '+250 788 600 101', 'admin-4@flyt.test', 'company_admin', null, 'co-1'),
+  ('admin-5', 'Olivier Ndayisaba', '+250 788 600 102', 'admin-5@flyt.test', 'company_admin', null, 'co-2');
 
 -- Last month's invoices, worked out by Postgres from the trips above: the first firm and company have paid, the rest are sent.
 do $$
@@ -314,3 +314,8 @@ update public.admins a set auth_user_id = u.id from auth.users u where u.email =
 
 -- Local browser push: the push function inside the local Supabase network, with a dev-only secret.
 insert into app.push_settings (function_url, secret) values ('http://supabase_kong_Flyt:8000/functions/v1/push', 'local-dev-push-secret');
+
+-- The audit log starts empty: loading sample data is not a change anyone made.
+alter table public.audit_log disable trigger audit_log_no_update;
+delete from public.audit_log;
+alter table public.audit_log enable trigger audit_log_no_update;

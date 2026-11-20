@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react"
 import { I18nProvider } from "@/lib/i18n"
 import { registerServiceWorker } from "@/lib/push"
 import { InstallHint } from "./install-hint"
+import { PlacesSync } from "./places-sync"
 import { ThemeProvider } from "./theme"
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -18,7 +19,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <ThemeProvider>
         {/* "user": movement follows the device's "reduce motion" setting. */}
         <MotionConfig reducedMotion="user">
-          {children}
+          <PlacesSync>{children}</PlacesSync>
           <InstallHint />
         </MotionConfig>
       </ThemeProvider>

@@ -14,7 +14,8 @@ import { assertMove, reassignableStatuses } from "../trip-rules"
 import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, HEADING_HOME_MAX_HOURS, isVerifiedRider, LOST_ITEM_CHAT_HOURS, LOST_ITEM_DAYS, newPin, PIN_MAX_TRIES, rewardPoints, tipOpen } from "../additions"
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
-import type { AdminUser, AppNotification, Car, Company, Driver, Firm, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
+import { setPlaceData } from "../places"
+import type { AdminUser, AppNotification, AuditEntry, Car, Company, Driver, Firm, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { DataSource, QuoteInput, RideQuote, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -59,6 +60,7 @@ function ensureChannel() {
   channel = new BroadcastChannel(CHANNEL)
   channel.onmessage = (event: MessageEvent<Topic[]>) => {
     db = readStorage() ?? db
+    if (db && event.data.includes("places")) setPlaceData({ places: db.places, distances: db.distances })
     notifyLocal(event.data)
   }
 }
@@ -71,6 +73,7 @@ function store(): MockDb {
       db = buildSeed()
       writeStorage(db)
     }
+    setPlaceData({ places: db.places, distances: db.distances })
   }
   return db
 }
@@ -339,7 +342,7 @@ export const mockSource: DataSource = {
     const normalized = normalizePhone(phone)
     if (!normalized) throw new Error("Enter a valid Rwandan mobile number")
     const roles = portal === "ops" ? ["platform_admin", "firm_admin"] : ["company_admin"]
-    const found = store().admins.filter((admin) => normalizePhone(admin.phone) === normalized && roles.includes(admin.role))
+    const found = store().admins.filter((admin) => !!admin.phone && normalizePhone(admin.phone) === normalized && roles.includes(admin.role) && admin.active !== false)
     if (!found.length) throw new Error("This number has no access here")
     return clone(found)
   },
@@ -829,10 +832,10 @@ export const mockSource: DataSource = {
     if (!name) throw new Error("Enter the person's name")
     const phone = normalizePhone(input.phone)
     if (!phone) throw new Error("Enter a valid Rwandan mobile number")
-    if (s.admins.some((admin) => normalizePhone(admin.phone) === phone && admin.role === input.role)) throw new Error("This person already has this role")
+    if (s.admins.some((admin) => !!admin.phone && normalizePhone(admin.phone) === phone && admin.role === input.role)) throw new Error("This person already has this role")
     if (input.role === "firm_admin" && !s.firms.some((firm) => firm.id === input.firmId)) throw new Error("Pick the firm")
     if (input.role === "company_admin" && !s.companies.some((company) => company.id === input.companyId)) throw new Error("Pick the company")
-    const admin: AdminUser = { id: `admin-${Date.now()}`, name, phone, role: input.role, firmId: input.role === "firm_admin" ? input.firmId : undefined, companyId: input.role === "company_admin" ? input.companyId : undefined }
+    const admin: AdminUser = { id: `admin-${Date.now()}`, name, phone, active: true, role: input.role, firmId: input.role === "firm_admin" ? input.firmId : undefined, companyId: input.role === "company_admin" ? input.companyId : undefined }
     s.admins.push(admin)
     commit(["admins"])
     return clone(admin)
@@ -846,7 +849,7 @@ export const mockSource: DataSource = {
     if (adminId === byAdminId) throw new Error("You cannot remove yourself")
     const admin = s.admins.find((item) => item.id === adminId)
     if (!admin) throw new Error("Team member not found")
-    if (admin.role === "platform_admin" && s.admins.filter((item) => item.role === "platform_admin").length <= 1) throw new Error("Keep at least one platform admin")
+    if (admin.role === "platform_admin" && admin.active !== false && s.admins.filter((item) => item.role === "platform_admin" && item.active !== false).length <= 1) throw new Error("Keep at least one active platform admin")
     s.admins = s.admins.filter((item) => item.id !== adminId)
     commit(["admins"])
   },
@@ -1237,15 +1240,387 @@ export const mockSource: DataSource = {
     return clone(driver)
   },
 
+  // ── Phase 9: team, sign-in (none in the mock), Ops management, audit log, health ──
+  async inviteAdmin(input, byAdminId) {
+    await delay()
+    const s = store()
+    requirePlatform(byAdminId)
+    const name = input.name.trim()
+    const email = input.email.trim().toLowerCase()
+    if (!name) throw new Error("Enter the person's name")
+    if (!EMAIL.test(email)) throw new Error("Enter a valid email address")
+    checkAdminScope(input.role, input.firmId, input.companyId)
+    if (s.admins.some((admin) => admin.email?.toLowerCase() === email && admin.role === input.role)) throw new Error("This person already has this role")
+    const admin: AdminUser = { id: `admin-${Date.now()}`, name, email, role: input.role, firmId: input.role === "firm_admin" ? input.firmId : undefined, companyId: input.role === "company_admin" ? input.companyId : undefined, active: true }
+    s.admins.push(admin)
+    commit(["admins", "audit"])
+    return clone(admin)
+  },
+
+  async updateAdmin(adminId, update, byAdminId) {
+    await delay()
+    const s = store()
+    requirePlatform(byAdminId)
+    const admin = s.admins.find((item) => item.id === adminId)
+    if (!admin) throw new Error("Team member not found")
+    if (!update.name.trim()) throw new Error("Enter the person's name")
+    checkAdminScope(update.role, update.firmId, update.companyId)
+    if (admin.role === "platform_admin" && update.role !== "platform_admin") {
+      if (adminId === byAdminId) throw new Error("You cannot change your own role")
+      if (s.admins.filter((item) => item.role === "platform_admin" && item.active !== false).length <= 1) throw new Error("Keep at least one active platform admin")
+    }
+    if (admin.email && s.admins.some((item) => item.id !== adminId && item.email?.toLowerCase() === admin.email?.toLowerCase() && item.role === update.role)) throw new Error("This person already has this role")
+    Object.assign(admin, { name: update.name.trim(), role: update.role, firmId: update.role === "firm_admin" ? update.firmId : undefined, companyId: update.role === "company_admin" ? update.companyId : undefined })
+    commit(["admins", "audit"])
+    return clone(admin)
+  },
+
+  async setAdminActive(adminId, active, byAdminId) {
+    await delay()
+    const s = store()
+    requirePlatform(byAdminId)
+    const admin = s.admins.find((item) => item.id === adminId)
+    if (!admin) throw new Error("Team member not found")
+    if (!active) {
+      if (adminId === byAdminId) throw new Error("You cannot turn off your own access")
+      if (admin.role === "platform_admin" && admin.active !== false && s.admins.filter((item) => item.role === "platform_admin" && item.active !== false).length <= 1) throw new Error("Keep at least one active platform admin")
+    }
+    admin.active = active
+    admin.deactivatedAt = active ? undefined : nowIso()
+    commit(["admins", "audit"])
+    return clone(admin)
+  },
+
+  async requestAdminCode(email) {
+    await delay(200)
+    if (!EMAIL.test(email.trim())) throw new Error("Enter a valid email address")
+    return { sent: false, note: "Sample data: no email is sent. Use the Viewing as switcher instead." }
+  },
+  async verifyAdminCode() {
+    throw new Error("Sample data has no sign-in. Use the Viewing as switcher.")
+  },
+  async getAdminSession() {
+    return { admins: [], needsMfa: false, hasAuthenticator: false }
+  },
+  async enrolAuthenticator() {
+    throw new Error("Sample data has no sign-in.")
+  },
+  async verifyAuthenticator() {
+    throw new Error("Sample data has no sign-in.")
+  },
+
+  async updateFirm(firmId, update) {
+    await delay()
+    const s = store()
+    const firm = findFirm(firmId)
+    if (update.name !== undefined && !update.name.trim()) throw new Error("Enter the firm name")
+    if (update.ruraLicenceNo !== undefined) {
+      if (!update.ruraLicenceNo.trim()) throw new Error("Enter the RURA licence number")
+      if (s.firms.some((item) => item.id !== firmId && item.ruraLicenceNo.toLowerCase() === update.ruraLicenceNo!.trim().toLowerCase())) throw new Error("A firm with this licence number already exists")
+    }
+    if (update.tin !== undefined && !/^\d{9}$/.test(update.tin.trim())) throw new Error("TIN must be 9 digits")
+    if ((update.momoMerchantCode !== undefined && !update.momoMerchantCode.trim()) || (update.airtelMerchantCode !== undefined && !update.airtelMerchantCode.trim())) throw new Error("Enter both merchant codes")
+    if (update.feePercent !== undefined && ![10, 12, 15].includes(update.feePercent)) throw new Error("Fee must be 10, 12 or 15%")
+    for (const rate of [update.hourlyRate, update.dailyRate]) if (rate != null && (!isWholeRwf(rate) || rate <= 0)) throw new Error("Rates must be whole Rwf amounts above 0")
+    if (update.licenceExpiry !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(update.licenceExpiry)) throw new Error("Enter the licence expiry date")
+    const trimmed = Object.fromEntries(Object.entries(update).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]))
+    Object.assign(firm, trimmed)
+    for (const key of ["hourlyRate", "dailyRate"] as const) if (key in update && update[key] == null) delete firm[key]
+    commit(["firms", "audit"])
+    return clone(firm)
+  },
+
+  async updateDriver(driverId, update) {
+    await delay()
+    const s = store()
+    const driver = findDriver(driverId)
+    if (update.name !== undefined && !update.name.trim()) throw new Error("Enter the driver's name")
+    let phone: string | undefined
+    if (update.phone !== undefined) {
+      phone = normalizePhone(update.phone) ?? undefined
+      if (!phone) throw new Error("Enter a valid Rwandan mobile number")
+      if (s.drivers.some((item) => item.id !== driverId && normalizePhone(item.phone) === phone)) throw new Error("A driver with this phone number already exists")
+    }
+    if (update.zone !== undefined && !s.places.some((place) => place.id === update.zone)) throw new Error("Pick a place")
+    if (update.carId) {
+      const car = s.cars.find((item) => item.id === update.carId)
+      if (!car || car.firmId !== driver.firmId) throw new Error("Pick a car from the same firm")
+      if (s.drivers.some((item) => item.carId === car.id && item.id !== driverId)) throw new Error("This car already has a driver")
+    }
+    if ("carId" in update && driver.status === "on_trip" && (update.carId ?? undefined) !== driver.carId) throw new Error("Change the car after the current trip")
+    if (update.name !== undefined) driver.name = update.name.trim()
+    if (phone) driver.phone = phone
+    if (update.zone !== undefined) driver.zone = update.zone
+    if ("carId" in update) driver.carId = update.carId ?? undefined
+    commit(["drivers", "cars", "audit"])
+    return clone(driver)
+  },
+
+  async updateCar(carId, update) {
+    await delay()
+    const s = store()
+    const car = s.cars.find((item) => item.id === carId)
+    if (!car) throw new Error("Car not found")
+    if (update.plate !== undefined) {
+      const plate = normalizePlate(update.plate)
+      if (!plate) throw new Error("Plate must look like RAB 123 C")
+      if (s.cars.some((item) => item.id !== carId && item.plate === plate)) throw new Error("A car with this plate already exists")
+      update = { ...update, plate }
+    }
+    if ((update.make !== undefined && !update.make.trim()) || (update.model !== undefined && !update.model.trim()) || (update.colour !== undefined && !update.colour.trim())) throw new Error("Enter the make, model and colour")
+    const thisYear = new Date().getFullYear()
+    if (update.year !== undefined && (!Number.isInteger(update.year) || update.year < 2000 || update.year > thisYear + 1)) throw new Error(`Year must be between 2000 and ${thisYear + 1}`)
+    if (update.seats !== undefined && (!Number.isInteger(update.seats) || update.seats < 1 || update.seats > 8)) throw new Error("Seats must be 1 to 8")
+    if (update.zone !== undefined && !s.places.some((place) => place.id === update.zone)) throw new Error("Pick a place")
+    if (update.availability !== undefined && update.availability !== car.availability) {
+      if (car.availability === "in_use") throw new Error("This car is on a trip. Change it after the trip")
+      if (update.availability === "in_use") throw new Error("A car is set in use by a trip, not by hand")
+    }
+    Object.assign(car, Object.fromEntries(Object.entries(update).map(([key, value]) => [key, typeof value === "string" && key !== "power" && key !== "zone" && key !== "availability" ? value.trim() : value])))
+    commit(["cars", "audit"])
+    return clone(car)
+  },
+
+  async updateCompany(companyId, update) {
+    await delay()
+    const s = store()
+    const company = s.companies.find((item) => item.id === companyId)
+    if (!company) throw new Error("Company not found")
+    if (update.name !== undefined) {
+      if (!update.name.trim()) throw new Error("Enter the company name")
+      if (s.companies.some((item) => item.id !== companyId && item.name.toLowerCase() === update.name!.trim().toLowerCase())) throw new Error("A company with this name already exists")
+    }
+    if (update.contactName !== undefined && !update.contactName.trim()) throw new Error("Enter the contact person")
+    if (update.staffCount !== undefined && (!Number.isInteger(update.staffCount) || update.staffCount < 1)) throw new Error("Staff count must be a whole number")
+    let phone: string | undefined
+    if (update.phone !== undefined) {
+      phone = normalizePhone(update.phone) ?? undefined
+      if (!phone) throw new Error("Enter a valid Rwandan mobile number")
+    }
+    let joinCode: string | undefined
+    if (update.joinCode !== undefined) {
+      joinCode = update.joinCode.trim().toUpperCase()
+      if (!/^[A-Z0-9-]{4,20}$/.test(joinCode)) throw new Error("Join code: 4 to 20 letters, digits or dashes")
+      if (s.companies.some((item) => item.id !== companyId && item.joinCode.toLowerCase() === joinCode!.toLowerCase())) throw new Error("This join code is already used")
+    }
+    if (update.name !== undefined) company.name = update.name.trim()
+    if (update.contactName !== undefined) company.contactName = update.contactName.trim()
+    if (phone) company.phone = phone
+    if (update.staffCount !== undefined) company.staffCount = update.staffCount
+    if (update.status !== undefined) company.status = update.status
+    if (joinCode) company.joinCode = joinCode
+    commit(["companies", "audit"])
+    return clone(company)
+  },
+
+  async saveCommuteRoute(input) {
+    await delay()
+    const s = store()
+    if (!s.companies.some((item) => item.id === input.companyId)) throw new Error("Pick the company")
+    if (!input.name.trim()) throw new Error("Enter the route name")
+    if (input.stops.length < 2) throw new Error("A route needs at least two stops")
+    for (const stop of input.stops) if (!s.places.some((place) => place.id === stop)) throw new Error(`Unknown stop: ${stop}`)
+    if (!input.departureTimes.length) throw new Error("Add at least one departure time")
+    for (const time of input.departureTimes) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Times must look like 07:30")
+    if (!Number.isInteger(input.seatsPerCar) || input.seatsPerCar < 1 || input.seatsPerCar > 8) throw new Error("Seats per car must be 1 to 8")
+    if (input.riderIds.some((id) => !s.riders.some((rider) => rider.id === id && rider.companyId === input.companyId))) throw new Error("Riders on a route must be staff of that company")
+    const route = { ...input, name: input.name.trim(), id: input.id || `route-${Date.now()}` }
+    const index = s.commuteRoutes.findIndex((item) => item.id === route.id)
+    if (input.id && index < 0) throw new Error("Route not found")
+    if (index >= 0) s.commuteRoutes[index] = route
+    else s.commuteRoutes.push(route)
+    commit(["routes", "audit"])
+    return clone(route)
+  },
+
+  async getPlaces() {
+    const s = store()
+    return clone({ places: s.places, distances: s.distances })
+  },
+
+  async savePlace(input) {
+    await delay()
+    const s = store()
+    const name = input.name.trim()
+    if (!name) throw new Error("Enter the place name")
+    if (!Number.isFinite(input.lat) || !Number.isFinite(input.lng) || input.lat < -2.2 || input.lat > -1.7 || input.lng < 29.9 || input.lng > 30.4) throw new Error("The map position must be in Kigali")
+    if (s.places.some((place) => place.name.toLowerCase() === name.toLowerCase() && place.id !== input.id)) throw new Error("A place with this name already exists")
+    let place = s.places.find((item) => item.id === input.id)
+    if (input.id && !place) throw new Error("Place not found")
+    if (place) Object.assign(place, { name, lat: input.lat, lng: input.lng })
+    else {
+      let id = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
+      if (!id || s.places.some((item) => item.id === id)) id = `place-${Date.now()}`
+      place = { id, name, lat: input.lat, lng: input.lng }
+      s.places.push(place)
+    }
+    setPlaceData({ places: s.places, distances: s.distances })
+    commit(["places", "audit"])
+    return clone(place)
+  },
+
+  async setDistance(from, to, km) {
+    await delay()
+    const s = store()
+    if (from === to) throw new Error("Pick two different places")
+    if (!s.places.some((place) => place.id === from) || !s.places.some((place) => place.id === to)) throw new Error("Unknown place")
+    if (!Number.isFinite(km) || km <= 0 || km > 100 || Math.abs(Math.round(km * 10) - km * 10) > 1e-9) throw new Error("Distance must be above 0 and at most 100 km, with one decimal")
+    const row = s.distances.find((item) => (item.from === from && item.to === to) || (item.from === to && item.to === from))
+    if (row) row.km = km
+    else s.distances.push({ from: from < to ? from : to, to: from < to ? to : from, km })
+    setPlaceData({ places: s.places, distances: s.distances })
+    commit(["places", "audit"])
+  },
+
+  async getPushSettings() {
+    const s = store()
+    return { functionUrl: s.pushSettings?.functionUrl, secretSet: !!s.pushSettings?.secretSet, subscriptions: s.pushSubscriptions.length }
+  },
+
+  async setPushSettings(functionUrl, secret) {
+    await delay()
+    const s = store()
+    const url = functionUrl.trim()
+    if (!url) s.pushSettings = undefined
+    else {
+      if (!/^https?:\/\/\S+\/functions\/v1\/push$/.test(url)) throw new Error("The address must end in /functions/v1/push")
+      if (secret !== undefined && secret.length < 16) throw new Error("The secret must be at least 16 characters")
+      if (!s.pushSettings && secret === undefined) throw new Error("Enter the secret too")
+      s.pushSettings = { functionUrl: url, secretSet: true }
+    }
+    recordAudit("changed", "push_settings", "push", { function_url: url, secret_changed: secret !== undefined })
+    commit(["extras", "audit"])
+    return this.getPushSettings()
+  },
+
+  async getAuditLog() {
+    await delay()
+    return clone(store().audit)
+  },
+
+  async getSystemHealth() {
+    await delay()
+    const s = store()
+    return {
+      database: true,
+      checkedAt: nowIso(),
+      migration: `sample data, version ${s.version}`,
+      cronJobs: [{ name: "flyt-reminders", schedule: "* * * * *", active: true, lastRun: nowIso(), lastStatus: "succeeded", lastMessage: "Runs in this browser while Flyt is open" }],
+      push: { configured: !!s.pushSettings, subscriptions: s.pushSubscriptions.length },
+      errors: [],
+    }
+  },
+
   async resetDemo() {
     await delay()
     db = buildSeed()
-    commit(["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras"])
+    setPlaceData({ places: db.places, distances: db.distances })
+    commit(["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit"])
   },
+}
+
+// ── Audit log for the sample store (Postgres writes it with triggers; see supabase/migrations/20261120000500) ──
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+
+/** The team member Ops is "viewing as" in this browser (the sample store has no sign-in). */
+function actingAdmin(byAdminId?: string) {
+  const s = store()
+  let id = byAdminId
+  if (!id && isBrowser) {
+    try {
+      id = window.localStorage.getItem("flyt-ops-admin") ?? undefined
+    } catch {
+      id = undefined
+    }
+  }
+  // Nothing picked yet: Ops shows the first platform admin (admin-1), so the log names them too.
+  return s.admins.find((admin) => admin.id === id) ?? (isBrowser && !byAdminId ? s.admins.find((admin) => admin.id === "admin-1") : undefined)
+}
+
+function requirePlatform(byAdminId?: string) {
+  const admin = byAdminId ? store().admins.find((item) => item.id === byAdminId) : undefined
+  if (byAdminId && admin?.role !== "platform_admin") throw new Error("Only platform admins can do this")
+}
+
+function checkAdminScope(role: AdminUser["role"], firmId?: string, companyId?: string) {
+  const s = store()
+  if (role === "firm_admin" && !s.firms.some((firm) => firm.id === firmId)) throw new Error("Pick the firm")
+  if (role === "company_admin" && !s.companies.some((company) => company.id === companyId)) throw new Error("Pick the company")
+}
+
+function recordAudit(action: AuditEntry["action"], entity: string, entityId: string, changes: Record<string, unknown>, actorName?: string, actorRole?: string) {
+  const s = store()
+  const admin = actingAdmin()
+  s.audit.unshift({ id: `audit-${Date.now()}-${s.audit.length}`, at: nowIso(), actorName: actorName ?? admin?.name ?? "Sample user", actorRole: actorRole ?? admin?.role ?? "system", action, entity, entityId, changes })
+  if (s.audit.length > 1000) s.audit.length = 1000
+}
+
+type Rows = Record<string, Record<string, unknown>>
+const pick = (row: object, fields?: string[]) => (fields ? Object.fromEntries(fields.filter((field) => field in row).map((field) => [field, (row as Record<string, unknown>)[field]])) : { ...row })
+const byKey = <T extends object>(rows: T[], key: (row: T) => string, fields?: string[]): Rows => Object.fromEntries(rows.map((row) => [key(row), pick(row, fields)]))
+
+/** What the audit log watches, the same as the Postgres triggers: money, pricing, roles, approvals, suspensions, settings. */
+function auditSnapshot(): Record<string, Rows> {
+  const s = store()
+  const documents = [...s.drivers.flatMap((driver) => driver.documents.map((doc) => ({ ...doc, owner: driver.id }))), ...s.cars.flatMap((car) => car.documents.map((doc) => ({ ...doc, owner: car.id })))]
+  return {
+    firms: byKey(s.firms, (row) => row.id),
+    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber"]),
+    cars: byKey(s.cars, (row) => row.id, ["firmId", "plate", "make", "model", "colour", "year", "seats", "power", "zone"]),
+    documents: byKey(documents, (row) => `${row.owner}:${row.type}`, ["expiryDate", "review", "rejectReason"]),
+    admins: byKey(s.admins, (row) => row.id),
+    companies: byKey(s.companies, (row) => row.id),
+    commute_routes: byKey(s.commuteRoutes, (row) => row.id),
+    places: byKey(s.places, (row) => row.id),
+    place_distances: byKey(s.distances, (row) => [row.from, row.to].sort().join(" ↔ "), ["km"]),
+    fee_invoices: byKey(s.feeInvoices, (row) => row.id),
+    company_invoices: byKey(s.companyInvoices, (row) => row.id),
+    app_settings: Object.fromEntries(Object.entries(s.settings).map(([key, value]) => [key, { value }])),
+    bonus_targets: byKey(s.bonusTargets, (row) => row.id),
+    pricing_plans: byKey(s.pricing.plans, (row) => row.name),
+    airport_zones: byKey(s.pricing.airportZones, (row) => row.placeId),
+    trips: byKey(s.trips, (row) => row.id, ["fare", "platformFee", "paymentStatus", "paymentMethod", "corrections"]),
+  }
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+function auditDiff(before: Record<string, Rows>, after: Record<string, Rows>) {
+  for (const entity of Object.keys(after)) {
+    const was = before[entity] ?? {}
+    const now = after[entity]
+    for (const [id, row] of Object.entries(now)) {
+      if (!(id in was)) {
+        // New trips are bookings, not admin changes: only money changes on trips are logged.
+        if (entity !== "trips") recordAudit("added", entity, id, row)
+        continue
+      }
+      const changes: Record<string, { from: unknown; to: unknown }> = {}
+      for (const field of new Set([...Object.keys(was[id]), ...Object.keys(row)])) if (!same(was[id][field], row[field])) changes[field] = { from: was[id][field] ?? null, to: row[field] ?? null }
+      if (Object.keys(changes).length) recordAudit("changed", entity, id, changes)
+    }
+    for (const [id, row] of Object.entries(was)) if (!(id in now)) recordAudit("removed", entity, id, row)
+  }
+}
+
+// Wrap every write so its changes are logged, like the Postgres triggers. Reads and sign-in are not wrapped.
+const notAudited = new Set(["subscribe", "resetDemo", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut"])
+for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
+  const original = mockSource[name]
+  if (typeof original !== "function" || name.startsWith("get") || notAudited.has(name)) continue
+  ;(mockSource as unknown as Record<string, unknown>)[name] = async function (this: DataSource, ...args: unknown[]) {
+    const before = auditSnapshot()
+    const result = await (original as (...input: unknown[]) => Promise<unknown>).apply(this, args)
+    const count = store().audit.length
+    auditDiff(before, auditSnapshot())
+    if (store().audit.length !== count) commit(["audit"])
+    return result
+  }
 }
 
 /** Test helper: start from a fresh seed. */
 export function __resetMockStore(seed?: MockDb) {
   db = seed ?? buildSeed()
+  setPlaceData({ places: db.places, distances: db.distances })
 }
 

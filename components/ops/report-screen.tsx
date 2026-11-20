@@ -1,10 +1,15 @@
 "use client"
 
+import { Download } from "lucide-react"
 import { useState } from "react"
+import { Button } from "@/components/ui/button"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { downloadCsv } from "@/lib/csv"
+import { pilotReportCsv } from "@/lib/exports"
 import { formatDay, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { pilotReport, type PlanFigures } from "@/lib/report"
+import { kigaliDay } from "@/lib/time"
 import type { PlanName } from "@/lib/types"
 import { useOps } from "./ops-context"
 import { useOpsData } from "./ops-data"
@@ -43,7 +48,23 @@ export function ReportScreen() {
 
   return (
     <>
-      <PageHeader title={t("ops.report.title")} detail={isPlatform ? t("ops.report.detail", { cars: data.cars.length }) : t("ops.report.detailFirm", { cars: data.cars.length })} />
+      <PageHeader
+        title={t("ops.report.title")}
+        detail={isPlatform ? t("ops.report.detail", { cars: data.cars.length }) : t("ops.report.detailFirm", { cars: data.cars.length })}
+        action={
+          <Button
+            variant="outline"
+            className="min-h-11"
+            disabled={!report.plans.length}
+            onClick={() => {
+              const table = pilotReportCsv(report)
+              downloadCsv(`flyt-pilot-report-${kigaliDay()}.csv`, table.header, table.rows)
+            }}
+          >
+            <Download className="size-4" aria-hidden /> {t("csv.download")}
+          </Button>
+        }
+      />
       <div className="grid grid-cols-1 gap-4">
         <Card title={t("ops.report.compare")}>
           <Table className="min-w-[520px]">

@@ -5,6 +5,10 @@ import { normalizePhone } from "../format"
 import { defaultSettings } from "../additions"
 import type {
   AdminUser,
+  AuditEntry,
+  Place,
+  PushSettings,
+  SystemHealth,
   AppNotification,
   AppSettings,
   BonusProgress,
@@ -89,7 +93,7 @@ function notify(topics: Topic[]) {
   for (const listener of listeners) if (listener.topics.some((topic) => topics.includes(topic))) listener.callback()
 }
 
-const allTopics: Topic[] = ["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras"]
+const allTopics: Topic[] = ["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit"]
 
 function ensureRealtime() {
   if (channel || typeof window === "undefined" || !supabaseAnonKey) return
@@ -251,7 +255,7 @@ export const supabaseSource: DataSource = {
     if (!data.session) return []
     const roles = portal === "ops" ? ["platform_admin", "firm_admin"] : ["company_admin"]
     const mine = await select<AdminUser & { authUserId?: string }>("admins", { auth_user_id: data.session!.user.id })
-    return mine.filter((admin) => roles.includes(admin.role)).map((admin) => ({ id: admin.id, name: admin.name, phone: admin.phone, role: admin.role, firmId: admin.firmId, companyId: admin.companyId }))
+    return mine.filter((admin) => roles.includes(admin.role) && admin.active !== false).map((admin) => ({ id: admin.id, name: admin.name, phone: admin.phone, email: admin.email, role: admin.role, firmId: admin.firmId, companyId: admin.companyId, active: admin.active }))
   },
   async devSignIn(email, password) {
     if (!devSignInEnabled) throw new Error("Dev sign-in is off")
@@ -329,7 +333,88 @@ export const supabaseSource: DataSource = {
 
   // ── Team ──
   addAdmin: (input) => write(["admins"], async () => one<AdminUser>(await rpc("add_admin", { p_name: input.name, p_phone: input.phone, p_role: input.role, p_firm: input.firmId ?? null, p_company: input.companyId ?? null }))),
-  removeAdmin: (adminId) => write(["admins"], async () => void (await rpc("remove_admin", { p_admin: adminId }))),
+  removeAdmin: (adminId) => write(["admins", "audit"], async () => void (await rpc("remove_admin", { p_admin: adminId }))),
+  // ── Phase 9: team ──
+  inviteAdmin: (input) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("invite_admin", { p_name: input.name, p_email: input.email, p_role: input.role, p_firm: input.firmId ?? null, p_company: input.companyId ?? null }))),
+  updateAdmin: (adminId, update) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("update_admin", { p_admin: adminId, p_name: update.name, p_role: update.role, p_firm: update.firmId ?? null, p_company: update.companyId ?? null }))),
+  setAdminActive: (adminId, active) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("set_admin_active", { p_admin: adminId, p_active: active }))),
+
+  // ── Phase 9: admin email sign-in and the authenticator app ──
+  async requestAdminCode(email) {
+    const address = email.trim().toLowerCase()
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error("Enter a valid email address")
+    const { error } = await db().auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } })
+    if (error) throw new Error(/rate limit/i.test(error.message) ? "Too many codes asked for. Wait a few minutes and try again" : error.message)
+    return { sent: true, note: isLocalSupabase ? "Local Supabase: the code is in the local inbox at http://127.0.0.1:54324" : undefined }
+  },
+  async verifyAdminCode({ email, code, portal }) {
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from the email")
+    const { error } = await db().auth.verifyOtp({ email: email.trim().toLowerCase(), token: code, type: "email" })
+    if (error) throw new Error(/expired|invalid/i.test(error.message) ? "That code is wrong or has expired" : error.message)
+    await rpc("claim_admin", { p_portal: portal })
+    return this.getAdminSession(portal)
+  },
+  async getAdminSession(portal) {
+    const { data } = await db().auth.getSession()
+    if (!data.session) return { admins: [], needsMfa: false, hasAuthenticator: false }
+    const [status, factors] = await Promise.all([rpc<{ needsMfa: boolean }>("my_admin_status"), db().auth.mfa.listFactors()])
+    const admins = await this.getSignedInAdmins(portal)
+    return { admins, needsMfa: !!status?.needsMfa, hasAuthenticator: !!factors.data?.totp.some((factor) => factor.status === "verified") }
+  },
+  async enrolAuthenticator() {
+    // Start fresh: an earlier, unfinished link would block a new one.
+    const existing = await db().auth.mfa.listFactors()
+    for (const factor of existing.data?.all ?? []) if (factor.factor_type === "totp" && factor.status !== "verified") await db().auth.mfa.unenroll({ factorId: factor.id })
+    const { data, error } = await db().auth.mfa.enroll({ factorType: "totp", friendlyName: `Flyt ${new Date().toISOString()}` })
+    fail(error)
+    return { factorId: data!.id, qrCode: data!.totp.qr_code, secret: data!.totp.secret }
+  },
+  async verifyAuthenticator(code, factorId) {
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from your authenticator app")
+    let id = factorId
+    if (!id) {
+      const factors = await db().auth.mfa.listFactors()
+      id = factors.data?.totp.find((factor) => factor.status === "verified")?.id
+    }
+    if (!id) throw new Error("Set up your authenticator app first")
+    const { error } = await db().auth.mfa.challengeAndVerify({ factorId: id, code })
+    if (error) throw new Error(/invalid|expired/i.test(error.message) ? "That code is not right. Check the time on your phone and try the newest code" : error.message)
+    notify(allTopics)
+  },
+
+  // ── Phase 9: run Flyt from Ops ──
+  updateFirm: (firmId, update) => write(["firms", "audit"], async () => one<Firm>(await rpc("update_firm", { p_firm: firmId, p: update }))),
+  updateDriver: async (driverId, update) => {
+    await write(["drivers", "cars", "audit"], () => rpc("update_driver", { p_driver: driverId, p: update }))
+    return (await loadDrivers()).find((driver) => driver.id === driverId)!
+  },
+  updateCar: async (carId, update) => {
+    await write(["cars", "audit"], () => rpc("update_car", { p_car: carId, p: update }))
+    return (await loadCars()).find((car) => car.id === carId)!
+  },
+  updateCompany: (companyId, update) => write(["companies", "audit"], async () => one<Company>(await rpc("update_company", { p_company: companyId, p: update }))),
+  saveCommuteRoute: (input) => write(["routes", "audit"], async () => one<CommuteRoute>(await rpc("save_commute_route", { p: input }))),
+  async getPlaces() {
+    const [placeRows, distanceRows] = await Promise.all([select<Place>("places"), select<{ fromPlace: string; toPlace: string; km: number | string }>("place_distances")])
+    return { places: placeRows.sort((a, b) => a.name.localeCompare(b.name)), distances: distanceRows.map((row) => ({ from: row.fromPlace, to: row.toPlace, km: Number(row.km) })) }
+  },
+  savePlace: (input) => write(["places", "audit"], async () => one<Place>(await rpc("save_place", { p_id: input.id ?? null, p_name: input.name, p_lat: input.lat, p_lng: input.lng }))),
+  setDistance: (from, to, km) => write(["places", "audit"], async () => void (await rpc("set_distance", { p_from: from, p_to: to, p_km: km }))),
+  getPushSettings: async () => (await rpc<PushSettings>("get_push_settings")) ?? { secretSet: false, subscriptions: 0 },
+  async setPushSettings(functionUrl, secret) {
+    await write(["extras", "audit"], () => rpc("set_push_settings", { p_function_url: functionUrl, p_secret: secret ?? null }))
+    return this.getPushSettings()
+  },
+  async getAuditLog() {
+    const { data, error } = await db().from("audit_log").select("*").order("at", { ascending: false }).limit(1000)
+    fail(error)
+    return camelAll<AuditEntry & { id: number }>(data as Row[]).map((row) => ({ ...row, id: String(row.id) }))
+  },
+  getSystemHealth: async () => {
+    const health = await rpc<SystemHealth>("system_health")
+    return { ...health, cronJobs: health.cronJobs ?? [], errors: health.errors ?? [] }
+  },
+
 
   // ── Drivers ──
   async signInDriver({ phone, code }) {

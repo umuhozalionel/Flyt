@@ -10,6 +10,7 @@ import { bearing, between, boundsOf, isKigaliNight, KIGALI, KIGALI_ZOOM, placeLn
 import { placeName, places } from "@/lib/places"
 import type { PlaceId } from "@/lib/types"
 import { useNow } from "@/lib/use-now"
+import { recordMapStatus } from "@/lib/map-status"
 
 // The one map component. Screens never touch MapLibre directly, so the provider can be swapped here.
 // Style URLs come from config (OpenFreeMap by default). If the style or its tiles fail to load, the map switches to
@@ -123,6 +124,10 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
   useEffect(() => {
     props.current = { pickup, dropoff }
   }, [pickup, dropoff])
+
+  useEffect(() => {
+    if (mode === "tiles" || mode === "fallback" || mode === "static") recordMapStatus(mode)
+  }, [mode])
 
   // Create the map once.
   useEffect(() => {

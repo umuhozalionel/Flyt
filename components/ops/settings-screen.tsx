@@ -1,6 +1,6 @@
 "use client"
 
-import { Plus, Trash2 } from "lucide-react"
+import { BellRing, Flag, Pencil, Plus, Power, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
+import { featureFlags } from "@/lib/config"
 import { formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import type { AdminRole, AdminUser } from "@/lib/types"
@@ -19,26 +20,28 @@ import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
 
 const roles: AdminRole[] = ["platform_admin", "firm_admin", "company_admin"]
 
-/** Team members and roles. Firm admins see one firm; company admins use the company portal. */
+/** Team members and roles, notification settings and feature flags. Platform admins only. */
 export function SettingsScreen() {
   const t = useT()
   const { isPlatform, admin: me, toast } = useOps()
   const { data, error } = useOpsData()
   const team = useLive(api.getAdmins, ["admins"])
-  const [adding, setAdding] = useState(false)
+  const [editing, setEditing] = useState<AdminUser | "new">()
   const [removing, setRemoving] = useState<AdminUser>()
+  const [switching, setSwitching] = useState<AdminUser>()
   const [busy, setBusy] = useState(false)
   if (!isPlatform) return <PlatformOnly />
   if ((error && !data) || team.error) return <LoadError error={error ?? team.error} />
   if (!data || !team.data) return <Loading />
   const where = (row: AdminUser) => (row.firmId ? data.allFirms.find((firm) => firm.id === row.firmId)?.name : row.companyId ? data.companies.find((company) => company.id === row.companyId)?.name : t("ops.settings.allOfFlyt"))
+  const sorted = [...team.data].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || a.name.localeCompare(b.name))
 
-  async function remove(row: AdminUser) {
+  async function act(action: () => Promise<unknown>, done: string, close: () => void) {
     setBusy(true)
     try {
-      await api.removeAdmin(row.id, me?.id ?? "")
-      toast(t("ops.settings.removed", { name: row.name }))
-      setRemoving(undefined)
+      await action()
+      toast(done)
+      close()
     } catch (caught) {
       toast(errorText(caught, t("ops.actionFailed")))
     } finally {
@@ -52,55 +55,95 @@ export function SettingsScreen() {
         title={t("ops.settings.title")}
         detail={t("ops.settings.detail")}
         action={
-          <Button className="min-h-10" onClick={() => setAdding(true)}>
-            <Plus className="size-4" /> {t("ops.settings.add")}
+          <Button className="min-h-11" onClick={() => setEditing("new")}>
+            <Plus className="size-4" /> {t("team.invite")}
           </Button>
         }
       />
-      <Card title={t("ops.settings.team", { count: team.data.length })}>
-        <Table className="min-w-[560px]">
+      <Card title={t("ops.settings.team", { count: team.data.filter((row) => row.active !== false).length })}>
+        <Table className="min-w-[640px]">
           <THead>
             <tr>
               <Th>{t("ops.settings.name")}</Th>
               <Th>{t("ops.settings.role")}</Th>
               <Th>{t("ops.settings.scope")}</Th>
+              <Th>{t("team.status")}</Th>
               <Th className="text-right">{t("ops.settings.action")}</Th>
             </tr>
           </THead>
           <TBody>
-            {team.data.map((row) => (
-              <Tr key={row.id}>
-                <Td>
-                  <span className="font-semibold">{row.name}</span>
-                  {row.id === me?.id && <span className="ml-2 text-xs text-muted-foreground">{t("ops.settings.you")}</span>}
-                  <span className="block text-xs text-muted-foreground">{formatPhone(row.phone)}</span>
-                </Td>
-                <Td>
-                  <Badge variant={row.role === "platform_admin" ? "default" : "outline"}>{t(`ops.settings.roles.${row.role}` as TranslationKey)}</Badge>
-                </Td>
-                <Td>{where(row)}</Td>
-                <Td className="text-right">
-                  {row.id !== me?.id && (
-                    <Button size="sm" variant="outline" className="min-h-9" onClick={() => setRemoving(row)} aria-label={t("ops.settings.removeLabel", { name: row.name })}>
-                      <Trash2 className="size-4" /> {t("ops.settings.remove")}
-                    </Button>
-                  )}
-                </Td>
-              </Tr>
-            ))}
+            {sorted.map((row) => {
+              const off = row.active === false
+              return (
+                <Tr key={row.id} className={off ? "opacity-70" : ""}>
+                  <Td>
+                    <span className="font-semibold">{row.name}</span>
+                    {row.id === me?.id && <span className="ml-2 text-xs text-muted-foreground">{t("ops.settings.you")}</span>}
+                    <span className="block text-xs text-muted-foreground">{row.email ?? (row.phone ? formatPhone(row.phone) : "")}</span>
+                  </Td>
+                  <Td>
+                    <Badge variant={row.role === "platform_admin" ? "default" : "outline"}>{t(`ops.settings.roles.${row.role}` as TranslationKey)}</Badge>
+                  </Td>
+                  <Td>{where(row)}</Td>
+                  <Td>{off ? <Badge variant="destructive">{t("team.off")}</Badge> : <Badge variant="secondary">{t("team.active")}</Badge>}</Td>
+                  <Td className="text-right">
+                    {row.id !== me?.id && (
+                      <span className="inline-flex flex-wrap justify-end gap-2">
+                        <Button size="sm" variant="outline" className="min-h-11" onClick={() => setEditing(row)} aria-label={t("team.editLabel", { name: row.name })}>
+                          <Pencil className="size-4" /> {t("common.edit")}
+                        </Button>
+                        <Button size="sm" variant="outline" className="min-h-11" onClick={() => setSwitching(row)} aria-label={t(off ? "team.turnOnLabel" : "team.turnOffLabel", { name: row.name })}>
+                          <Power className="size-4" /> {t(off ? "team.turnOn" : "team.turnOff")}
+                        </Button>
+                        <Button size="sm" variant="outline" className="min-h-11" onClick={() => setRemoving(row)} aria-label={t("ops.settings.removeLabel", { name: row.name })}>
+                          <Trash2 className="size-4" /> {t("ops.settings.remove")}
+                        </Button>
+                      </span>
+                    )}
+                  </Td>
+                </Tr>
+              )
+            })}
           </TBody>
         </Table>
         <p className="mt-3 text-xs text-muted-foreground">{t("ops.settings.rolesNote")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("team.signInNote")}</p>
       </Card>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <PushSettingsCard />
+        <FeatureFlagsCard />
+      </div>
       <AdditionsSettings firms={data.allFirms} />
-      {adding && <AddMemberDialog firms={data.allFirms} companies={data.companies} onClose={() => setAdding(false)} />}
+      {editing && <MemberDialog member={editing === "new" ? undefined : editing} firms={data.allFirms} companies={data.companies} byAdminId={me?.id} onClose={() => setEditing(undefined)} />}
+      {switching && (
+        <Dialog
+          title={t(switching.active === false ? "team.turnOnTitle" : "team.turnOffTitle", { name: switching.name })}
+          description={t(switching.active === false ? "team.turnOnDetail" : "team.turnOffDetail")}
+          onClose={() => setSwitching(undefined)}
+          closeLabel={t("common.close")}
+        >
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" className="min-h-11" onClick={() => setSwitching(undefined)}>
+              {t("ops.form.cancel")}
+            </Button>
+            <Button
+              variant={switching.active === false ? "default" : "destructive"}
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => void act(() => api.setAdminActive(switching.id, switching.active === false, me?.id), t(switching.active === false ? "team.turnedOn" : "team.turnedOff", { name: switching.name }), () => setSwitching(undefined))}
+            >
+              {t(switching.active === false ? "team.turnOn" : "team.turnOff")}
+            </Button>
+          </div>
+        </Dialog>
+      )}
       {removing && (
         <Dialog title={t("ops.settings.removeTitle", { name: removing.name })} description={t("ops.settings.removeDetail")} onClose={() => setRemoving(undefined)} closeLabel={t("common.close")}>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" className="min-h-10" onClick={() => setRemoving(undefined)}>
+            <Button variant="outline" className="min-h-11" onClick={() => setRemoving(undefined)}>
               {t("ops.form.cancel")}
             </Button>
-            <Button variant="destructive" className="min-h-10" disabled={busy} onClick={() => void remove(removing)}>
+            <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void act(() => api.removeAdmin(removing.id, me?.id ?? ""), t("ops.settings.removed", { name: removing.name }), () => setRemoving(undefined))}>
               {t("ops.settings.remove")}
             </Button>
           </div>
@@ -110,19 +153,26 @@ export function SettingsScreen() {
   )
 }
 
-function AddMemberDialog({ firms, companies, onClose }: { firms: { id: string; name: string }[]; companies: { id: string; name: string }[]; onClose: () => void }) {
+/** Invite a team member by email, or change their name, role, firm or company. */
+function MemberDialog({ member, firms, companies, byAdminId, onClose }: { member?: AdminUser; firms: { id: string; name: string }[]; companies: { id: string; name: string }[]; byAdminId?: string; onClose: () => void }) {
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: "", phone: "", role: "firm_admin" as AdminRole, firmId: firms[0]?.id ?? "", companyId: companies[0]?.id ?? "" })
+  const [form, setForm] = useState({ name: member?.name ?? "", email: member?.email ?? "", role: member?.role ?? ("firm_admin" as AdminRole), firmId: member?.firmId ?? firms[0]?.id ?? "", companyId: member?.companyId ?? companies[0]?.id ?? "" })
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     setBusy(true)
     try {
-      const admin = await api.addAdmin({ name: form.name, phone: form.phone, role: form.role, firmId: form.firmId, companyId: form.companyId })
-      toast(t("ops.settings.added", { name: admin.name }))
+      const scope = { role: form.role, firmId: form.role === "firm_admin" ? form.firmId : undefined, companyId: form.role === "company_admin" ? form.companyId : undefined }
+      if (member) {
+        await api.updateAdmin(member.id, { name: form.name, ...scope }, byAdminId)
+        toast(t("team.saved", { name: form.name.trim() }))
+      } else {
+        const added = await api.inviteAdmin({ name: form.name, email: form.email, ...scope }, byAdminId)
+        toast(t("team.invited", { name: added.name, email: added.email ?? "" }))
+      }
       onClose()
     } catch (caught) {
       toast(errorText(caught, t("ops.actionFailed")))
@@ -131,14 +181,16 @@ function AddMemberDialog({ firms, companies, onClose }: { firms: { id: string; n
   }
 
   return (
-    <Dialog title={t("ops.settings.add")} description={t("ops.settings.addDetail")} onClose={onClose} closeLabel={t("common.close")}>
+    <Dialog title={member ? t("team.editTitle", { name: member.name }) : t("team.invite")} description={member ? undefined : t("team.inviteDetail")} onClose={onClose} closeLabel={t("common.close")}>
       <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
         <Field id="member-name" label={t("ops.settings.name")}>
           <Input id="member-name" required value={form.name} onChange={set("name")} />
         </Field>
-        <Field id="member-phone" label={t("ops.settings.phone")}>
-          <Input id="member-phone" type="tel" required placeholder="0788 123 456" value={form.phone} onChange={set("phone")} />
-        </Field>
+        {!member && (
+          <Field id="member-email" label={t("admin.signin.email")}>
+            <Input id="member-email" type="email" inputMode="email" required placeholder="name@company.rw" value={form.email} onChange={set("email")} />
+          </Field>
+        )}
         <Field id="member-role" label={t("ops.settings.role")}>
           <Select id="member-role" value={form.role} onChange={set("role")}>
             {roles.map((role) => (
@@ -170,15 +222,109 @@ function AddMemberDialog({ firms, companies, onClose }: { firms: { id: string; n
             </Select>
           </Field>
         )}
+        {form.role === "platform_admin" && <p className="rounded-xl bg-secondary p-3 text-xs text-muted-foreground">{t("team.platformNote")}</p>}
         <div className="mt-2 flex justify-end gap-2">
-          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
-          <Button type="submit" className="min-h-10" disabled={busy}>
-            {busy ? t("common.saving") : t("ops.settings.save")}
+          <Button type="submit" className="min-h-11" disabled={busy}>
+            {busy ? t("common.saving") : member ? t("team.save") : t("team.sendInvite")}
           </Button>
         </div>
       </form>
     </Dialog>
+  )
+}
+
+/** Browser notifications: where the push function is, and its shared secret (never shown again once saved). */
+function PushSettingsCard() {
+  const t = useT()
+  const { toast } = useOps()
+  const settings = useLive(api.getPushSettings, ["extras"])
+  const [editing, setEditing] = useState(false)
+  const [url, setUrl] = useState("")
+  const [secret, setSecret] = useState("")
+  const [busy, setBusy] = useState(false)
+  const value = settings.data
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      await api.setPushSettings(url, secret || undefined)
+      toast(t("pushSettings.saved"))
+      setEditing(false)
+    } catch (caught) {
+      toast(errorText(caught, t("ops.actionFailed")))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card
+      title={t("pushSettings.title")}
+      action={
+        <Button
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => {
+            setUrl(value?.functionUrl ?? "")
+            setSecret("")
+            setEditing(true)
+          }}
+        >
+          <Pencil className="size-4" /> {t("common.edit")}
+        </Button>
+      }
+    >
+      <p className="flex items-center gap-2 text-sm">
+        <BellRing className="size-4 text-primary" aria-hidden />
+        {value ? (value.functionUrl && value.secretSet ? t("pushSettings.on", { count: value.subscriptions }) : t("pushSettings.off")) : t("common.loading")}
+      </p>
+      {value?.functionUrl && <p className="mt-2 break-all text-xs text-muted-foreground">{value.functionUrl}</p>}
+      <p className="mt-2 text-xs text-muted-foreground">{t("pushSettings.note")}</p>
+      {editing && (
+        <Dialog title={t("pushSettings.title")} description={t("pushSettings.editDetail")} onClose={() => setEditing(false)} closeLabel={t("common.close")}>
+          <form className="flex flex-col gap-3" onSubmit={(event) => void save(event)}>
+            <Field id="push-url" label={t("pushSettings.url")} hint={t("pushSettings.urlHint")}>
+              <Input id="push-url" type="url" placeholder="https://abc.supabase.co/functions/v1/push" value={url} onChange={(event) => setUrl(event.target.value)} />
+            </Field>
+            <Field id="push-secret" label={t("pushSettings.secret")} hint={value?.secretSet ? t("pushSettings.secretKeep") : t("pushSettings.secretHint")}>
+              <Input id="push-secret" type="password" autoComplete="off" value={secret} onChange={(event) => setSecret(event.target.value)} />
+            </Field>
+            <div className="mt-2 flex justify-end gap-2">
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditing(false)}>
+                {t("ops.form.cancel")}
+              </Button>
+              <Button type="submit" className="min-h-11" disabled={busy}>
+                {busy ? t("common.saving") : t("pushSettings.save")}
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </Card>
+  )
+}
+
+/** Features not in version 1. Read-only here: turning one on is a decision for Flyt's owner and a code change. */
+function FeatureFlagsCard() {
+  const t = useT()
+  return (
+    <Card title={t("flags.title")}>
+      <ul className="divide-y text-sm">
+        {(Object.entries(featureFlags) as [keyof typeof featureFlags, boolean][]).map(([name, on]) => (
+          <li key={name} className="flex items-center justify-between gap-3 py-2">
+            <span className="flex items-center gap-2">
+              <Flag className="size-4 text-muted-foreground" aria-hidden /> {t(`flags.${name}` as TranslationKey)}
+            </span>
+            <Badge variant={on ? "default" : "outline"}>{on ? t("flags.on") : t("flags.off")}</Badge>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">{t("flags.note")}</p>
+    </Card>
   )
 }

@@ -26,14 +26,17 @@ const ADMIN_KEY = "flyt-ops-admin"
 
 export function OpsProvider({ children, toast }: { children: ReactNode; toast: (message: string) => void }) {
   // Mock: a demo switcher over every Ops user. Supabase: only the signed-in person's own Ops roles.
-  const { data } = useLive(() => (dataSource === "supabase" ? api.getSignedInAdmins("ops") : api.getAdmins()), ["admins"])
+  const { data: session } = useLive(() => (dataSource === "supabase" ? api.getAdminSession("ops") : api.getAdmins().then((admins) => ({ admins: admins.filter((item) => item.active !== false), needsMfa: false, hasAuthenticator: false }))), ["admins"])
+  const data = session?.admins
   const [adminId, setAdminId] = useStored<string>(ADMIN_KEY, "admin-1")
   const value = useMemo(() => {
     const admins = (data ?? []).filter((item) => item.role === "platform_admin" || item.role === "firm_admin")
     const admin = admins.find((item) => item.id === adminId) ?? admins.find((item) => item.role === "platform_admin")
     return { admins, admin, scope: scopeFor(admin), isPlatform: admin?.role !== "firm_admin", setAdminId, toast }
   }, [data, adminId, setAdminId, toast])
-  if (dataSource === "supabase" && data && !data.length) return <AdminSignIn portal="ops" toast={toast} onSignedIn={() => window.location.reload()} />
+  // Supabase: sign in with an email code; platform admins also need their authenticator app.
+  if (dataSource === "supabase" && session && (session.needsMfa || !session.admins.length))
+    return <AdminSignIn portal="ops" toast={toast} needsMfa={session.needsMfa} onSignedIn={() => window.location.reload()} />
   return <OpsContext.Provider value={value}>{children}</OpsContext.Provider>
 }
 

@@ -1,5 +1,5 @@
 import { buildSeed, type MockDb } from "../lib/mock-data"
-import { placeDistances, places } from "../lib/places"
+import { defaultPlaceData } from "../lib/places"
 
 // SQL generated from the app's own data, so Supabase and the mock demo start from the same rows.
 // tests/supabase-sync.test.ts checks the committed files match; run it with UPDATE_SQL=1 to rewrite them.
@@ -16,6 +16,7 @@ const v = (value: unknown): string => {
 const j = (value: unknown) => `${q(JSON.stringify(value))}::jsonb`
 
 export function placesSql() {
+  const { places, distances: placeDistances } = defaultPlaceData()
   return [
     "-- Reference data: the 10 Kigali places of version 1 and road distances. Generated from lib/places.ts (scripts/supabase-sql.ts).",
     "insert into public.places (id, name, lat, lng) values",
@@ -45,7 +46,7 @@ export function seedUuid(id: string) {
 }
 
 export function seedPeople(seed: MockDb = buildSeed(SEED_REFERENCE)) {
-  return [...seed.riders.map((row) => ({ id: row.id, phone: row.phone })), ...seed.drivers.map((row) => ({ id: row.id, phone: row.phone })), ...seed.admins.map((row) => ({ id: row.id, phone: row.phone }))]
+  return [...seed.riders.map((row) => ({ id: row.id, phone: row.phone })), ...seed.drivers.map((row) => ({ id: row.id, phone: row.phone })), ...seed.admins.filter((row) => row.phone).map((row) => ({ id: row.id, phone: row.phone! }))]
 }
 
 export function testOtpToml(seed: MockDb = buildSeed(SEED_REFERENCE)) {
@@ -88,7 +89,9 @@ $$;
   out.push(rows("trips", tripColumns, seed.trips.map((trip) => [v(trip.id), v(trip.type), v(trip.riderId), v(trip.companyId), v(trip.firmId), v(trip.driverId), v(trip.carId), v(trip.pickup), v(trip.dropoff), v(trip.distanceKm), v(trip.hireQuantity), at(trip.scheduledFor), v(trip.fare), v(trip.platformFee), v(trip.planName), v(trip.status), v(trip.paymentMethod), v(trip.paymentStatus), v(trip.receiptNo), v(trip.riderRating), trip.ratingTags ? `${v(trip.ratingTags)}::text[]` : "null", v(trip.ratingComment), v(trip.driverRating), v(trip.cancelReason), v(trip.cancelledBy), v(trip.commuteRouteId), at(trip.createdAt), at(trip.updatedAt), at(trip.assignedAt), at(trip.acceptedAt), at(trip.arrivedAt), at(trip.startedAt), at(trip.completedAt), at(trip.cancelledAt), at(trip.riderPaidAt), at(trip.paidAt)])))
   out.push(`-- The assigned trip has its 20-second job offer open from the moment the data is loaded.\n` + rows("job_offers", ["id", "trip_id", "driver_id", "status", "created_at", "expires_at"], seed.offers.map((offer) => [v(offer.id), v(offer.tripId), v(offer.driverId), v(offer.status), "now()", "now() + interval '20 seconds'"])))
   out.push(rows("incidents", ["id", "trip_id", "type", "description", "status", "notes", "reported_by", "created_at"], seed.incidents.map((incident) => [v(incident.id), v(incident.tripId), v(incident.type), v(incident.description), v(incident.status), incident.notes.length ? `${v(incident.notes)}::text[]` : "'{}'", v(incident.reportedBy), at(incident.createdAt)])))
-  out.push(rows("admins", ["id", "name", "phone", "role", "firm_id", "company_id"], seed.admins.map((admin) => [v(admin.id), v(admin.name), v(admin.phone), v(admin.role), v(admin.firmId), v(admin.companyId)])))
+  // Seeded team members sign in with an email code (Phase 9); locally the code shows in the local inbox (http://127.0.0.1:54324).
+  // The owner's row (admin-owner) comes from the migration, not the seed.
+  out.push(rows("admins", ["id", "name", "phone", "email", "role", "firm_id", "company_id"], seed.admins.filter((admin) => admin.id !== "admin-owner").map((admin) => [v(admin.id), v(admin.name), v(admin.phone), v(admin.email), v(admin.role), v(admin.firmId), v(admin.companyId)])))
   out.push(`-- Last month's invoices, worked out by Postgres from the trips above: the first firm and company have paid, the rest are sent.
 do $$
 declare last_month text := to_char((now() at time zone 'Africa/Kigali') - interval '1 month', 'YYYY-MM');
@@ -121,6 +124,12 @@ update public.admins a set auth_user_id = u.id from auth.users u where u.email =
   // Local only: browser push goes to the local push function (supabase functions serve) with a dev secret.
   out.push(`-- Local browser push: the push function inside the local Supabase network, with a dev-only secret.
 insert into app.push_settings (function_url, secret) values ('http://supabase_kong_Flyt:8000/functions/v1/push', 'local-dev-push-secret');
+`)
+  // Loading sample data is not a change anyone made: the audit log starts empty.
+  out.push(`-- The audit log starts empty: loading sample data is not a change anyone made.
+alter table public.audit_log disable trigger audit_log_no_update;
+delete from public.audit_log;
+alter table public.audit_log enable trigger audit_log_no_update;
 `)
   return out.filter(Boolean).join("\n")
 }

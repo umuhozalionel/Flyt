@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Plus } from "lucide-react"
+import { ArrowLeft, Pencil, Plus } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -92,7 +92,7 @@ export function FirmsScreen() {
           ))}
         </TBody>
       </Table>
-      {adding && <AddFirmDialog onClose={() => setAdding(false)} onAdded={(firm) => router.push(`/ops/firms?id=${firm.id}`)} />}
+      {adding && <FirmDialog onClose={() => setAdding(false)} onSaved={(firm) => router.push(`/ops/firms?id=${firm.id}`)} />}
     </>
   )
 }
@@ -104,6 +104,8 @@ export function FirmStatusBadge({ status }: { status: FirmStatus }) {
 
 function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
+  const { isPlatform } = useOps()
+  const [editing, setEditing] = useState(false)
   const firm = data.firms.find((item) => item.id === firmId)
   const back = (
     <Button variant="outline" className="min-h-10" onClick={onBack}>
@@ -118,7 +120,21 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
   const owed = feesOwed(firm, data.trips, data.feeInvoices)
   return (
     <>
-      <PageHeader title={firm.name} detail={t(`ops.firmType.${firm.type}` as TranslationKey)} action={back} />
+      <PageHeader
+        title={firm.name}
+        detail={t(`ops.firmType.${firm.type}` as TranslationKey)}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {isPlatform && (
+              <Button className="min-h-11" onClick={() => setEditing(true)}>
+                <Pencil className="size-4" aria-hidden /> {t("edit.firm")}
+              </Button>
+            )}
+            {back}
+          </div>
+        }
+      />
+      {editing && <FirmDialog firm={firm} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t("ops.firms.licenceCard")} action={<FirmStatusBadge status={firm.status} />}>
           <Facts
@@ -188,18 +204,31 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
 
 const optionalRwf = (value: string) => (value.trim() ? Number(value) : undefined)
 
-function AddFirmDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (firm: Firm) => void }) {
+/** Add a firm, or (with firm) edit every detail including its status. */
+function FirmDialog({ firm: editing, onClose, onSaved }: { firm?: Firm; onClose: () => void; onSaved: (firm: Firm) => void }) {
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: "", type: "taxi" as FirmType, ruraLicenceNo: "", licenceExpiry: "", tin: "", momoMerchantCode: "", airtelMerchantCode: "", feePercent: String(defaultPlatformFee), hourlyRate: "", dailyRate: "", status: "pending_licence" as FirmStatus })
+  const [form, setForm] = useState({
+    name: editing?.name ?? "",
+    type: editing?.type ?? ("taxi" as FirmType),
+    ruraLicenceNo: editing?.ruraLicenceNo ?? "",
+    licenceExpiry: editing?.licenceExpiry ?? "",
+    tin: editing?.tin ?? "",
+    momoMerchantCode: editing?.momoMerchantCode ?? "",
+    airtelMerchantCode: editing?.airtelMerchantCode ?? "",
+    feePercent: String(editing?.feePercent ?? defaultPlatformFee),
+    hourlyRate: editing?.hourlyRate?.toString() ?? "",
+    dailyRate: editing?.dailyRate?.toString() ?? "",
+    status: editing?.status ?? ("pending_licence" as FirmStatus),
+  })
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     setBusy(true)
     try {
-      const firm = await api.addFirm({
+      const details = {
         name: form.name,
         type: form.type,
         ruraLicenceNo: form.ruraLicenceNo,
@@ -208,12 +237,13 @@ function AddFirmDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (fi
         momoMerchantCode: form.momoMerchantCode,
         airtelMerchantCode: form.airtelMerchantCode,
         feePercent: Number(form.feePercent) as PlatformFeePercent,
-        hourlyRate: optionalRwf(form.hourlyRate),
-        dailyRate: optionalRwf(form.dailyRate),
         status: form.status,
-      })
-      toast(t("ops.firms.added", { name: firm.name }))
-      onAdded(firm)
+      }
+      const firm = editing
+        ? await api.updateFirm(editing.id, { ...details, hourlyRate: optionalRwf(form.hourlyRate) ?? null, dailyRate: optionalRwf(form.dailyRate) ?? null })
+        : await api.addFirm({ ...details, hourlyRate: optionalRwf(form.hourlyRate), dailyRate: optionalRwf(form.dailyRate) })
+      toast(editing ? t("edit.saved", { name: firm.name }) : t("ops.firms.added", { name: firm.name }))
+      onSaved(firm)
     } catch (caught) {
       toast(errorText(caught, t("ops.actionFailed")))
       setBusy(false)
@@ -221,7 +251,7 @@ function AddFirmDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (fi
   }
 
   return (
-    <Dialog title={t("ops.firms.add")} description={t("ops.firms.addDetail")} onClose={onClose} closeLabel={t("common.close")} wide>
+    <Dialog title={editing ? t("edit.firmTitle", { name: editing.name }) : t("ops.firms.add")} description={editing ? t("edit.firmDetail") : t("ops.firms.addDetail")} onClose={onClose} closeLabel={t("common.close")} wide>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
         <Field id="firm-name" label={t("ops.firms.name")} className="sm:col-span-2">
           <Input id="firm-name" required value={form.name} onChange={set("name")} />
@@ -234,7 +264,7 @@ function AddFirmDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (fi
         </Field>
         <Field id="firm-status" label={t("ops.firms.status")}>
           <Select id="firm-status" value={form.status} onChange={set("status")}>
-            {(["pending_licence", "active"] as FirmStatus[]).map((status) => (
+            {((editing ? ["pending_licence", "active", "suspended"] : ["pending_licence", "active"]) as FirmStatus[]).map((status) => (
               <option key={status} value={status}>
                 {t(`ops.firmStatus.${status}` as TranslationKey)}
               </option>

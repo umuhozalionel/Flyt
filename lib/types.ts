@@ -3,17 +3,8 @@
 
 export type Language = "en" | "rw" | "fr"
 
-export type PlaceId =
-  | "kicukiro"
-  | "remera"
-  | "kimihurura"
-  | "kacyiru"
-  | "nyamirambo"
-  | "gisozi"
-  | "nyabugogo"
-  | "city-centre"
-  | "kcc"
-  | "airport"
+/** A place id: one of our places (the 10 Kigali places to start with; Ops can add more). */
+export type PlaceId = string
 
 export interface Place { id: PlaceId; name: string; lat?: number; lng?: number }
 export interface PlaceDistance { from: PlaceId; to: PlaceId; km: number }
@@ -206,7 +197,47 @@ export interface PricingPlan { name: PlanName; firstKm: number; perKm: number; s
 export interface AirportZone { placeId: PlaceId; price?: number }
 export interface PricingConfig { plans: PricingPlan[]; airportZones: AirportZone[] }
 
-export interface AdminUser { id: string; name: string; phone: string; role: AdminRole; firmId?: string; companyId?: string }
+export interface AdminUser {
+  id: string
+  name: string
+  /** Older team rows were added by phone; new ones are invited by email. */
+  phone?: string
+  /** Team members sign in with a code sent to this email. */
+  email?: string
+  role: AdminRole
+  firmId?: string
+  companyId?: string
+  /** false: access is turned off. */
+  active?: boolean
+  deactivatedAt?: string
+}
+
+/** One audit log row: who changed what and when. Written by the database (or the sample store), never edited. */
+export interface AuditEntry {
+  id: string
+  at: string
+  actorName: string
+  actorRole: string
+  action: "added" | "changed" | "removed"
+  /** The table or kind of record, e.g. "firms", "pricing_plans", "admins". */
+  entity: string
+  entityId: string
+  /** For a change: { field: { from, to } }. For an add or remove: the record's fields. */
+  changes: Record<string, unknown>
+}
+
+export interface CronJobHealth { name: string; schedule: string; active: boolean; lastRun?: string; lastStatus?: string; lastMessage?: string }
+export interface SystemHealth {
+  database: boolean
+  checkedAt: string
+  /** The newest database migration applied, e.g. "20261120000600". */
+  migration?: string
+  cronJobs: CronJobHealth[]
+  push: { configured: boolean; subscriptions: number }
+  errors: { at: string; source: string; message: string }[]
+}
+
+export interface PushSettings { functionUrl?: string; secretSet: boolean; subscriptions: number }
 
 // ── Additions (Phase 6B): notifications, chat, sharing, lost and found, favourites, preferences,
 // busy areas, bonuses, points, tips, verified badge. All free and code-only.

@@ -7,7 +7,7 @@ import type { DataSource } from "./data/types"
 // NEXT_PUBLIC_DATA_SOURCE (mock by default). Screens never import mock data or Supabase directly.
 const source: DataSource = dataSource === "supabase" ? supabaseSource : mockSource
 
-export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment } from "./data/types"
+export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData } from "./data/types"
 
 export const subscribe: DataSource["subscribe"] = (topics, callback) => source.subscribe(topics, callback)
 
@@ -70,6 +70,30 @@ export const setInvoiceStatus: DataSource["setInvoiceStatus"] = (kind, invoiceId
 
 export const addAdmin: DataSource["addAdmin"] = (input) => source.addAdmin(input)
 export const removeAdmin: DataSource["removeAdmin"] = (adminId, byAdminId) => source.removeAdmin(adminId, byAdminId)
+export const inviteAdmin: DataSource["inviteAdmin"] = (input, byAdminId) => source.inviteAdmin(input, byAdminId)
+export const updateAdmin: DataSource["updateAdmin"] = (adminId, update, byAdminId) => source.updateAdmin(adminId, update, byAdminId)
+export const setAdminActive: DataSource["setAdminActive"] = (adminId, active, byAdminId) => source.setAdminActive(adminId, active, byAdminId)
+
+// Admin email sign-in and the authenticator app (Supabase only; sample data uses the "Viewing as" switcher)
+export const requestAdminCode: DataSource["requestAdminCode"] = (email) => source.requestAdminCode(email)
+export const verifyAdminCode: DataSource["verifyAdminCode"] = (input) => source.verifyAdminCode(input)
+export const getAdminSession: DataSource["getAdminSession"] = (portal) => source.getAdminSession(portal)
+export const enrolAuthenticator: DataSource["enrolAuthenticator"] = () => source.enrolAuthenticator()
+export const verifyAuthenticator: DataSource["verifyAuthenticator"] = (code, factorId) => source.verifyAuthenticator(code, factorId)
+
+// Run Flyt from Ops (Phase 9)
+export const updateFirm: DataSource["updateFirm"] = (firmId, update) => source.updateFirm(firmId, update)
+export const updateDriver: DataSource["updateDriver"] = (driverId, update, byAdminId) => source.updateDriver(driverId, update, byAdminId)
+export const updateCar: DataSource["updateCar"] = (carId, update, byAdminId) => source.updateCar(carId, update, byAdminId)
+export const updateCompany: DataSource["updateCompany"] = (companyId, update) => source.updateCompany(companyId, update)
+export const saveCommuteRoute: DataSource["saveCommuteRoute"] = (input) => source.saveCommuteRoute(input)
+export const getPlaces = () => source.getPlaces()
+export const savePlace: DataSource["savePlace"] = (input) => source.savePlace(input)
+export const setDistance: DataSource["setDistance"] = (from, to, km) => source.setDistance(from, to, km)
+export const getPushSettings = () => source.getPushSettings()
+export const setPushSettings: DataSource["setPushSettings"] = (functionUrl, secret) => source.setPushSettings(functionUrl, secret)
+export const getAuditLog = () => source.getAuditLog()
+export const getSystemHealth = () => source.getSystemHealth()
 
 export const signInDriver: DataSource["signInDriver"] = (input) => source.signInDriver(input)
 export const getDriverTrips: DataSource["getDriverTrips"] = (driverId) => source.getDriverTrips(driverId)

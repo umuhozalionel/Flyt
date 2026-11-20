@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Plus } from "lucide-react"
+import { ArrowLeft, Pencil, Plus } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -87,7 +87,7 @@ export function CompaniesScreen() {
           })}
         </TBody>
       </Table>
-      {adding && <AddCompanyDialog onClose={() => setAdding(false)} onAdded={(company) => router.push(`/ops/companies?id=${company.id}`)} />}
+      {adding && <CompanyDialog onClose={() => setAdding(false)} onSaved={(company) => router.push(`/ops/companies?id=${company.id}`)} />}
     </>
   )
 }
@@ -95,6 +95,7 @@ export function CompaniesScreen() {
 function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
   const router = useRouter()
+  const [editing, setEditing] = useState(false)
   const company = data.companies.find((item) => item.id === companyId)
   const back = (
     <Button variant="outline" className="min-h-10" onClick={onBack}>
@@ -109,7 +110,19 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
   const routes = data.routes.filter((route) => route.companyId === company.id)
   return (
     <>
-      <PageHeader title={company.name} detail={t("ops.companies.detailHint")} action={back} />
+      <PageHeader
+        title={company.name}
+        detail={t("ops.companies.detailHint")}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="min-h-10" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden /> {t("common.edit")}
+            </Button>
+            {back}
+          </div>
+        }
+      />
+      {editing && <CompanyDialog company={company} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t("ops.companies.profile")} action={<CompanyStatusBadge status={company.status} />}>
           <Facts
@@ -184,20 +197,29 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
   )
 }
 
-function AddCompanyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (company: Company) => void }) {
+/** Add a company, or (with company) edit its details, status and join code. A new join code stops the old one at once. */
+function CompanyDialog({ company: editing, onClose, onSaved }: { company?: Company; onClose: () => void; onSaved: (company: Company) => void }) {
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: "", contactName: "", phone: "", staffCount: "", status: "active" as CompanyStatus, joinCode: "" })
+  const [form, setForm] = useState({
+    name: editing?.name ?? "",
+    contactName: editing?.contactName ?? "",
+    phone: editing ? formatPhone(editing.phone) : "",
+    staffCount: editing?.staffCount.toString() ?? "",
+    status: editing?.status ?? ("active" as CompanyStatus),
+    joinCode: editing?.joinCode ?? "",
+  })
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     setBusy(true)
     try {
-      const company = await api.addCompany({ name: form.name, contactName: form.contactName, phone: form.phone, staffCount: Number(form.staffCount), status: form.status, joinCode: form.joinCode || undefined })
-      toast(t("ops.companies.added", { name: company.name, code: company.joinCode }))
-      onAdded(company)
+      const details = { name: form.name, contactName: form.contactName, phone: form.phone, staffCount: Number(form.staffCount), status: form.status, joinCode: form.joinCode || undefined }
+      const company = editing ? await api.updateCompany(editing.id, details) : await api.addCompany(details)
+      toast(editing ? t("edit.saved", { name: company.name }) : t("ops.companies.added", { name: company.name, code: company.joinCode }))
+      onSaved(company)
     } catch (caught) {
       toast(errorText(caught, t("ops.actionFailed")))
       setBusy(false)
@@ -205,7 +227,7 @@ function AddCompanyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: 
   }
 
   return (
-    <Dialog title={t("ops.companies.add")} description={t("ops.companies.addDetail")} onClose={onClose} closeLabel={t("common.close")} wide>
+    <Dialog title={editing ? t("edit.companyTitle", { name: editing.name }) : t("ops.companies.add")} description={editing ? t("edit.companyDetail") : t("ops.companies.addDetail")} onClose={onClose} closeLabel={t("common.close")} wide>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
         <Field id="co-name" label={t("ops.companies.name")} className="sm:col-span-2">
           <Input id="co-name" required value={form.name} onChange={set("name")} />
@@ -236,7 +258,7 @@ function AddCompanyDialog({ onClose, onAdded }: { onClose: () => void; onAdded: 
             {t("ops.form.cancel")}
           </Button>
           <Button type="submit" className="min-h-10" disabled={busy}>
-            {busy ? t("common.saving") : t("ops.companies.save")}
+            {busy ? t("common.saving") : editing ? t("edit.save") : t("ops.companies.save")}
           </Button>
         </div>
       </form>

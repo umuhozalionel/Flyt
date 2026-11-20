@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Plus, Search, Star } from "lucide-react"
+import { ArrowLeft, Pencil, Plus, Search, Star } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -108,6 +108,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
   const router = useRouter()
   const { isPlatform, toast } = useOps()
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
   const driver = data.drivers.find((item) => item.id === driverId)
   const back = (
     <Button variant="outline" className="min-h-10" onClick={onBack}>
@@ -139,6 +140,9 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
         detail={firm?.name}
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="min-h-10" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden /> {t("common.edit")}
+            </Button>
             {isPlatform && driver.approval !== "approved" && (
               <Button className="min-h-10" disabled={busy} onClick={() => void setApproval("approved")}>
                 {t("ops.drivers.approve")}
@@ -153,6 +157,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
           </div>
         }
       />
+      {editing && <EditDriverDialog driver={driver} data={data} onClose={() => setEditing(false)} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card title={t("ops.drivers.profile")} action={<ApprovalBadge approval={driver.approval} />}>
           <Facts
@@ -263,6 +268,70 @@ function AddDriverDialog({ data, onClose, onAdded }: { data: OpsData; onClose: (
           </Button>
           <Button type="submit" className="min-h-10" disabled={busy}>
             {busy ? t("common.saving") : t("ops.drivers.save")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+/** Name, phone, zone and car. A driver on a trip keeps their car until the trip ends. */
+function EditDriverDialog({ driver, data, onClose }: { driver: Driver; data: OpsData; onClose: () => void }) {
+  const t = useT()
+  const { toast } = useOps()
+  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState({ name: driver.name, phone: formatPhone(driver.phone), zone: driver.zone, carId: driver.carId ?? "" })
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
+  const cars = data.cars.filter((car) => car.firmId === driver.firmId && (car.id === driver.carId || !data.drivers.some((other) => other.carId === car.id)))
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const updated = await api.updateDriver(driver.id, { name: form.name, phone: form.phone, zone: form.zone, carId: form.carId || null })
+      toast(t("edit.saved", { name: updated.name }))
+      onClose()
+    } catch (caught) {
+      toast(errorText(caught, t("ops.actionFailed")))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Dialog title={t("edit.driverTitle", { name: driver.name })} onClose={onClose} closeLabel={t("common.close")} wide>
+      <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
+        <Field id="edit-driver-name" label={t("ops.drivers.name")}>
+          <Input id="edit-driver-name" required value={form.name} onChange={set("name")} />
+        </Field>
+        <Field id="edit-driver-phone" label={t("ops.drivers.phone")} hint={t("ops.drivers.phoneHint")}>
+          <Input id="edit-driver-phone" required type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} />
+        </Field>
+        <Field id="edit-driver-zone" label={t("ops.drivers.zone")}>
+          <Select id="edit-driver-zone" value={form.zone} onChange={set("zone")}>
+            {places.map((place) => (
+              <option key={place.id} value={place.id}>
+                {place.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field id="edit-driver-car" label={t("ops.drivers.car")} hint={driver.status === "on_trip" ? t("edit.onTripCar") : undefined}>
+          <Select id="edit-driver-car" value={form.carId} onChange={set("carId")} disabled={driver.status === "on_trip"}>
+            <option value="">{t("ops.drivers.noCarYet")}</option>
+            {cars.map((car) => (
+              <option key={car.id} value={car.id}>
+                {car.plate} · {car.make} {car.model}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p className="text-xs text-muted-foreground sm:col-span-2">{t("edit.driverNote")}</p>
+        <div className="flex justify-end gap-2 sm:col-span-2">
+          <Button type="button" variant="outline" className="min-h-10" onClick={onClose}>
+            {t("ops.form.cancel")}
+          </Button>
+          <Button type="submit" className="min-h-10" disabled={busy}>
+            {busy ? t("common.saving") : t("edit.save")}
           </Button>
         </div>
       </form>

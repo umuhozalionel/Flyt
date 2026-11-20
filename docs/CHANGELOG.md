@@ -2,6 +2,17 @@
 
 Newest first. Dates are in Kigali time.
 
+## Phase 9: run Flyt from the dashboard (2026-11-20)
+
+- **Admin sign-in by email.** Ops and the company portal send a 6-digit code by email. Locally, codes show in the local mail inbox (Mailpit). Phone sign-in stays for older team rows.
+- **Authenticator app for platform admins.** A QR code links the app once; then each sign-in asks for its code. Without it a platform admin sees nothing.
+- **Team.** Settings: invite by email, set the role and firm or company, edit, turn off (access ends at once, sessions end) and turn on, remove. The owner row is added by migration.
+- **Edit forms.** Firms (all details, fee, rates, status), drivers (name, phone, zone, car), cars (details, in service), companies (details, status, join code), commute routes (add and edit), places and the distance table, notification set-up. Feature flags are shown read-only.
+- **Audit log.** A new Ops page, filterable by record type, person, dates and text, with CSV download. Written by the database; it cannot be edited or deleted.
+- **System health.** A new Ops page: database, database version, scheduled jobs and their last run, notifications, map tiles, recent errors.
+- **CSV exports.** Trips, fee invoices, company invoices and the pilot report, with whole Rwf amounts and Kigali times.
+- **Tests.** 40 new database tests (`supabase/tests/admin_test.sql`): authenticator step, invite and first sign-in, strangers refused, turn off, audit log, management forms. 11 new unit tests (`tests/phase9.test.ts`).
+
 ## Phase 8: housekeeping and the hosted sample (2026-11-20)
 
 - **npm only.** Removed `pnpm-lock.yaml`, `pnpm-workspace.yaml` and the `packageManager` field. `package-lock.json` is the only lockfile, and all scripts and docs use `npm run`.

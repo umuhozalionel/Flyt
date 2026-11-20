@@ -1,8 +1,9 @@
 import type { Place, PlaceDistance, PlaceId } from "./types"
 
-// Reference data: the 10 Kigali places used in version 1, and road distances between them.
-// The same rows are seeded into the places and place_distances tables.
-export const places: Place[] = [
+// Places and road distances. These are the 10 Kigali places Flyt starts with (the same rows are seeded into the places
+// and place_distances tables). Ops can add places and change distances; the app then loads them from lib/api.ts and
+// calls setPlaceData, so every helper below (names, distances, fares, the map) uses the current list.
+const startPlaces: Place[] = [
   { id: "kicukiro", name: "Kicukiro", lat: -1.9706, lng: 30.1044 },
   { id: "remera", name: "Remera", lat: -1.9578, lng: 30.1127 },
   { id: "kimihurura", name: "Kimihurura", lat: -1.9530, lng: 30.0920 },
@@ -15,10 +16,8 @@ export const places: Place[] = [
   { id: "airport", name: "Kigali International Airport", lat: -1.9686, lng: 30.1395 },
 ]
 
-export const placeIds = places.map((place) => place.id)
-
 // Approximate road distances in km, one row per pair (the table works both ways).
-export const placeDistances: PlaceDistance[] = [
+const startDistances: PlaceDistance[] = [
   { from: "city-centre", to: "kicukiro", km: 7.5 },
   { from: "city-centre", to: "remera", km: 7 },
   { from: "city-centre", to: "kimihurura", km: 4 },
@@ -66,6 +65,35 @@ export const placeDistances: PlaceDistance[] = [
   { from: "nyabugogo", to: "airport", km: 13.5 },
 ]
 
+/** The current places and distances. Arrays are kept (and refilled), so modules holding them see changes. */
+export const places: Place[] = startPlaces.map((place) => ({ ...place }))
+export const placeDistances: PlaceDistance[] = startDistances.map((row) => ({ ...row }))
+export const placeIds: string[] = places.map((place) => place.id)
+let version = 0
+
+/** The starting places and distances (the seed). */
+export function defaultPlaceData() {
+  return { places: startPlaces.map((place) => ({ ...place })), distances: startDistances.map((row) => ({ ...row })) }
+}
+
+/** Use these places and distances from now on (loaded from the data source). */
+export function setPlaceData(next: { places: Place[]; distances: PlaceDistance[] }) {
+  places.splice(0, places.length, ...next.places.map((place) => ({ ...place })))
+  placeDistances.splice(0, placeDistances.length, ...next.distances.map((row) => ({ ...row, km: Number(row.km) })))
+  placeIds.splice(0, placeIds.length, ...places.map((place) => place.id))
+  version++
+}
+
+/** Goes up each time the places change, so screens can redraw. */
+export function placeDataVersion() {
+  return version
+}
+
+/** Distance in km between two places, or undefined when the table has no row for them. */
+export function findDistance(from: PlaceId, to: PlaceId) {
+  return placeDistances.find((item) => (item.from === from && item.to === to) || (item.from === to && item.to === from))?.km
+}
+
 export function placeName(id: PlaceId | string | undefined) {
   return places.find((place) => place.id === id)?.name ?? String(id ?? "")
 }
@@ -73,7 +101,7 @@ export function placeName(id: PlaceId | string | undefined) {
 /** Road distance in km between two places. Throws for unknown or identical places. */
 export function distanceBetween(from: PlaceId, to: PlaceId) {
   if (from === to) throw new Error("Pickup and drop-off must be different places")
-  const row = placeDistances.find((item) => (item.from === from && item.to === to) || (item.from === to && item.to === from))
-  if (!row) throw new Error(`No distance for ${from} to ${to}`)
-  return row.km
+  const km = findDistance(from, to)
+  if (km === undefined) throw new Error(`No distance yet between ${placeName(from)} and ${placeName(to)}. Ops can add it under Places`)
+  return km
 }

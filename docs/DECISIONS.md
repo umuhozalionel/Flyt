@@ -139,3 +139,14 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
   - keep the backup map.
 - MoMo tips keep "copy the number" for the pilot.
 - Phase 13 added: AI-ready foundations, with no AI calls yet.
+
+**Commit only (15:47)**
+- From Phase 9 on, Claude commits each phase on Lionel's PC and never pushes, not at the end either.
+
+**Phase 9 choices (Claude, within the approved plan)**
+- Invites need no edge function or invite email: the person is added to the team list, and their first email code signs them in. Anyone not on the list is refused, even though Supabase lets them request a code.
+- The first platform admin (Lionel, Muhozalionel@gmail.com) is added by migration, so a new cloud project is never locked out.
+- Turning someone off also ends their open sessions, so access stops at once, not when their session expires.
+- The audit log is written by the database, not by the app, so no change can skip it. It leaves out secrets.
+- Feature flags stay read-only in Ops. Turning one on is a code change and Lionel's decision.
+- CSV exports leave out rider names and phone numbers.

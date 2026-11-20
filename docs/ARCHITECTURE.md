@@ -40,6 +40,30 @@ Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never
 
 `useLive(load, topics)` in `lib/use-live.ts` loads data through `lib/api.ts` and loads it again when one of its topics changes, such as `trips`, `offers` or `drivers`. In sample mode the change notice comes from the mock store. In Supabase mode it comes from Realtime.
 
+## Admin sign-in and the team
+
+- Ops and the company portal sign in with an email 6-digit code (Supabase Auth `signInWithOtp` and `verifyOtp`, template `supabase/templates/sign-in-code.html`). Older team rows can still use phone and SMS.
+- `claim_admin(portal)` links the signed-in person to their `admins` row by confirmed email (or phone). Anyone not on the team is refused, so open sign-up gives no access.
+- Platform admins must pass an authenticator app (TOTP) step. `app.is_platform()` is true only when the session's `aal` claim is `aal2`. Until then a platform admin sees only their own team row, and `my_admin_status()` tells the app to ask for the code.
+- Turning someone off (`set_admin_active`) sets `active = false` and deletes their sessions. Every role helper counts active rows only, so access ends at once.
+- The owner row (`admin-owner`, Muhozalionel@gmail.com) is added by migration, so a new cloud project has its first platform admin.
+- In sample mode the "Viewing as" switcher stays, and the sample store keeps the same rules.
+
+## Audit log
+
+- `audit_log` is written by triggers (`app.audit`) on firms, drivers, cars, documents, admins, companies, commute routes, places, distances, pricing plans, airport zones, invoices, settings, bonus targets and trip money fields. Each row has who, their role, when, the record and the before and after values. Secrets are left out.
+- Triggers refuse every update, delete and truncate, so the log cannot be edited. Only platform admins can read it.
+- The sample store records the same changes by comparing each record before and after a write.
+
+## Places
+
+Places and the distance table live in the database (`places`, `place_distances`) and in the sample store. `lib/places.ts` holds the current list. `PlacesSync` (in the app providers) loads it from the data source and redraws the screens when Ops changes it. Fares read distances from it, so a new place works once it has distances.
+
+## Exports and health
+
+- `lib/exports.ts` builds the CSV files (trips, fee invoices, company invoices, pilot report), and `lib/csv.ts` writes them safely (quotes, no spreadsheet formulas, a byte-order mark for accents).
+- `system_health()` reports the database version, pg_cron jobs and their last run, push set-up and recent errors. The map tiles status comes from the browser (`lib/map-status.ts`).
+
 ## Who may see what (RLS)
 
 Roles come from `riders`, `drivers` and `admins` (platform_admin, firm_admin, company_admin). One person can hold several roles. The helpers in schema `app` (`app.rider_id()`, `app.driver_id()`, `app.is_platform()`, `app.admin_firm()`, `app.admin_company()`) are used by every policy.
@@ -50,7 +74,7 @@ Roles come from `riders`, `drivers` and `admins` (platform_admin, firm_admin, co
 | Driver | Their own offers, trips, documents and earnings. The rider's first name, plus the phone only from assigned to completed (rule c) |
 | Firm admin | Their firm's drivers, cars, documents, trips, offers and sent fee invoices |
 | Company admin | Their staff, company-billed trips and shared commute seats only, never staff's own MoMo or Airtel rides (rule b) |
-| Platform admin | Everything |
+| Platform admin | Everything, after the authenticator app step |
 | Signed out | Free cars and prices only, through `free_cars()` and `quote_firms()` |
 
 Chat and trip sharing follow rules b and c. The tests in `supabase/tests/rls_test.sql` check every rule.

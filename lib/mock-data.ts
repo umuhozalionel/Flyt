@@ -3,7 +3,11 @@ import { companyInvoiceFor, feeInvoiceFor } from "./invoices"
 import { fareSplit, quoteFare } from "./pricing"
 import { addDays, kigaliDay, kigaliMonth, previousMonth } from "./time"
 import { defaultSettings } from "./additions"
+import { defaultPlaceData } from "./places"
 import type {
+  AuditEntry,
+  Place,
+  PlaceDistance,
   AppNotification,
   AppSettings,
   BonusTarget,
@@ -72,6 +76,11 @@ export interface MockDb {
   bonusTargets: BonusTarget[]
   settings: AppSettings
   tips: Tip[]
+  // Phase 9: places managed from Ops, the audit log and push settings
+  places: Place[]
+  distances: PlaceDistance[]
+  audit: AuditEntry[]
+  pushSettings?: { functionUrl: string; secretSet: boolean }
 }
 
 /** A fixed 4-digit PIN for each seeded trip, so the demo is the same every time. */
@@ -81,7 +90,7 @@ export function seedPin(tripId: string) {
   return String(hash).padStart(4, "0")
 }
 
-export const SEED_VERSION = 5
+export const SEED_VERSION = 6
 /** Days since the pilot started when the seed is built. Weeks 1 to 4 use Baseline, weeks 5 to 8 use Test. */
 export const PILOT_DAY = 33
 export const TEST_PLAN_FROM_DAY = 28
@@ -375,11 +384,13 @@ export function buildSeed(now: Date = new Date()): MockDb {
   ]
 
   const admins: AdminUser[] = [
-    { id: "admin-1", name: "Ange Uwimana", phone: "+250 788 200 001", role: "platform_admin" },
-    { id: "admin-2", name: "Jean Paul Mugenzi", phone: "+250 788 200 002", role: "firm_admin", firmId: "firm-1" },
-    { id: "admin-3", name: "Odette Nyiransabimana", phone: "+250 788 200 003", role: "firm_admin", firmId: "firm-2" },
-    { id: "admin-4", name: "Solange Mutesi", phone: "+250 788 600 101", role: "company_admin", companyId: "co-1" },
-    { id: "admin-5", name: "Olivier Ndayisaba", phone: "+250 788 600 102", role: "company_admin", companyId: "co-2" },
+    { id: "admin-1", name: "Ange Uwimana", phone: "+250 788 200 001", email: "admin-1@flyt.test", role: "platform_admin", active: true },
+    { id: "admin-2", name: "Jean Paul Mugenzi", phone: "+250 788 200 002", email: "admin-2@flyt.test", role: "firm_admin", firmId: "firm-1", active: true },
+    { id: "admin-3", name: "Odette Nyiransabimana", phone: "+250 788 200 003", email: "admin-3@flyt.test", role: "firm_admin", firmId: "firm-2", active: true },
+    { id: "admin-4", name: "Solange Mutesi", phone: "+250 788 600 101", email: "admin-4@flyt.test", role: "company_admin", companyId: "co-1", active: true },
+    { id: "admin-5", name: "Olivier Ndayisaba", phone: "+250 788 600 102", email: "admin-5@flyt.test", role: "company_admin", companyId: "co-2", active: true },
+    // Flyt's owner: the first platform admin of a new cloud project (also added by migration 20261120000400).
+    { id: "admin-owner", name: "Lionel Umuhoza", email: "Muhozalionel@gmail.com", role: "platform_admin", active: true },
   ]
 
   return {
@@ -412,6 +423,8 @@ export function buildSeed(now: Date = new Date()): MockDb {
     bonusTargets: [{ id: "bonus-weekly-40", name: "40 trips this week", metric: "completed_trips", period: "week", target: 40, active: false, createdAt: seededAt(now) }],
     settings: { ...defaultSettings },
     tips: [],
+    ...defaultPlaceData(),
+    audit: [],
   }
 }
 
