@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { ChatPanel } from "@/components/shared/chat-panel"
 import { Skeleton } from "@/components/shared/skeleton"
 import * as api from "@/lib/api"
-import { demoEmergencyNumber } from "@/lib/config"
+import { emergencyNumber, emergencyNumberIsPlaceholder } from "@/lib/config"
 import { haptic } from "@/lib/haptics"
 import { useLive } from "@/lib/use-live"
 import { formatMoney, initials } from "@/lib/format"
@@ -197,8 +197,8 @@ export function TripScreen(props: {
               </button>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{t("rider.sos.detail")}</p>
-            <a href={`tel:${demoEmergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl border font-semibold">
-              <Phone className="size-4" /> {t("rider.sos.call", { number: demoEmergencyNumber })}
+            <a href={`tel:${emergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl border font-semibold">
+              <Phone className="size-4" /> {t("rider.sos.call", { number: emergencyNumber })}
             </a>
             <Button
               className="mt-2 min-h-12 w-full"
@@ -209,7 +209,7 @@ export function TripScreen(props: {
             >
               {t("rider.sos.notify")}
             </Button>
-            <p className="mt-3 text-center text-xs text-muted-foreground">{t("rider.sos.demoNote")}</p>
+            {emergencyNumberIsPlaceholder && <p className="mt-3 text-center text-xs text-muted-foreground">{t("rider.sos.demoNote")}</p>}
           </section>
         </div>,
           document.body,

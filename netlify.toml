@@ -1,0 +1,34 @@
+# Netlify: the hosted sample of Flyt. It runs on sample data in the browser (no backend, nothing real is booked or paid).
+# Netlify detects Next.js and adds its Next.js runtime by itself. See docs/NETLIFY.md for the steps.
+
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  # Sample mode. Never point the public sample at a real Supabase project.
+  NEXT_PUBLIC_DATA_SOURCE = "mock"
+
+# The service worker must always be checked for a new version, and may control the whole site.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/offline.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# The map's worker file is copied in at build time; cache it for a day.
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

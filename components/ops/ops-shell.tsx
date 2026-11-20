@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { Logo } from "@/components/shared/logo"
+import { SampleBadge } from "@/components/shared/sample-badge"
 import { NotificationBell } from "@/components/shared/notification-center"
 import { ThemeToggle } from "@/components/shared/theme"
 import { Toast } from "@/components/shared/toast"
@@ -101,6 +102,7 @@ function TopBar() {
           <Logo small />
         </Link>
         <h1 className="hidden text-lg font-semibold lg:block">{t("ops.title")}</h1>
+        <SampleBadge />
         <div className="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <label htmlFor="ops-role" className="shrink-0 text-xs font-medium text-muted-foreground">
             {t("ops.role.label")}

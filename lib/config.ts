@@ -23,10 +23,11 @@ export const demoRiderId = "rider-1"
  * They are off by default and switched on from Dispatch. They never run in Supabase mode.
  */
 export const demoAutoDispatch = dataSource === "mock"
-export const demoEmergencyNumber = "+250 788 000 000"
-export const supportEmail = "hello@flyt.rw"
-/** The contact link on the start page. */
-export const contactEmail = "Muhozalionel@gmail.com"
+/** The number the SOS screen offers to call. Set NEXT_PUBLIC_EMERGENCY_NUMBER before the pilot; the sample number is a placeholder. */
+export const emergencyNumber = process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim() || "+250 788 000 000"
+export const emergencyNumberIsPlaceholder = !process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim()
+/** The one support and contact email, used on the start page, in the rider and driver help links and as the push sender contact. */
+export const SUPPORT_EMAIL = "Muhozalionel@gmail.com"
 
 /** Seconds a driver has to accept a job offer. */
 export const offerSeconds = 20

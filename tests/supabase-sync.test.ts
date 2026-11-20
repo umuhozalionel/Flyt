@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest"
 import { placesSql, seedSql, testOtpToml } from "../scripts/supabase-sql"
 
 // The Supabase reference data, seed and test SMS codes are generated from the app's own data.
-// This test fails when they drift. To regenerate: UPDATE_SQL=1 pnpm vitest run tests/supabase-sync.test.ts
+// This test fails when they drift. To regenerate: UPDATE_SQL=1 npx vitest run tests/supabase-sync.test.ts
 const root = join(__dirname, "..", "supabase")
 const files = { places: join(root, "migrations", "20261119000200_places.sql"), seed: join(root, "seed.sql") }
 const update = process.env.UPDATE_SQL === "1"

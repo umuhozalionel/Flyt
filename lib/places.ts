@@ -70,10 +70,6 @@ export function placeName(id: PlaceId | string | undefined) {
   return places.find((place) => place.id === id)?.name ?? String(id ?? "")
 }
 
-export function isPlaceId(value: string): value is PlaceId {
-  return placeIds.includes(value as PlaceId)
-}
-
 /** Road distance in km between two places. Throws for unknown or identical places. */
 export function distanceBetween(from: PlaceId, to: PlaceId) {
   if (from === to) throw new Error("Pickup and drop-off must be different places")

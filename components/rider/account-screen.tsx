@@ -3,7 +3,7 @@
 import { ArrowRight, BadgeCheck, FileCheck2, Gift, Globe2, Headphones, LogOut, MapPin, Phone, ShieldCheck, WalletCards } from "lucide-react"
 import { ThemeToggle } from "@/components/shared/theme"
 import * as api from "@/lib/api"
-import { supportEmail } from "@/lib/config"
+import { SUPPORT_EMAIL } from "@/lib/config"
 import { useLive } from "@/lib/use-live"
 import { formatPhone, initials } from "@/lib/format"
 import { languages, useT } from "@/lib/i18n"
@@ -27,7 +27,7 @@ export function AccountScreen(props: {
     { icon: MapPin, label: t("rider.account.places"), detail: t("rider.account.placesCount", { count: rider.savedPlaces.length }), action: props.onPlaces },
     { icon: WalletCards, label: t("rider.account.payment"), detail: t("rider.account.paymentDetail"), action: () => toast(t("rider.account.paymentNote")) },
     { icon: Phone, label: t("rider.account.emergency"), detail: t("rider.account.contactsCount", { count: rider.emergencyContacts.length }), action: props.onContacts },
-    { icon: Headphones, label: t("rider.account.help"), action: () => toast(t("rider.account.helpNote", { email: supportEmail })) },
+    { icon: Headphones, label: t("rider.account.help"), action: () => toast(t("rider.account.helpNote", { email: SUPPORT_EMAIL })) },
     { icon: FileCheck2, label: t("rider.account.terms"), action: () => toast(t("rider.account.terms")) },
     { icon: LogOut, label: t("rider.account.signOut"), action: props.onSignOut },
   ]

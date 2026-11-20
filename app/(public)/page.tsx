@@ -3,8 +3,9 @@
 import Link from "next/link"
 import { ArrowUpRight, BadgeCheck, CarFront, ChartNoAxesCombined, Clock3, MapPin, ShieldCheck, Smartphone, Users } from "lucide-react"
 import { Logo } from "@/components/shared/logo"
+import { SampleBadge } from "@/components/shared/sample-badge"
 import { ThemeToggle } from "@/components/shared/theme"
-import { contactEmail } from "@/lib/config"
+import { dataSource, SUPPORT_EMAIL } from "@/lib/config"
 import { useT, type TranslationKey } from "@/lib/i18n"
 
 const demos: { title: TranslationKey; description: TranslationKey; href: string; icon: typeof MapPin; tint: string }[] = [
@@ -19,13 +20,16 @@ export default function Page() {
   return (
     <main className="min-h-screen overflow-hidden bg-background text-foreground">
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
-        <Logo />
+        <span className="flex items-center gap-2">
+          <Logo />
+          <SampleBadge />
+        </span>
         <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">
           <span className="size-2 rounded-full bg-emerald-500" /> {t("start.location")}
         </span>
         <span className="flex items-center gap-1">
           <ThemeToggle />
-          <a href={`mailto:${contactEmail}`} className="inline-flex min-h-11 items-center text-sm font-semibold">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="inline-flex min-h-11 items-center text-sm font-semibold">
             {t("start.contact")} <ArrowUpRight className="ml-1 inline size-4" />
           </a>
         </span>
@@ -63,7 +67,7 @@ export default function Page() {
               </Link>
             ))}
           </div>
-          <p className="mt-6 text-xs text-muted-foreground">{t("start.demoNote")}</p>
+          {dataSource === "mock" && <p className="mt-6 text-xs text-muted-foreground">{t("start.demoNote")}</p>}
         </div>
         <div className="relative mx-auto w-full max-w-md">
           <div className="absolute -right-16 -top-12 size-60 rounded-full bg-primary/10 blur-3xl" />

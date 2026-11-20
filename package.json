@@ -2,7 +2,6 @@
   "name": "flyt",
   "version": "0.1.0",
   "private": true,
-  "packageManager": "pnpm@12.3.4",
   "scripts": {
     "postinstall": "node scripts/copy-map-worker.mjs",
     "predev": "node scripts/copy-map-worker.mjs",
@@ -13,7 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "test:db": "vitest run --config vitest.db.config.ts && supabase test db",
     "cloud:check": "node scripts/cloud-guard.mjs",
     "cloud:config-push": "node scripts/cloud-guard.mjs && supabase config push"

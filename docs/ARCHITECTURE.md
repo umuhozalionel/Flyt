@@ -1,0 +1,99 @@
+# Flyt architecture
+
+## The shape of the app
+
+```
+Screens (components/rider, driver, ops, company, shared)
+        │  read and write only through
+        ▼
+lib/api.ts  ── the only data door
+        │  forwards to the source picked by NEXT_PUBLIC_DATA_SOURCE
+        ├──► lib/data/mock.ts      sample data in the browser (default)
+        └──► lib/data/supabase.ts  Supabase: Postgres, Auth, Realtime, Storage
+```
+
+- **Routes** live in `app/`, in route groups: `(public)` holds the start page and the trip-share page, then `(rider)/rider`, `(driver)/driver`, `(ops)/ops` and `(company)/company`. Groups do not change the URLs.
+- **Next.js is used for routing only.** There are no server actions, API routes or middleware, and every page loads its data in the browser. This keeps the screens ready to move to Vite + Capacitor for the phone apps.
+- **ESLint enforces the data door.** A screen that imports mock data, `lib/data/*` or `@supabase/*` fails the lint check.
+- **Shared code**: `components/shared` holds the map, sheets, chat, notifications, toasts and badges. `components/ui` holds the base controls. `lib/` holds the rules: pricing, ETAs, trip moves, invoices, the report, documents, time and formatting.
+
+## The two data sources
+
+Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never know which one is running.
+
+### Sample data (`mock`)
+
+- Built in the browser from `lib/mock-data.ts` with the same fare engine as real trips.
+- Saved to `localStorage` and announced to other open tabs with `BroadcastChannel`. A booking in the rider tab therefore shows at once in Ops and in the driver tab.
+- "Reset demo" puts everything back to the start.
+- Demo helpers exist only here: the role switcher ("Viewing as"), auto-assign, and "accept for the driver". They are off by default. A test checks that they are off with Supabase.
+
+### Supabase (`supabase`)
+
+- **Reads** go through tables protected by Row Level Security (RLS).
+- **Writes** go only through RPC functions (Postgres functions called from the app), never by writing tables directly.
+- **Realtime** sends changes to trips, job offers, drivers, notifications and chat. The same RLS applies, so each person receives only the rows they may read.
+- **Storage**: a private bucket for driver and car documents. Files open through signed links that last 60 seconds.
+- **The public anon key** is the only key in the browser. The service-role key never goes in client code.
+
+## How screens stay live
+
+`useLive(load, topics)` in `lib/use-live.ts` loads data through `lib/api.ts` and loads it again when one of its topics changes, such as `trips`, `offers` or `drivers`. In sample mode the change notice comes from the mock store. In Supabase mode it comes from Realtime.
+
+## Who may see what (RLS)
+
+Roles come from `riders`, `drivers` and `admins` (platform_admin, firm_admin, company_admin). One person can hold several roles. The helpers in schema `app` (`app.rider_id()`, `app.driver_id()`, `app.is_platform()`, `app.admin_firm()`, `app.admin_company()`) are used by every policy.
+
+| Who | Sees |
+| --- | --- |
+| Rider | Their own profile and trips, the driver card of their active trip |
+| Driver | Their own offers, trips, documents and earnings. The rider's first name, plus the phone only from assigned to completed (rule c) |
+| Firm admin | Their firm's drivers, cars, documents, trips, offers and sent fee invoices |
+| Company admin | Their staff, company-billed trips and shared commute seats only, never staff's own MoMo or Airtel rides (rule b) |
+| Platform admin | Everything |
+| Signed out | Free cars and prices only, through `free_cars()` and `quote_firms()` |
+
+Chat and trip sharing follow rules b and c. The tests in `supabase/tests/rls_test.sql` check every rule.
+
+## Money and trip moves run in Postgres
+
+- **Fares, platform fees and invoice totals** are worked out by RPC functions: `quote_trip`, `create_booking`, `distance_fare`, `shared_seat_fare`, `platform_fee` and `generate_invoices`. The browser never sends a price.
+- **Previews** use `lib/pricing.ts`, which gives the same results. `tests/db/fare-parity.test.ts` proves it.
+- **Every status change** goes through an RPC that checks the move is allowed and writes the timeline time. Those RPCs are `assign_driver`, `respond_offer`, `driver_arrived`, `start_trip` (needs the trip PIN), `end_trip`, `cancel_trip`, `reassign_driver`, `rider_mark_paid`, `confirm_payment` and `mark_no_driver_found`. The allowed moves are in `lib/trip-rules.ts` and in the database.
+- **Amounts** are whole Rwf integers. Times are stored in UTC and shown in Africa/Kigali time.
+
+## Scheduled work
+
+`pg_cron` runs `app.run_reminders()` every minute. It sends scheduled-ride reminders and document-expiry notices, and it expires offers that were not answered.
+
+## Notifications
+
+1. Saving a notification row fires a trigger.
+2. The trigger calls the `push` edge function through `pg_net`.
+3. The function sends a Web Push message (free, VAPID keys) to the person's saved browsers.
+4. `public/sw.js` shows it.
+
+The in-app notification centre reads the same rows, and each type can be muted.
+
+## Map
+
+- `components/shared/map-view.tsx` wraps MapLibre with OpenFreeMap styles. The style URLs come from config, and there is a dark style at night in Kigali.
+- If the style or tiles fail, the map switches to a plain built-in map of our 10 places. Without WebGL, it shows a static map.
+- Routes are straight lines. Distances come from the distance table.
+- Cars are drawn moving around their zone, because there is no driver GPS before Phase 10.
+- Tiles are never prefetched or bulk-downloaded. The browser caches only the tiles a person views.
+
+## Installable app
+
+- `app/manifest.ts` is the web app manifest.
+- The icons are in `public/icons`.
+- `public/sw.js` is the one service worker, used for notifications, cached app files and the offline page (`public/offline.html`). It is registered in production builds only.
+- MapLibre's worker file is copied to `public/vendor` on install, dev and build.
+
+## Tests
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | Fare engine, seed data, the mock store, driver and Ops rules, the map helpers, the cloud guard, housekeeping |
+| `npm run test:db` | The local Supabase: fare parity with Postgres, storage rules, then pgTAP tests for RLS and the full trip flow |
+| `npm run cloud:check` | Refuses settings that must never reach a cloud project (the test SMS code, dev sign-in) |

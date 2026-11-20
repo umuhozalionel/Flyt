@@ -37,4 +37,3 @@ export function useCompanyData() {
   }
 }
 
-export type CompanyData = NonNullable<ReturnType<typeof useCompanyData>["data"]>

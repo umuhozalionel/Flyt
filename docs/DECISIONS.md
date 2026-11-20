@@ -1,0 +1,141 @@
+# Decisions
+
+Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b" and "rule c" are referred to across the code and tests.
+
+## 2026-11-19
+
+**Working rules (18:54)**
+- Lionel decides what comes next.
+- An audit comes before any fixes.
+- His approval is needed for any new build, data model change, crucial system change or paid service.
+- Touch only what he names, and never remove a feature on our own judgement.
+- Every money figure is double-checked by running the math.
+
+**Full build approved (19:08)**
+- All 20 audit fixes.
+- Data model changes:
+  - driver approval state, separate from online status;
+  - a driver-to-car link and car availability;
+  - a zone on drivers and cars;
+  - trip timeline times, cancel reason and who cancelled;
+  - hire quantity, rating tags and comment;
+  - admin users with roles;
+  - the Test plan and active-plan selection;
+  - the distance table.
+- `Document` renamed to `ComplianceDocument`.
+- @vercel/analytics removed. ESLint and Vitest added.
+- Supabase as the backend, free tier only.
+- `lib/api.ts` is the only data door, with a mock source and a Supabase source chosen by `NEXT_PUBLIC_DATA_SOURCE` (mock by default).
+- RLS on every table.
+- Money is worked out in Postgres functions, with parity tests against `lib/pricing.ts`.
+- Every status change goes through an RPC.
+- Phone OTP sign-in. Until an SMS provider is approved, a dev-only sign-in is used.
+
+**Plan for Phase 0 approved (19:15)**
+- Local Supabase CLI now, a cloud project before the pilot.
+- The dev email and password sign-in is off by default and never enabled in production.
+- Status moves: scheduled → assigned is allowed. A declined or expired offer sends the trip back to requested. Reassign is allowed from assigned and driver_arriving.
+- **Rule b:** company admins see only trips billed to the company and shared commute trips, never staff's personal MoMo or Airtel rides.
+- **Rule c:** a driver sees the rider's phone only while the trip is active (assigned to completed).
+- The platform fee is set per firm (10, 12 or 15%) and edited on Ops > Pricing.
+- Money is stored as whole Rwf integers. Africa/Kigali time is used for "today" and for invoice periods. The seed holds both Baseline and Test trips.
+
+**Driver rules**
+- Only platform admins approve drivers, and never while a document is expired, missing or rejected.
+- Platform admins and firm admins (own drivers only) can suspend.
+- Suspending a driver who is on a trip takes effect when that trip ends.
+- Auto-assign is off by default. It is a sample-mode demo toggle only and never runs with Supabase.
+
+**Phase 4 answers (22:31)**
+- A driver cannot go online with an expired or missing document.
+- Platform admins approve or reject documents with a reason that the driver sees. Firm admins see the status only.
+- Document files are kept in a private storage bucket. Only the driver, their firm admin and platform admins can open them, through short-lived signed links.
+- Driver earnings are labelled "Fares", with the note that pay comes from the firm.
+
+**Phase 5 answers (23:24)**
+- A rejected document blocks the driver like a missing one.
+- Company staff are invited by copy text or an SMS link sent from the admin's own phone.
+- Invoices for the current month are drafts that refresh until sent.
+- Pilot report: repeat riders are counted within each plan period.
+- Firm admins don't see Riders, Companies, Shared commutes or Settings. On Pricing they see a firm-only view: their own fee % read-only, and they can edit their own hourly and daily rates.
+- Invoices:
+  - Firm and company admins never see draft invoices.
+  - Sent invoices never change.
+  - A later change goes into the next month's invoice as an adjustment line.
+- Seed wait times vary.
+
+**13 additions approved (23:44), all free and code-only**
+1. Notification centre and browser push, with mute per type.
+2. Trip PIN.
+3. Rider-driver chat (active trip only, no phone numbers).
+4. Company admin-driver chat.
+5. Favourite driver.
+6. Driver preferences.
+7. Busy areas.
+8. Live trip-share link.
+9. Lost and found.
+10. Driver bonuses (tracking only, off by default).
+11. Reward points (no redemption).
+12. MoMo tips straight to the driver (per firm, off by default).
+13. Verified badge for company riders.
+
+**Not approved**
+- Phone push, SMS or WhatsApp.
+- Masked calls.
+- Email receipts.
+- Paid maps.
+- ID verification.
+- Audio recording.
+- Surge pricing.
+- AI assistant.
+
+## 2026-11-20
+
+**Phase 6 decisions (00:27)**
+- Points: 1 per Rwf 1,000, redemption off.
+- Tips:
+  - Drivers opt in.
+  - The rider sees the driver's MoMo number only on the tip screen of a completed trip, for 24 hours.
+  - Tips are capped at Rwf 10,000, with a confirm step.
+- pg_cron runs every minute.
+- Firm admins dispatch or reassign only trips already given to their firm. The open queue stays with platform admins.
+- The test code 123456 works in local mode only and can never be switched on in a cloud project.
+- The start page contact link uses Muhozalionel@gmail.com.
+
+**Overnight run (00:27)**
+- Phase 6C approved:
+  - map first with MapLibre + OpenFreeMap;
+  - a dark map at night;
+  - a fallback map;
+  - sign-in only at booking;
+  - motion, sheets and haptics;
+  - an installable app with an offline page.
+- Approved libraries: maplibre-gl, motion, vaul, sonner, react-hook-form, zod, @fontsource, and Serwist or a hand-written service worker. Used: maplibre-gl, motion, vaul, @fontsource-variable/inter, and a hand-written service worker.
+
+**Phone working mode (13:37)**
+- Claude commits and pushes after each phase, with Lionel's git identity.
+- Reports stay short.
+- If a push fails because of Git login, stop and tell Lionel.
+
+**Phase 8 brief (13:37 and 15:20)**
+- npm only.
+- One `SUPPORT_EMAIL` (Muhozalionel@gmail.com) everywhere, replacing hello@flyt.rw.
+- Route groups.
+- Unused code removed. This means unused code only: never a feature or screen, and every removed file is listed.
+- A docs folder.
+- A Netlify sample in sample mode, with a "Sample data" badge and "Reset demo".
+
+**Phases 8 to 13 approved (15:23)**
+- Admin sign-in:
+  - an email 6-digit code;
+  - platform admins must also use an authenticator app;
+  - locally, codes show in the local mail inbox, so no SMTP is needed.
+- The GPS road factor starts at 1.3. It is an Ops setting, not a constant, to be tuned from real GPS trails after the pilot.
+- Live driver GPS (a data model change) is approved, as described for Phase 10.
+- OpenFreeMap:
+  - cleared: no request limits, and commercial use is allowed;
+  - attribution is required;
+  - never bulk-download or prefetch tiles; cache only the tiles a person views;
+  - keep the backup map.
+- MoMo tips keep "copy the number" for the pilot.
+- Phase 13 added: AI-ready foundations, with no AI calls yet.

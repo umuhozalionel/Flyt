@@ -17,11 +17,8 @@ export const tripTransitions: Record<TripStatus, TripStatus[]> = {
 
 /** Statuses from which Ops can move a trip to another driver. */
 export const reassignableStatuses: TripStatus[] = ["assigned", "driver_arriving"]
-/** Waiting for a driver: shown in the Dispatch queue. */
-export const waitingStatuses: TripStatus[] = ["requested", "scheduled"]
 /** A driver is attached and the trip has not ended. */
 export const activeStatuses: TripStatus[] = ["assigned", "driver_arriving", "driver_arrived", "in_progress"]
-export const finishedStatuses: TripStatus[] = ["completed", "cancelled_by_rider", "cancelled_by_driver", "no_driver_found"]
 export const cancelledStatuses: TripStatus[] = ["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"]
 
 export function canMove(from: TripStatus, to: TripStatus) {

@@ -5,6 +5,7 @@ import { ArrowLeft, Clock3, Home, UserRound, WifiOff } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Logo } from "@/components/shared/logo"
+import { SampleBadge } from "@/components/shared/sample-badge"
 import { MapSheet } from "@/components/shared/map-sheet"
 import { NotificationBell } from "@/components/shared/notification-center"
 import { Skeleton } from "@/components/shared/skeleton"
@@ -373,9 +374,12 @@ export default function RiderApp() {
     <main className={`min-h-screen bg-secondary/45 text-foreground ${onMap ? "" : "pb-24 md:pb-8"}`}>
       <div className="mx-auto min-h-screen w-full max-w-[430px] border-x bg-background shadow-sm">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-background/95 px-5 backdrop-blur">
-          <Link href="/" aria-label={t("common.homeLink")}>
-            <Logo small />
-          </Link>
+          <span className="flex items-center gap-2">
+            <Link href="/" aria-label={t("common.homeLink")}>
+              <Logo small />
+            </Link>
+            <SampleBadge />
+          </span>
           <span className="flex items-center gap-1">
             {rider && <NotificationBell viewer={{ kind: "rider", id: rider.id }} />}
             {shown !== "home" ? (

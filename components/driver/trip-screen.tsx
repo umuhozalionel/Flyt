@@ -6,7 +6,7 @@ import { TripSteps } from "@/components/rider/trip-steps"
 import { ChatPanel } from "@/components/shared/chat-panel"
 import { Button } from "@/components/ui/button"
 import type { DriverJob } from "@/lib/api"
-import { demoEmergencyNumber } from "@/lib/config"
+import { emergencyNumber } from "@/lib/config"
 import { directionsUrl } from "@/lib/driver"
 import { formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
@@ -126,8 +126,8 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
               </button>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{t("driver.sos.detail")}</p>
-            <a href={`tel:${demoEmergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-xl border font-semibold">
-              <Phone className="size-4" /> {t("rider.sos.call", { number: demoEmergencyNumber })}
+            <a href={`tel:${emergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-xl border font-semibold">
+              <Phone className="size-4" /> {t("rider.sos.call", { number: emergencyNumber })}
             </a>
             <Button className="mt-2 min-h-14 w-full" disabled={busy} onClick={() => void onSos().then(() => setSos(false))}>
               {t("rider.sos.notify")}

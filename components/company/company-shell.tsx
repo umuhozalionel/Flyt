@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { Logo } from "@/components/shared/logo"
+import { SampleBadge } from "@/components/shared/sample-badge"
 import { NotificationBell } from "@/components/shared/notification-center"
 import { ThemeToggle } from "@/components/shared/theme"
 import { Toast, useToastMessage } from "@/components/shared/toast"
@@ -53,6 +54,7 @@ function TopBar() {
           <Logo small />
         </Link>
         <span className="text-sm font-semibold text-muted-foreground">{t("company.title")}</span>
+        <SampleBadge />
         <div className="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
           <label htmlFor="company-admin" className="shrink-0 text-xs font-medium text-muted-foreground">
             {t("company.signedInAs")}

@@ -1,6 +1,6 @@
-// Cloud safety check. Run before anything is pushed to a cloud Supabase project (pnpm cloud:check).
+// Cloud safety check. Run before anything is pushed to a cloud Supabase project (npm run cloud:check).
 // Test sign-in codes (supabase/config.toml [auth.sms.test_otp]) and the dev email sign-in are for local Supabase only.
-// `supabase config push` would copy the test codes to the cloud project, so it must only run through `pnpm cloud:config-push`,
+// `supabase config push` would copy the test codes to the cloud project, so it must only run through `npm run cloud:config-push`,
 // which refuses while any test code or dev switch is present.
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"

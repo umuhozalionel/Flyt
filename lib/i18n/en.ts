@@ -182,7 +182,7 @@ const en = {
   "rider.sos.call": "Call {number}",
   "rider.sos.notify": "Notify Flyt Operations",
   "rider.sos.notified": "Flyt Operations has been notified about your trip.",
-  "rider.sos.demoNote": "Demo contact number — replace before launch.",
+  "rider.sos.demoNote": "Sample contact number. Set the real one before the pilot.",
 
   "rider.complete.arrived": "You’ve arrived",
   "rider.complete.thanks": "Thanks for riding with Flyt, {name}.",

@@ -3,7 +3,7 @@
 import { HelpCircle, LogOut } from "lucide-react"
 import { ThemeToggle } from "@/components/shared/theme"
 import { Select } from "@/components/ui/input"
-import { supportEmail } from "@/lib/config"
+import { SUPPORT_EMAIL } from "@/lib/config"
 import { formatPhone, initials } from "@/lib/format"
 import { languages, useLanguage, useT } from "@/lib/i18n"
 import type { Car, Driver, Firm, Language } from "@/lib/types"
@@ -53,7 +53,7 @@ export function DriverProfileScreen({ driver, car, firm, onSignOut, toast }: { d
         </Select>
         <ThemeToggle className="justify-start px-0" />
       </section>
-      <a href={`mailto:${supportEmail}`} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-sm font-semibold">
+      <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-sm font-semibold">
         <HelpCircle className="size-5" /> {t("driver.profile.help")}
       </a>
       <button onClick={onSignOut} className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-2xl border bg-card px-4 text-sm font-semibold text-destructive">

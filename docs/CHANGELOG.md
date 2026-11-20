@@ -1,0 +1,85 @@
+# Changelog
+
+Newest first. Dates are in Kigali time.
+
+## Phase 8: housekeeping and the hosted sample (2026-11-20)
+
+- **npm only.** Removed `pnpm-lock.yaml`, `pnpm-workspace.yaml` and the `packageManager` field. `package-lock.json` is the only lockfile, and all scripts and docs use `npm run`.
+- **One support email.** `SUPPORT_EMAIL` in `lib/config.ts` (Muhozalionel@gmail.com) is used on the start page, in the rider and driver help, and as the push sender contact. It replaces hello@flyt.rw and the separate contact email.
+- **Route groups.** `app/(public)` holds the start page and the trip-share page, then `(rider)`, `(driver)`, `(ops)` and `(company)`. The URLs did not change.
+- **Unused code removed.** Only code nothing used was removed, and no feature or screen. Removed:
+  - the file `components/shared/money.tsx`;
+  - `CompanyData` in `components/company/company-data.ts`;
+  - `waitingStatuses` and `finishedStatuses` in `lib/trip-rules.ts`;
+  - `isPlaceId` in `lib/places.ts`.
+- **Demo text only in sample mode.**
+  - The start page's "Demo experience" note shows in sample mode only.
+  - The SOS number is a setting (`NEXT_PUBLIC_EMERGENCY_NUMBER`), and its "sample number" note shows only while it is not set.
+- **Hosted sample.**
+  - `netlify.toml` runs the site on sample data.
+  - A "Sample data" badge sits next to the logo in every app. Tapping it explains the sample and offers "Reset demo".
+- **Docs.** `docs/` holds SPEC, ARCHITECTURE, DECISIONS, RUNBOOK, NETLIFY, CLOUD and this changelog. The README is short and links to them.
+- **Tests.** Added `tests/housekeeping.test.ts`: npm only, one support email, demo helpers off with Supabase, sample mode on Netlify.
+
+## Phases 6B, 6C and 7 (2026-11-20, commit ea0f4a7)
+
+**6B: the 13 approved additions**
+- Notification centre and browser push.
+- Trip PIN.
+- Rider-driver chat and company-driver chat.
+- Favourite driver and driver preferences.
+- Busy areas.
+- Live trip-share link.
+- Lost and found.
+- Driver bonuses and reward points (tracking only).
+- Opt-in MoMo tips.
+- Verified badge.
+
+**6C: map first and an installable app**
+- MapLibre + OpenFreeMap, with a dark style at night and a backup map.
+- Signed-out riders can browse cars and prices.
+- Draggable sheets, motion and haptics.
+- Web app manifest, service worker, offline page and install hint.
+
+**7: final check in both modes**
+- 163 unit tests, 112 database tests and the fare parity tests.
+- Both builds pass.
+- Full walks done.
+
+## Phase 6: Supabase backend (2026-11-19)
+
+- Local Supabase CLI, with migrations, seed and RLS on every table.
+- RPC functions for money and every trip move, plus Realtime.
+- Private document storage with signed links.
+- Phone sign-in: test codes locally, dev sign-in off by default.
+- The cloud guard.
+
+## Phase 5: Ops 2B and the company portal (2026-11-19)
+
+- Riders, Companies, Shared commutes, Pricing, Invoices, Pilot report, Incidents and Settings.
+- Document review.
+- Company portal: overview, staff, trips, invoices and routes.
+
+## Phase 4: driver app (2026-11-19)
+
+- Sign-in, online switch, job offers with a 20-second countdown, the trip flow, after-trip payment and rating, earnings, documents and profile.
+- Connected to Dispatch and the rider's live trip.
+
+## Phase 3: Ops 2A (2026-11-19)
+
+Overview, Dispatch, Trips, Firms, Drivers and Cars, plus the demo role switcher.
+
+## Phase 2: rider app fixes (2026-11-19)
+
+- Finding a car, cancel reasons and trip steps.
+- SOS incident and payment states.
+- Trip tabs and detail.
+- Saved places and emergency contacts.
+- Language, join code and offline.
+
+## Phase 1: foundation (2026-11-19)
+
+- Live mock store shared across tabs.
+- The approved data model changes.
+- Seed rebuilt from the fare engine.
+- ESLint and Vitest.

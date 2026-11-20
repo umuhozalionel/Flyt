@@ -9,7 +9,7 @@ import webpush from "npm:web-push@3.6.7"
 const secret = Deno.env.get("PUSH_WEBHOOK_SECRET") ?? ""
 const publicKey = Deno.env.get("VAPID_PUBLIC_KEY") ?? ""
 const privateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? ""
-const subject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:hello@flyt.rw"
+const subject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:Muhozalionel@gmail.com"
 
 /** Where a tap on the notification opens, by notification type. */
 function linkFor(type: string, tripId: string | null) {

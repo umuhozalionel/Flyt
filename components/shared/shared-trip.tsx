@@ -4,6 +4,7 @@ import { CarFront, Clock3, Link2Off, MapPin } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { Logo } from "@/components/shared/logo"
+import { SampleBadge } from "@/components/shared/sample-badge"
 import { MapView } from "@/components/shared/map-view"
 import { Skeleton } from "@/components/shared/skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -56,9 +57,12 @@ export function SharedTripPage() {
     <main className="min-h-screen bg-secondary/45 text-foreground">
       <div className="mx-auto min-h-screen w-full max-w-[430px] border-x bg-background px-5 pb-10 shadow-sm">
         <header className="flex h-16 items-center justify-between">
-          <Link href="/" aria-label={t("common.homeLink")}>
-            <Logo small />
-          </Link>
+          <span className="flex items-center gap-2">
+            <Link href="/" aria-label={t("common.homeLink")}>
+              <Logo small />
+            </Link>
+            <SampleBadge />
+          </span>
           <span className="text-xs font-semibold uppercase text-muted-foreground">{t("share.pageTag")}</span>
         </header>
         {!token || (!trip && !view.loading) ? (

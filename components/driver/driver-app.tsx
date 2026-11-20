@@ -4,6 +4,7 @@ import { FileText, Home, UserRound, Wallet, WifiOff } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { Logo } from "@/components/shared/logo"
+import { SampleBadge } from "@/components/shared/sample-badge"
 import { MapSheet } from "@/components/shared/map-sheet"
 import { MapView } from "@/components/shared/map-view"
 import { NotificationBell } from "@/components/shared/notification-center"
@@ -102,9 +103,12 @@ export default function DriverApp() {
     <main className={`min-h-screen bg-secondary/45 text-foreground ${tab === "home" && !showTrip && !showAfter ? "" : "pb-24"}`}>
       <div className="mx-auto min-h-screen w-full max-w-[430px] border-x bg-background shadow-sm">
         <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b bg-background/95 px-5 backdrop-blur">
-          <Link href="/" aria-label={t("common.homeLink")}>
-            <Logo small />
-          </Link>
+          <span className="flex items-center gap-2">
+            <Link href="/" aria-label={t("common.homeLink")}>
+              <Logo small />
+            </Link>
+            <SampleBadge />
+          </span>
           <span className="flex items-center gap-1">
             {driverId && driver && <NotificationBell viewer={{ kind: "driver", id: driverId }} />}
             <span className="text-sm font-semibold text-muted-foreground">{t("driver.appName")}</span>
