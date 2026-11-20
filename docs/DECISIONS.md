@@ -164,3 +164,8 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - Bulk actions are only CSV of the ticked rows, and on Drivers "Suspend selected" with a confirm step. Approving in bulk is left out: each approval needs its documents checked.
 - Dispatch shortcuts act only on the trip that has focus, so one key never acts on a trip nobody looked at.
 - Lighthouse was run locally on sample data. The rider page's score is held back by the app's own JavaScript; a big gain needs data loaded on the server, which the planned Vite + Capacitor port rules out. Left as is.
+
+**Phase 12 choices (Claude, within the approved plan)**
+- `cloud:check` no longer looks at the local test codes (they only reach the cloud through `config push`, which still refuses them). It now also refuses a secret key in the app's settings.
+- The pilot site on Netlify needs `NEXT_PUBLIC_DATA_SOURCE` out of `netlify.toml` (file settings win over the dashboard). Not changed: it is Lionel's call (listed in CLOUD.md).
+- A signed-out visitor calling `report_position` gets "Sign in first" from the function. Its execute right was left as is: no migration change in this phase.

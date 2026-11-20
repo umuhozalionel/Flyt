@@ -15,7 +15,7 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "test:db": "vitest run --config vitest.db.config.ts && supabase test db",
     "cloud:check": "node scripts/cloud-guard.mjs",
-    "cloud:config-push": "node scripts/cloud-guard.mjs && supabase config push"
+    "cloud:config-push": "node scripts/cloud-guard.mjs --config && supabase config push"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

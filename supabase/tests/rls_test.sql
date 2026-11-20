@@ -1,7 +1,7 @@
 -- Row level security: each role sees only its own rows. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(60);
+select plan(65);
 
 -- Act as a seeded person (rider-1, driver-3, admin-2...): their auth user from seed.sql.
 create function pg_temp.act_as(person text) returns void language plpgsql as $$
@@ -15,6 +15,13 @@ begin
   perform set_config('role', 'postgres', true);
   perform set_config('request.jwt.claims', '', true);
 end $$;
+
+-- The seed's job offer for FLT-2435 lasts 20 seconds, and the scheduled job then sends the trip back to the queue.
+-- Put it back as seeded, so these tests pass however long after `db reset` they run.
+update public.job_offers set status = 'pending', expires_at = now() + interval '1 hour' where id = 'offer-seed-FLT-2435';
+update public.trips set status = 'assigned', driver_id = 'driver-1', car_id = 'car-1', assigned_at = coalesce(assigned_at, now()) where id = 'FLT-2435';
+update public.drivers set status = 'on_trip' where id = 'driver-1';
+update public.cars set availability = 'in_use' where id = 'car-1';
 
 -- ── Riders ──
 select pg_temp.act_as('rider-1');
@@ -100,5 +107,21 @@ select ok(not exists (select 1 from jsonb_array_elements(public.quote_firms()) f
 select throws_ok($$select count(*) from public.firms$$, '42501', null, 'anon still cannot read the firms table');
 select pg_temp.as_runner();
 select is((select count(*)::int from public.free_cars()), (select count(*)::int from drivers d join cars c on c.id = d.car_id and c.availability = 'available' join firms f on f.id = d.firm_id and f.status = 'active' where d.approval = 'approved' and d.status = 'online'), 'free cars are exactly the approved, online drivers with a free car in an active firm');
+-- ── Phase 12: every table is locked, and a signed-out visitor reads no personal data ──
+select is((select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 0, 'every table in public has row level security on');
+create function pg_temp.anon_rows(tbl text) returns integer language plpgsql as $$
+declare n integer;
+begin
+  execute format('select count(*)::int from public.%I', tbl) into n;
+  return n;
+exception when insufficient_privilege then return 0;
+end $$;
+select pg_temp.as_runner();
+set local role anon;
+select is(pg_temp.anon_rows('driver_positions') + pg_temp.anon_rows('trip_route_points'), 0, 'signed out: no driver positions or route points');
+select is(pg_temp.anon_rows('riders') + pg_temp.anon_rows('drivers') + pg_temp.anon_rows('trips') + pg_temp.anon_rows('admins'), 0, 'signed out: no riders, drivers, trips or admins');
+select is(pg_temp.anon_rows('audit_log') + pg_temp.anon_rows('notifications') + pg_temp.anon_rows('chat_messages') + pg_temp.anon_rows('tips') + pg_temp.anon_rows('documents') + pg_temp.anon_rows('incidents'), 0, 'signed out: no audit log, notifications, chat, tips, documents or incidents');
+select throws_ok($$select report_position(-1.95, 30.06)$$, 'P0001', 'Sign in first', 'signed out: cannot send a GPS position');
+reset role;
 select * from finish();
 rollback;

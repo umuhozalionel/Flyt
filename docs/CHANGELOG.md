@@ -2,6 +2,16 @@
 
 Newest first. Dates are in Kigali time.
 
+## Phase 12: cloud guide and final check (2026-11-20)
+
+- **CLOUD.md is complete**: create the project, push the database, sign-in settings, first Ops sign-in, push notifications with a real test, SMS sign-in, the pilot site, a final checklist, and keeping it safe. Every local step was run.
+- **Cloud guard fixed**: `npm run cloud:check` blocked step 2 every time, because of the local test codes, which only matter for `config push`. Now `cloud:check` checks the app settings (and `.env.local`), and also refuses a service_role key in any `NEXT_PUBLIC_` setting. `npm run cloud:config-push` still refuses while test codes are present.
+- **Flaky database test fixed**: the seeded 20-second job offer expired after `db reset`, so one RLS test only passed straight after a reset. The test now restores that trip first.
+- **New RLS tests** (5): every table has row-level security on, and a signed-out visitor reads no positions, route points, riders, drivers, trips, admins, audit log, notifications, chat, tips, documents or incidents, and cannot send a position.
+- **Final check in both modes**: 194 unit tests, 185 database tests, lint, typecheck, both builds; browser walks on sample data (booking to cancel, Ops forms, firm admin limits) and on local Supabase (email code and authenticator, tables, bulk suspend, Dispatch keys).
+- **Money**: every fare, shared seat, platform fee, firm share and points figure re-worked by hand, in the app and in the database. All match.
+- The Ops push setting now names the right secret (`PUSH_WEBHOOK_SECRET`).
+
 ## Phase 11: look, feel and accessibility (2026-11-20)
 
 - **Brand colours** in light and dark are now design tokens, with a darker Flyt green so white text on it passes WCAG AA (was 4.1:1, now 5.3:1). Grey text, red and new success and warning colours pass too.
