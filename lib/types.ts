@@ -92,6 +92,8 @@ export interface Firm {
   status: FirmStatus
   /** Riders may tip this firm's drivers by MoMo (drivers opt in). Off by default. */
   tipsEnabled?: boolean
+  /** Automatic offers go to this firm's drivers. On unless Ops switched it off. */
+  autoOffer?: boolean
 }
 
 export interface Driver {
@@ -169,9 +171,13 @@ export interface Trip {
   paidAt?: string
   /** Fare corrections made after the trip ended, oldest first. */
   corrections?: FareCorrection[]
+  /** Automatic offers: how many drivers the system offered this trip to (at most 3). */
+  autoOfferTries?: number
+  /** "tries": no driver took it after 3 automatic offers; "ops": a person took the trip over. */
+  autoOfferEnded?: "tries" | "ops"
 }
 
-export interface JobOffer { id: string; tripId: string; driverId: string; status: OfferStatus; createdAt: string; expiresAt: string }
+export interface JobOffer { id: string; tripId: string; driverId: string; status: OfferStatus; createdAt: string; expiresAt: string; /** Sent by the system (automatic offers), not by a person. */ auto?: boolean }
 
 export interface CommuteRoute { id: string; companyId: string; name: string; stops: PlaceId[]; departureTimes: string[]; seatsPerCar: number; riderIds: string[] }
 
@@ -310,6 +316,8 @@ export interface AppSettings {
   gpsRoadFactor: number
   /** Phase 13: days the events log is kept, 30 to 730. */
   eventsKeepDays: number
+  /** "Now" bookings are offered to the best driver automatically. Each firm can also be switched off. */
+  autoOfferEnabled: boolean
 }
 
 /** Phase 13: what kind of thing happened. */
@@ -351,6 +359,6 @@ export interface RewardPointsEntry { tripId?: string; points: number; reason: st
 export interface RewardPoints { total: number; entries: RewardPointsEntry[] }
 
 export interface TipDetails { driverFirstName: string; momoNumber: string; until: string; alreadyTipped: boolean }
-export interface Tip { id: string; tripId: string; riderId: string; driverId: string; amount: number; riderSentAt: string }
+export interface Tip { id: string; tripId: string; riderId: string; driverId: string; amount: number; riderSentAt: string; /** The driver marked it received. */ driverReceivedAt?: string }
 
 export interface PushSubscriptionInput { endpoint: string; p256dh: string; auth: string }

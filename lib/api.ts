@@ -43,6 +43,8 @@ export const getPickupEtas: DataSource["getPickupEtas"] = (pickup, types) => sou
 export const createBooking: DataSource["createBooking"] = (input) => source.createBooking(input)
 export const assignDriver: DataSource["assignDriver"] = (tripId, driverId, byAdminId) => source.assignDriver(tripId, driverId, byAdminId)
 export const reassignDriver: DataSource["reassignDriver"] = (tripId, driverId, byAdminId) => source.reassignDriver(tripId, driverId, byAdminId)
+export const stopAutoOffer: DataSource["stopAutoOffer"] = (tripId) => source.stopAutoOffer(tripId)
+export const setFirmAutoOffer: DataSource["setFirmAutoOffer"] = (firmId, on) => source.setFirmAutoOffer(firmId, on)
 export const respondOffer: DataSource["respondOffer"] = (offerId, accept) => source.respondOffer(offerId, accept)
 export const driverArrived: DataSource["driverArrived"] = (tripId) => source.driverArrived(tripId)
 export const startTrip: DataSource["startTrip"] = (tripId, pin) => source.startTrip(tripId, pin)
@@ -150,6 +152,7 @@ export const getTipDetails: DataSource["getTipDetails"] = (tripId) => source.get
 export const recordTip: DataSource["recordTip"] = (tripId, amount) => source.recordTip(tripId, amount)
 export const getTips: DataSource["getTips"] = () => source.getTips()
 export const setFirmTips: DataSource["setFirmTips"] = (firmId, enabled) => source.setFirmTips(firmId, enabled)
+export const markTipReceived: DataSource["markTipReceived"] = (tipId) => source.markTipReceived(tipId)
 export const setTipSettings: DataSource["setTipSettings"] = (driverId, input) => source.setTipSettings(driverId, input)
 
 export const resetDemo = () => source.resetDemo?.() ?? Promise.resolve()

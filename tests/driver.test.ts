@@ -7,7 +7,12 @@ import { partOfDay } from "@/lib/time"
 import type { Rider, Trip } from "@/lib/types"
 
 const NOW = new Date("2026-11-19T10:00:00Z") // Thursday, 12:00 in Kigali
-beforeEach(() => __resetMockStore(buildSeed(new Date())))
+// These tests drive dispatch by hand; automatic offers have their own tests (tests/auto-offer.test.ts).
+beforeEach(() => {
+  const seed = buildSeed(new Date())
+  seed.settings = { ...seed.settings, autoOfferEnabled: false }
+  __resetMockStore(seed)
+})
 
 describe("driver rules", () => {
   const rider = { id: "r", name: "Aline Mukamana", phone: "+250 788 410 301" } as Rider
@@ -38,9 +43,9 @@ describe("driver rules", () => {
     expect(weekStart("2026-11-16")).toBe("2026-11-16")
     expect(weekStart("2026-11-22")).toBe("2026-11-16")
     expect(driverEarnings(trips, "d", NOW)).toEqual({
-      today: { trips: 1, fares: 4200 },
-      week: { trips: 3, fares: 12600 }, // 4,200 + 2,700 + 5,700
-      month: { trips: 5, fares: 17550 }, // 12,600 + 1,950 + 3,000
+      today: { trips: 1, fares: 4200, tips: 0 },
+      week: { trips: 3, fares: 12600, tips: 0 }, // 4,200 + 2,700 + 5,700
+      month: { trips: 5, fares: 17550, tips: 0 }, // 12,600 + 1,950 + 3,000
     })
   })
 

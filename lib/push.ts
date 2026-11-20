@@ -59,13 +59,37 @@ export async function showBrowserNotification(item: AppNotification, title: stri
 // ── Sound and vibration for driver offers ────────────────────────────────────────────────
 let audio: AudioContext | undefined
 
-/** A short two-tone chime made in the browser (no sound file to load). */
+function audioContext() {
+  const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Context) return undefined
+  audio ??= new Context()
+  return audio
+}
+
+/**
+ * Browsers only play sound after a tap on the page. The driver app calls this once: the first tap anywhere (Go online,
+ * a tab) turns sound on, so every later offer is heard. Returns a clean-up function.
+ */
+export function unlockOfferSound() {
+  if (typeof document === "undefined") return () => undefined
+  const unlock = () => {
+    try {
+      void audioContext()?.resume()
+    } catch {
+      // No sound on this browser: offers still show and vibrate.
+    }
+  }
+  document.addEventListener("pointerdown", unlock, { once: true })
+  return () => document.removeEventListener("pointerdown", unlock)
+}
+
+/** A short two-tone chime made in the browser (no sound file to load). Played for every new offer. */
 export function playOfferSound() {
   if (typeof window === "undefined") return
   try {
-    const Context = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Context) return
-    audio ??= new Context()
+    const audio = audioContext()
+    if (!audio) return
+    if (audio.state === "suspended") void audio.resume()
     const start = audio.currentTime
     for (const [index, frequency] of [880, 1175].entries()) {
       const oscillator = audio.createOscillator()

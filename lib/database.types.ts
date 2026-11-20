@@ -384,14 +384,14 @@ isOneToOne: false
                   ]
                 },"firms": {
                   Row: {
-                    "airtel_merchant_code": string,"created_at": string,"daily_rate": number | null,"fee_percent": number,"hourly_rate": number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"rura_licence_no": string,"status": Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled": boolean,"type": Database["public"]['Enums']["firm_type"]
+                    "airtel_merchant_code": string,"auto_offer": boolean,"created_at": string,"daily_rate": number | null,"fee_percent": number,"hourly_rate": number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"rura_licence_no": string,"status": Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled": boolean,"type": Database["public"]['Enums']["firm_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "airtel_merchant_code": string,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"rura_licence_no": string,"status"?: Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled"?: boolean,"type": Database["public"]['Enums']["firm_type"]
+                    "airtel_merchant_code": string,"auto_offer"?: boolean,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"rura_licence_no": string,"status"?: Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled"?: boolean,"type": Database["public"]['Enums']["firm_type"]
                   }
                   Update: {
-                    "airtel_merchant_code"?: string,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id"?: string,"licence_expiry"?: string,"momo_merchant_code"?: string,"name"?: string,"rura_licence_no"?: string,"status"?: Database["public"]['Enums']["firm_status"],"tin"?: string,"tips_enabled"?: boolean,"type"?: Database["public"]['Enums']["firm_type"]
+                    "airtel_merchant_code"?: string,"auto_offer"?: boolean,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id"?: string,"licence_expiry"?: string,"momo_merchant_code"?: string,"name"?: string,"rura_licence_no"?: string,"status"?: Database["public"]['Enums']["firm_status"],"tin"?: string,"tips_enabled"?: boolean,"type"?: Database["public"]['Enums']["firm_type"]
                   }
                   Relationships: [
                     
@@ -418,14 +418,14 @@ isOneToOne: false
                   ]
                 },"job_offers": {
                   Row: {
-                    "created_at": string,"driver_id": string,"expires_at": string,"id": string,"status": Database["public"]['Enums']["offer_status"],"trip_id": string
+                    "auto": boolean,"created_at": string,"driver_id": string,"expires_at": string,"id": string,"status": Database["public"]['Enums']["offer_status"],"trip_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"driver_id": string,"expires_at": string,"id"?: string,"status"?: Database["public"]['Enums']["offer_status"],"trip_id": string
+                    "auto"?: boolean,"created_at"?: string,"driver_id": string,"expires_at": string,"id"?: string,"status"?: Database["public"]['Enums']["offer_status"],"trip_id": string
                   }
                   Update: {
-                    "created_at"?: string,"driver_id"?: string,"expires_at"?: string,"id"?: string,"status"?: Database["public"]['Enums']["offer_status"],"trip_id"?: string
+                    "auto"?: boolean,"created_at"?: string,"driver_id"?: string,"expires_at"?: string,"id"?: string,"status"?: Database["public"]['Enums']["offer_status"],"trip_id"?: string
                   }
                   Relationships: [
                     {
@@ -624,14 +624,14 @@ isOneToOne: false
                   ]
                 },"tips": {
                   Row: {
-                    "amount": number,"driver_id": string,"id": string,"rider_id": string,"rider_sent_at": string,"trip_id": string
+                    "amount": number,"driver_id": string,"driver_received_at": string | null,"id": string,"rider_id": string,"rider_sent_at": string,"trip_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"driver_id": string,"id"?: string,"rider_id": string,"rider_sent_at"?: string,"trip_id": string
+                    "amount": number,"driver_id": string,"driver_received_at"?: string | null,"id"?: string,"rider_id": string,"rider_sent_at"?: string,"trip_id": string
                   }
                   Update: {
-                    "amount"?: number,"driver_id"?: string,"id"?: string,"rider_id"?: string,"rider_sent_at"?: string,"trip_id"?: string
+                    "amount"?: number,"driver_id"?: string,"driver_received_at"?: string | null,"id"?: string,"rider_id"?: string,"rider_sent_at"?: string,"trip_id"?: string
                   }
                   Relationships: [
                     {
@@ -722,14 +722,14 @@ isOneToOne: false
                   ]
                 },"trips": {
                   Row: {
-                    "accepted_at": string | null,"arrived_at": string | null,"assigned_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,"car_id": string | null,"commute_route_id": string | null,"company_id": string | null,"completed_at": string | null,"corrections": NonNullable<Json>,"created_at": string,"distance_km": number,"driver_id": string | null,"driver_rating": number | null,"dropoff": string,"fare": number,"firm_id": string,"hire_quantity": number | null,"id": string,"paid_at": string | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_eta_minutes": number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment": string | null,"rating_tags": (string)[] | null,"receipt_no": string | null,"rider_id": string,"rider_paid_at": string | null,"rider_rating": number | null,"scheduled_for": string | null,"started_at": string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at": string
+                    "accepted_at": string | null,"arrived_at": string | null,"assigned_at": string | null,"auto_offer_ended": string | null,"auto_offer_tries": number,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,"car_id": string | null,"commute_route_id": string | null,"company_id": string | null,"completed_at": string | null,"corrections": NonNullable<Json>,"created_at": string,"distance_km": number,"driver_id": string | null,"driver_rating": number | null,"dropoff": string,"fare": number,"firm_id": string,"hire_quantity": number | null,"id": string,"paid_at": string | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_eta_minutes": number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment": string | null,"rating_tags": (string)[] | null,"receipt_no": string | null,"rider_id": string,"rider_paid_at": string | null,"rider_rating": number | null,"scheduled_for": string | null,"started_at": string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km": number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff": string,"fare": number,"firm_id": string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_eta_minutes"?: number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id": string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at"?: string
+                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"auto_offer_ended"?: string | null,"auto_offer_tries"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km": number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff": string,"fare": number,"firm_id": string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_eta_minutes"?: number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id": string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at"?: string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km"?: number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff"?: string,"fare"?: number,"firm_id"?: string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_status"?: Database["public"]['Enums']["payment_status"],"pickup"?: string,"pickup_eta_minutes"?: number | null,"plan_name"?: Database["public"]['Enums']["plan_name"],"platform_fee"?: number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id"?: string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["trip_status"],"type"?: Database["public"]['Enums']["trip_type"],"updated_at"?: string
+                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"auto_offer_ended"?: string | null,"auto_offer_tries"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km"?: number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff"?: string,"fare"?: number,"firm_id"?: string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_status"?: Database["public"]['Enums']["payment_status"],"pickup"?: string,"pickup_eta_minutes"?: number | null,"plan_name"?: Database["public"]['Enums']["plan_name"],"platform_fee"?: number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id"?: string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["trip_status"],"type"?: Database["public"]['Enums']["trip_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -872,6 +872,7 @@ isOneToOne: false
 "add_firm":
 { Args: { "p": Json }; Returns: {
               "airtel_merchant_code": string,
+"auto_offer": boolean,
 "created_at": string,
 "daily_rate": number | null,
 "fee_percent": number,
@@ -917,6 +918,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -974,6 +977,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1065,6 +1070,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1112,6 +1119,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1159,6 +1168,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1220,6 +1231,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1270,6 +1283,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1360,6 +1375,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1405,6 +1422,22 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "p_ids"?: (string)[] }; Returns: number
                            },
+"mark_tip_received":
+{ Args: { "p_tip": string }; Returns: {
+              "amount": number,
+"driver_id": string,
+"driver_received_at": string | null,
+"id": string,
+"rider_id": string,
+"rider_sent_at": string,
+"trip_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "tips"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "my_admin_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1425,6 +1458,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1472,6 +1507,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1519,6 +1556,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1565,6 +1604,7 @@ isOneToOne: false
 { Args: { "p_amount": number,"p_trip": string }; Returns: {
               "amount": number,
 "driver_id": string,
+"driver_received_at": string | null,
 "id": string,
 "rider_id": string,
 "rider_sent_at": string,
@@ -1661,6 +1701,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1729,6 +1771,8 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -1926,9 +1970,34 @@ isOneToOne: false
 "set_favourite_driver":
 { Args: { "p_driver": string,"p_favourite": boolean }; Returns: undefined
                            },
+"set_firm_auto_offer":
+{ Args: { "p_firm": string,"p_on": boolean }; Returns: {
+              "airtel_merchant_code": string,
+"auto_offer": boolean,
+"created_at": string,
+"daily_rate": number | null,
+"fee_percent": number,
+"hourly_rate": number | null,
+"id": string,
+"licence_expiry": string,
+"momo_merchant_code": string,
+"name": string,
+"rura_licence_no": string,
+"status": Database["public"]['Enums']["firm_status"],
+"tin": string,
+"tips_enabled": boolean,
+"type": Database["public"]['Enums']["firm_type"]
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "firms"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "set_firm_fee":
 { Args: { "p_fee_percent": number,"p_firm": string }; Returns: {
               "airtel_merchant_code": string,
+"auto_offer": boolean,
 "created_at": string,
 "daily_rate": number | null,
 "fee_percent": number,
@@ -1952,6 +2021,7 @@ isOneToOne: false
 "set_firm_rates":
 { Args: { "p_daily_rate"?: number,"p_firm": string,"p_hourly_rate"?: number }; Returns: {
               "airtel_merchant_code": string,
+"auto_offer": boolean,
 "created_at": string,
 "daily_rate": number | null,
 "fee_percent": number,
@@ -1975,6 +2045,7 @@ isOneToOne: false
 "set_firm_tips":
 { Args: { "p_enabled": boolean,"p_firm": string }; Returns: {
               "airtel_merchant_code": string,
+"auto_offer": boolean,
 "created_at": string,
 "daily_rate": number | null,
 "fee_percent": number,
@@ -2041,6 +2112,57 @@ isOneToOne: false
               "accepted_at": string | null,
 "arrived_at": string | null,
 "assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
+"car_id": string | null,
+"commute_route_id": string | null,
+"company_id": string | null,
+"completed_at": string | null,
+"corrections": NonNullable<Json>,
+"created_at": string,
+"distance_km": number,
+"driver_id": string | null,
+"driver_rating": number | null,
+"dropoff": string,
+"fare": number,
+"firm_id": string,
+"hire_quantity": number | null,
+"id": string,
+"paid_at": string | null,
+"payment_method": Database["public"]['Enums']["payment_method"],
+"payment_status": Database["public"]['Enums']["payment_status"],
+"pickup": string,
+"pickup_eta_minutes": number | null,
+"plan_name": Database["public"]['Enums']["plan_name"],
+"platform_fee": number,
+"rating_comment": string | null,
+"rating_tags": (string)[] | null,
+"receipt_no": string | null,
+"rider_id": string,
+"rider_paid_at": string | null,
+"rider_rating": number | null,
+"scheduled_for": string | null,
+"started_at": string | null,
+"status": Database["public"]['Enums']["trip_status"],
+"type": Database["public"]['Enums']["trip_type"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trips"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"stop_auto_offer":
+{ Args: { "p_trip": string }; Returns: {
+              "accepted_at": string | null,
+"arrived_at": string | null,
+"assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
 "cancel_reason": string | null,
 "cancelled_at": string | null,
 "cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
@@ -2194,6 +2316,7 @@ isOneToOne: false
 "update_firm":
 { Args: { "p": Json,"p_firm": string }; Returns: {
               "airtel_merchant_code": string,
+"auto_offer": boolean,
 "created_at": string,
 "daily_rate": number | null,
 "fee_percent": number,

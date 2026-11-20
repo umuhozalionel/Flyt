@@ -3,7 +3,12 @@ import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { buildSeed } from "@/lib/mock-data"
 import { TransitionError } from "@/lib/trip-rules"
 
-beforeEach(() => __resetMockStore(buildSeed(new Date())))
+// These tests drive dispatch by hand; automatic offers have their own tests (tests/auto-offer.test.ts).
+beforeEach(() => {
+  const seed = buildSeed(new Date())
+  seed.settings = { ...seed.settings, autoOfferEnabled: false }
+  __resetMockStore(seed)
+})
 
 async function onlineDriver(firmId: string) {
   const [drivers, cars] = await Promise.all([api.getDrivers(), api.getCars()])

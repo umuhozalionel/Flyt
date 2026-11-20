@@ -163,7 +163,14 @@ export default function RiderApp() {
   /** Mock demo: assign a free driver and accept for them, as Part 1 did before Dispatch and the driver app. */
   async function autoDispatch(trip: Trip) {
     await wait(SEARCH_MS)
-    if ((await api.getTrip(trip.id))?.status !== "requested") return true
+    const latest = await api.getTrip(trip.id)
+    // Automatic offers already sent it to a driver: accept for them.
+    if (latest?.status === "assigned" && latest.driverId) {
+      const sent = (await api.getOffers(latest.driverId)).find((item) => item.tripId === trip.id && item.status === "pending")
+      if (sent) await api.respondOffer(sent.id, true)
+      return true
+    }
+    if (latest?.status !== "requested") return true
     const [drivers, cars] = await Promise.all([api.getDrivers(), api.getCars()])
     const free = drivers.filter((driver) => driver.firmId === trip.firmId && driver.approval === "approved" && driver.status === "online" && cars.some((car) => car.id === driver.carId && car.availability === "available"))
     const driver = free.find((item) => item.zone === trip.pickup) ?? free[0]

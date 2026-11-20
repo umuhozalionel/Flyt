@@ -8,7 +8,8 @@ import { canInvoicePeriod, generateInvoices, nextInvoiceStatus } from "../invoic
 import { kigaliDay } from "../time"
 import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { normalizePhone } from "../format"
-import { feePercentOf } from "../ops"
+import { feePercentOf, suggestDrivers } from "../ops"
+import { AUTO_OFFER_TRIES, autoOfferApplies, pickAutoDriver } from "../auto-offer"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { FareError, fareSplit, firmsOffering, quoteFare } from "../pricing"
 import { assertMove, reassignableStatuses } from "../trip-rules"
@@ -224,14 +225,43 @@ function expireOffers() {
     if (offer.status === "pending" && Date.parse(offer.expiresAt) <= now) {
       offer.status = "expired"
       const trip = store().trips.find((item) => item.id === offer.tripId)
-      if (trip && trip.status === "assigned" && trip.driverId === offer.driverId) backToQueue(trip)
+      if (trip && trip.status === "assigned" && trip.driverId === offer.driverId) {
+        backToQueue(trip)
+        autoOffer(trip)
+      }
       changed = true
     }
   }
+  // Like the database's 5-second job: waiting "now" trips go to drivers who have come online since.
+  for (const trip of store().trips) if (trip.status === "requested" && autoOffer(trip)) changed = true
   if (changed) {
     logEventChanges(before, eventSnapshot())
     commit(["notifications", "offers", "trips", "drivers", "cars", "events"])
   }
+}
+
+/**
+ * Automatic offers (same rules as app.auto_offer): a waiting "now" trip goes to the best driver for 20 seconds.
+ * After 3 tries it stays in the Ops queue and platform admins get a notice. Returns true when something changed.
+ */
+function autoOffer(trip: Trip): boolean {
+  const s = store()
+  if (!autoOfferApplies(trip, { ...defaultSettings, ...s.settings })) return false
+  if ((trip.autoOfferTries ?? 0) >= AUTO_OFFER_TRIES) {
+    trip.autoOfferEnded = "tries"
+    for (const admin of s.admins.filter((item) => item.role === "platform_admin" && item.active !== false)) {
+      notify(`admin:${admin.id}`, "request_waiting", "Needs a driver", `No driver took trip ${trip.id} after 3 automatic offers. It is in the Dispatch queue.`, `trip:${trip.id}:auto-ended`, trip.id)
+    }
+    return true
+  }
+  const rows = suggestDrivers(trip, s.drivers, s.cars, s.firms, {}, Infinity, { preferences: s.preferences, favourites: s.favourites, positions: s.positions, roadFactor: s.settings.gpsRoadFactor ?? defaultSettings.gpsRoadFactor })
+  const best = pickAutoDriver(rows, s.offers, trip.id)
+  if (!best) return false
+  attach(trip, best.driver)
+  s.offers[s.offers.length - 1].auto = true
+  trip.autoOfferTries = (trip.autoOfferTries ?? 0) + 1
+  move(trip, "assigned")
+  return true
 }
 
 function backToQueue(trip: Trip) {
@@ -450,8 +480,11 @@ export const mockSource: DataSource = {
     }
     s.trips.unshift(trip)
     s.pins[trip.id] = { pin: newPin(), wrongTries: 0 }
-    commit(["notifications", "trips"])
-    return clone(trip)
+    const booked = clone(trip)
+    // A "now" booking gets its first automatic offer straight away (the booking itself is returned as booked).
+    if (trip.status === "requested") autoOffer(trip)
+    commit(["notifications", "trips", "offers", "drivers", "cars"])
+    return booked
   },
 
   async assignDriver(tripId, driverId, byAdminId) {
@@ -461,6 +494,8 @@ export const mockSource: DataSource = {
     const driver = findDriver(driverId)
     checkDispatch(trip, driver, byAdminId)
     assertMove(trip.status, "assigned")
+    // A person took the trip over: no more automatic offers for it.
+    trip.autoOfferEnded ??= "ops"
     attach(trip, driver)
     move(trip, "assigned")
     commit(["notifications", "trips", "drivers", "cars", "offers"])
@@ -480,10 +515,27 @@ export const mockSource: DataSource = {
     // Back to assigned for the new driver, who gets a fresh offer.
     trip.status = "assigned"
     trip.acceptedAt = undefined
+    trip.autoOfferEnded ??= "ops"
     attach(trip, next)
     trip.updatedAt = nowIso()
     commit(["notifications", "trips", "drivers", "cars", "offers"])
     return clone(trip)
+  },
+
+  async stopAutoOffer(tripId) {
+    await delay()
+    const trip = findTrip(tripId)
+    trip.autoOfferEnded ??= "ops"
+    commit(["trips"])
+    return clone(trip)
+  },
+
+  async setFirmAutoOffer(firmId, on) {
+    await delay()
+    const firm = findFirm(firmId)
+    firm.autoOffer = on
+    commit(["firms"])
+    return clone(firm)
   },
 
   async respondOffer(offerId, accept) {
@@ -502,6 +554,8 @@ export const mockSource: DataSource = {
     } else {
       offer.status = "declined"
       backToQueue(trip)
+      // The next driver gets it (the one who declined never sees it again).
+      autoOffer(trip)
     }
     commit(["notifications", "trips", "offers", "drivers", "cars"])
     return clone(trip)
@@ -1285,6 +1339,14 @@ export const mockSource: DataSource = {
   },
   async getTips() {
     return clone(store().tips)
+  },
+  async markTipReceived(tipId) {
+    await delay()
+    const tip = store().tips.find((item) => item.id === tipId)
+    if (!tip) throw new Error("Tip not found")
+    tip.driverReceivedAt ??= nowIso()
+    commit(["extras"])
+    return clone(tip)
   },
   async setFirmTips(firmId, enabled) {
     await delay()

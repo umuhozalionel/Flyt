@@ -2,6 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(52);
+-- This file checks manual dispatch; automatic offers have their own file (auto_offer_test.sql).
+update app_settings set value = 'false' where key = 'auto_offer_enabled';
 
 create function pg_temp.act_as(person text) returns void language plpgsql as $$
 begin

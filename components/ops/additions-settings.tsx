@@ -1,6 +1,6 @@
 "use client"
 
-import { Gift, HeartHandshake, Plus, Trophy } from "lucide-react"
+import { Gift, HeartHandshake, Plus, Trophy, Zap } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -39,8 +39,43 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
   }
 
   const on = !!settings.data?.bonusesEnabled
+  const autoOn = !!settings.data?.autoOfferEnabled
   return (
     <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <Card
+        title={t("ops.autoOffer.title")}
+        action={
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" role="switch" className="size-4 accent-[var(--primary)]" checked={autoOn} disabled={busy || !settings.data} onChange={(event) => void run(() => api.setSetting("autoOfferEnabled", event.target.checked), t(event.target.checked ? "ops.autoOffer.turnedOn" : "ops.autoOffer.turnedOff"))} />
+            {t(autoOn ? "ops.bonus.on" : "ops.bonus.off")}
+          </label>
+        }
+      >
+        <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Zap className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {t("ops.autoOffer.rule")}
+        </p>
+        <p className="mt-3 mb-1 text-xs font-semibold text-muted-foreground">{t("ops.autoOffer.byFirm")}</p>
+        <ul className="flex flex-col gap-2">
+          {firms.map((firm) => (
+            <li key={firm.id} className="flex items-center gap-3 rounded-xl border p-3 text-sm">
+              <span className="min-w-0 flex-1 font-medium">{firm.name}</span>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={firm.autoOffer !== false}
+                  disabled={busy}
+                  aria-label={t("ops.autoOffer.firmSwitch", { firm: firm.name })}
+                  onChange={(event) => void run(() => api.setFirmAutoOffer(firm.id, event.target.checked), t(event.target.checked ? "ops.autoOffer.firmOn" : "ops.autoOffer.firmOff", { firm: firm.name }))}
+                />
+                {t(firm.autoOffer !== false ? "ops.bonus.on" : "ops.bonus.off")}
+              </label>
+            </li>
+          ))}
+        </ul>
+        {!autoOn && settings.data && <p className="mt-2 text-xs text-muted-foreground">{t("ops.autoOffer.globalOffHint")}</p>}
+      </Card>
       <Card
         title={t("ops.bonus.title")}
         action={

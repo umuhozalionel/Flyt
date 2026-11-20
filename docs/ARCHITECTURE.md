@@ -29,7 +29,7 @@ Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never
 - Built in the browser from `lib/mock-data.ts` with the same fare engine as real trips.
 - Saved to `localStorage` and announced to other open tabs with `BroadcastChannel`. A booking in the rider tab therefore shows at once in Ops and in the driver tab.
 - "Reset demo" puts everything back to the start.
-- Demo helpers exist only here: the role switcher ("Viewing as"), auto-assign, and "accept for the driver". They are off by default. A test checks that they are off with Supabase.
+- Demo helpers exist only here: the role switcher ("Viewing as"), auto-assign, and "accept for the driver". (Automatic offers are not a demo helper: they run in both modes, `lib/auto-offer.ts` here and `app.auto_offer` in Postgres.) They are off by default. A test checks that they are off with Supabase.
 
 ### Supabase (`supabase`)
 

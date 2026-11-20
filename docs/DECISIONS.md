@@ -44,7 +44,7 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - Only platform admins approve drivers, and never while a document is expired, missing or rejected.
 - Platform admins and firm admins (own drivers only) can suspend.
 - Suspending a driver who is on a trip takes effect when that trip ends.
-- Auto-assign is off by default. It is a sample-mode demo toggle only and never runs with Supabase.
+- Auto-assign is off by default. It is a sample-mode demo toggle only and never runs with Supabase. (Replaced on 2026-11-20 by automatic offers, below.)
 
 **Phase 4 answers (22:31)**
 - A driver cannot go online with an expired or missing document.
@@ -175,3 +175,18 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - The export replaces riders, drivers and trips with keyed codes, so patterns survive but nobody can be named from the file. Firms keep their ids (they are businesses). Platform admins only.
 - AI suggestions only ever fill a box or show a comparison. A person clicks to ask and clicks again to use, and still saves or approves themselves.
 - The help assistant has an interface but no screen spot yet: riders and drivers have no help screen to put it on.
+
+**Driver dashboard and automatic offers (Lionel, 2026-11-20 19:15)**
+- Driver app gets a Trips tab: Incoming (open offers and scheduled rides given to the driver), Current, Past (completed and cancelled, with fare, rating and tip).
+- Earnings shows Fares and Tips apart, for today, this week and this month, with a tip history. The driver marks a tip "Received".
+- Ops and firm admins see tips per driver, read-only.
+- Automatic offers replace manual-only dispatch, in Supabase mode too: a "now" booking goes to the best driver (nearest by GPS, zone as fallback, preferences, heading home, favourites), 20 seconds each, the next driver after a decline or expiry, the Ops queue after 3 tries.
+- Ops can watch, take over, or switch automatic offers off per firm or for everyone in Settings. Scheduled rides still go through Dispatch.
+- Every offer notifies the driver with sound.
+
+**Automatic offer choices (Claude, within that approval)**
+- A rider's favourite goes first only when no more than 2 km farther than the nearest driver, so a favourite far away never slows a pickup.
+- A driver never gets the same trip twice. When no driver is free, the trip waits and is offered as soon as one comes online (checked every 5 seconds); waiting does not use up a try.
+- When a person assigns, reassigns or taps "Take over", automatic offers stop for that trip. Switches and "Take over" are for platform admins.
+- After 3 tries, platform admins get a "Needs a driver" notice and the card says so.
+- The sample trips already in the data were dispatched by people, so automatic offers leave them alone.

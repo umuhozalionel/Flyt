@@ -8,7 +8,12 @@ import type { Driver, Firm, Trip } from "@/lib/types"
 // Phase 6B additions: the shared rules (lib/additions.ts) and the mock data source that uses them.
 // The same rules run in Postgres; supabase/tests/flow_test.sql checks them there.
 
-beforeEach(() => __resetMockStore(buildSeed(new Date())))
+// These tests drive dispatch by hand; automatic offers have their own tests (tests/auto-offer.test.ts).
+beforeEach(() => {
+  const seed = buildSeed(new Date())
+  seed.settings = { ...seed.settings, autoOfferEnabled: false }
+  __resetMockStore(seed)
+})
 
 const trip = (over: Partial<Trip> = {}): Trip => ({
   id: "FLT-1",

@@ -100,7 +100,7 @@ export function seedPin(tripId: string) {
   return String(hash).padStart(4, "0")
 }
 
-export const SEED_VERSION = 6
+export const SEED_VERSION = 7
 /** Days since the pilot started when the seed is built. Weeks 1 to 4 use Baseline, weeks 5 to 8 use Test. */
 export const PILOT_DAY = 33
 export const TEST_PLAN_FROM_DAY = 28
@@ -392,6 +392,9 @@ export function buildSeed(now: Date = new Date()): MockDb {
     { id: "INC-302", tripId: trips[31].id, type: "safety", description: "Rider pressed SOS and asked for an operations check-in.", status: "open", notes: [], reportedBy: "rider", createdAt: trips[31].startedAt ?? trips[31].createdAt },
     { id: "INC-303", type: "damage", description: "Minor door mark noted after inspection of RAC 157 C.", status: "closed", notes: ["Firm confirmed it was there before the pilot."], reportedBy: "ops", createdAt: kigaliAt(inDays(-12), 15).toISOString() },
   ]
+
+  // Sample trips still open were dispatched by people, so automatic offers leave them alone (the Dispatch queue as before).
+  for (const trip of trips) if (["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status)) trip.autoOfferEnded = "ops"
 
   const admins: AdminUser[] = [
     { id: "admin-1", name: "Ange Uwimana", phone: "+250 788 200 001", email: "admin-1@flyt.test", role: "platform_admin", active: true },

@@ -36,11 +36,11 @@ npx supabase db push
 ```
 
 - `cloud:check` reads your settings and `.env.local`. It blocks dev sign-in against a cloud project and any secret key in a `NEXT_PUBLIC_` setting.
-- `db push` applies every file in `supabase/migrations`, in order. It creates the tables, the access rules (RLS), the document storage bucket, the scheduled jobs (offer timeouts and reminders every minute, GPS clean-up daily at 01:15 UTC, events clean-up daily at 01:30 UTC) and adds Lionel (Muhozalionel@gmail.com) as the first platform admin.
+- `db push` applies every file in `supabase/migrations`, in order. It creates the tables, the access rules (RLS), the document storage bucket, the scheduled jobs (automatic offers and offer timeouts every 5 seconds, reminders every minute, GPS clean-up daily at 01:15 UTC, events clean-up daily at 01:30 UTC) and adds Lionel (Muhozalionel@gmail.com) as the first platform admin.
 - The seed (`supabase/seed.sql`) is sample data, and it is **not** pushed. The cloud database starts empty: add firms, drivers, cars and places in Ops.
 - Never run `npx supabase config push` on its own: it would copy the local test sign-in codes. Section 4 sets sign-in in the dashboard instead. If you ever need a config push, use `npm run cloud:config-push`, which refuses while test codes are in `supabase/config.toml`.
 
-Check it: in the dashboard, **Database**, then **Tables**, shows `trips`, `drivers`, `driver_positions` and the rest. **Integrations**, then **Cron**, shows the jobs `flyt-reminders`, `flyt-gps-cleanup` and `flyt-events-cleanup`.
+Check it: in the dashboard, **Database**, then **Tables**, shows `trips`, `drivers`, `driver_positions` and the rest. **Integrations**, then **Cron**, shows the jobs `flyt-auto-offers`, `flyt-reminders`, `flyt-gps-cleanup` and `flyt-events-cleanup`.
 
 ## 3. Sign-in settings
 

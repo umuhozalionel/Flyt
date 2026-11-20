@@ -38,12 +38,12 @@ How to run Flyt day to day during the pilot. Everything here is done in Flyt Ope
 | When | Where | What to do |
 | --- | --- | --- |
 | Start of day | Overview | Check the alerts: documents expiring within 30 days, requests waiting, open incidents |
-| All day | Dispatch | Assign each waiting request to a suggested driver. Offers expire after 20 seconds, and a declined or expired offer goes back to the queue. Reassign if a driver is late |
+| All day | Dispatch | Rides booked for now are offered automatically (try 1 to 3 shows on the card). Assign by hand what waits in the queue: scheduled rides, and trips no driver took after 3 automatic offers. "Take over" stops automatic offers for one trip. Reassign if a driver is late |
 | All day | Dispatch | Check scheduled rides in the next hour have a driver |
 | As they come | Incidents | Open each new incident (SOS, complaint, damage, lost item), add notes and set the status. Safety first: call the rider or driver |
 | End of day | Trips | Look for trips with payment "pending" or "failed" and follow up with the firm |
 
-Auto-assign does not exist in the real app. The pilot tests manual dispatch.
+Automatic offers (approved 2026-11-20) can be switched off for everyone or per firm in **Settings**, then **Automatic offers**. Off means every trip is assigned by hand. The sample-mode demo toggle ("accept for the driver") still exists only with sample data.
 
 ## Every week
 

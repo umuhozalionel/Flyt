@@ -1,6 +1,6 @@
 "use client"
 
-import { FileText, Home, UserRound, Wallet, WifiOff } from "lucide-react"
+import { FileText, Home, ListChecks, UserRound, Wallet, WifiOff } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { Logo } from "@/components/shared/logo"
@@ -13,6 +13,7 @@ import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
 import { driverEarnings } from "@/lib/driver"
 import { useT } from "@/lib/i18n"
+import { unlockOfferSound } from "@/lib/push"
 import { carPosition, placeLngLat } from "@/lib/map"
 import type { Trip } from "@/lib/types"
 import { useLive, useOnline } from "@/lib/use-live"
@@ -27,8 +28,9 @@ import { DriverProfileScreen } from "./profile-screen"
 import { GpsBanner, useGpsSharing } from "./gps-sharing"
 import { DriverSignIn } from "./sign-in-screen"
 import { DriverTripScreen } from "./trip-screen"
+import { DriverTripsScreen } from "./trips-screen"
 
-type Tab = "home" | "earnings" | "documents" | "profile"
+type Tab = "home" | "trips" | "earnings" | "documents" | "profile"
 const DRIVER_KEY = "flyt-driver-id"
 const liveStatuses = ["driver_arriving", "driver_arrived", "in_progress"]
 
@@ -52,6 +54,11 @@ export default function DriverApp() {
   const offers = useLive(() => (driverId ? api.getOffers(driverId) : Promise.resolve([])), ["offers", "trips"], [driverId])
   const firms = useLive(api.getFirms, ["firms"])
   const cars = useLive(api.getCars, ["cars"])
+  const tipRows = useLive(() => (driverId ? api.getTips() : Promise.resolve([])), ["extras"], [driverId])
+  const tips = (tipRows.data ?? []).filter((tip) => tip.driverId === driverId)
+
+  // Sound for offers: the first tap on the page turns it on (browsers block sound before that).
+  useEffect(() => unlockOfferSound(), [])
 
   const driver = me.data
   const firm = firms.data?.find((item) => item.id === driver?.firmId)
@@ -92,7 +99,7 @@ export default function DriverApp() {
     })
   }
 
-  const earnings = driverEarnings(trips.data ?? [], driverId)
+  const earnings = driverEarnings(trips.data ?? [], driverId, new Date(now), tips)
   const toConfirm = (trips.data ?? []).filter((trip) => trip.status === "completed" && trip.paymentMethod !== "company_account" && trip.paymentStatus === "pending")
   const openTrip = (trip: Trip) => setAfterTripId(trip.id)
 
@@ -171,7 +178,8 @@ export default function DriverApp() {
                 </MapSheet>
               </div>
             )}
-            {tab === "earnings" && <EarningsScreen earnings={earnings} trips={trips.data ?? []} onOpen={openTrip} />}
+            {tab === "trips" && <DriverTripsScreen trips={trips.data ?? []} offers={offers.data ?? []} tips={tips} driverId={driver.id} onOpen={openTrip} />}
+            {tab === "earnings" && <EarningsScreen earnings={earnings} trips={trips.data ?? []} tips={tips} busy={busy} onOpen={openTrip} onReceived={(tip) => void run(() => api.markTipReceived(tip.id), () => toast(t("driver.tips.markedToast")))} />}
             {tab === "documents" && <DocumentsScreen driver={driver} car={car} busy={busy} onSubmit={(type, expiry, file) => run(() => api.submitDocument(driver.id, type, expiry, file), () => toast(t("driver.docs.sent")))} />}
             {tab === "profile" && (
               <DriverProfileScreen
@@ -198,12 +206,13 @@ export default function DriverApp() {
             {(
               [
                 ["home", Home, "driver.nav.home"],
+                ["trips", ListChecks, "driver.nav.trips"],
                 ["earnings", Wallet, "driver.nav.earnings"],
                 ["documents", FileText, "driver.nav.documents"],
                 ["profile", UserRound, "driver.nav.profile"],
               ] as const
             ).map(([id, Icon, label]) => (
-              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-16 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "text-primary" : "text-muted-foreground"}`}>
+              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-14 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "text-primary" : "text-muted-foreground"}`}>
                 <Icon className="size-6" />
                 {t(label)}
               </button>

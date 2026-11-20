@@ -160,6 +160,7 @@ const one = <T,>(row: unknown) => camel<T>(row as Row)
 // app_settings keys in Postgres for each AppSettings field.
 const settingKeys: Record<keyof AppSettings, string> = {
   bonusesEnabled: "bonuses_enabled",
+  autoOfferEnabled: "auto_offer_enabled",
   pointsPer1000Rwf: "points_per_1000_rwf",
   pointsRedemptionEnabled: "points_redemption_enabled",
   requestWaitingMinutes: "request_waiting_minutes",
@@ -287,6 +288,8 @@ export const supabaseSource: DataSource = {
   // Who may dispatch is checked in Postgres (app.require_dispatch) from the signed-in person.
   assignDriver: (tripId, driverId) => write(["trips", "drivers", "cars", "offers"], async () => one<Trip>(await rpc("assign_driver", { p_trip: tripId, p_driver: driverId }))),
   reassignDriver: (tripId, driverId) => write(["trips", "drivers", "cars", "offers"], async () => one<Trip>(await rpc("reassign_driver", { p_trip: tripId, p_driver: driverId }))),
+  stopAutoOffer: (tripId) => write(["trips"], async () => one<Trip>(await rpc("stop_auto_offer", { p_trip: tripId }))),
+  setFirmAutoOffer: (firmId, on) => write(["firms"], async () => one<Firm>(await rpc("set_firm_auto_offer", { p_firm: firmId, p_on: on }))),
   respondOffer: (offerId, accept) => write(["trips", "offers", "drivers", "cars"], async () => one<Trip>(await rpc("respond_offer", { p_offer: offerId, p_accept: accept }))),
   driverArrived: (tripId) => write(["trips"], async () => one<Trip>(await rpc("driver_arrived", { p_trip: tripId }))),
   startTrip: (tripId, pin) =>
@@ -584,6 +587,7 @@ export const supabaseSource: DataSource = {
   recordTip: (tripId, amount) => write(["extras"], async () => one<Tip>(await rpc("record_tip", { p_trip: tripId, p_amount: amount }))),
   getTips: () => select<Tip>("tips"),
   setFirmTips: (firmId, enabled) => write(["firms"], async () => one<Firm>(await rpc("set_firm_tips", { p_firm: firmId, p_enabled: enabled }))),
+  markTipReceived: (tipId) => write(["extras"], async () => one<Tip>(await rpc("mark_tip_received", { p_tip: tipId }))),
   async setTipSettings(driverId, { optIn, momoNumber }) {
     await write(["drivers"], () => rpc("set_tip_settings", { p_opt_in: optIn, p_number: momoNumber ?? null }))
     return (await loadDrivers()).find((driver) => driver.id === driverId)!

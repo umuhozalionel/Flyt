@@ -1,6 +1,6 @@
 "use client"
 
-import { Clock3, Heart, Home, Keyboard, MapPin, Star, UserRound } from "lucide-react"
+import { Clock3, Heart, Home, Keyboard, MapPin, Star, UserRound, Zap } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
@@ -9,13 +9,14 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import * as api from "@/lib/api"
+import { AUTO_OFFER_TRIES, autoOfferState } from "@/lib/auto-offer"
 import { demoAutoDispatch } from "@/lib/config"
 import { formatDate, formatMoney, formatTime } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { suggestDrivers, type SuggestionExtras } from "@/lib/ops"
 import { placeName } from "@/lib/places"
 import { reassignableStatuses } from "@/lib/trip-rules"
-import type { Trip } from "@/lib/types"
+import type { AppSettings, Trip } from "@/lib/types"
 import { useAutoDispatch } from "@/lib/use-demo"
 import { useDriverPositions } from "@/lib/use-driver-position"
 import { useLive } from "@/lib/use-live"
@@ -77,6 +78,7 @@ export function DispatchScreen() {
   const [cancelling, setCancelling] = useState<string>()
   const [reassigning, setReassigning] = useState<string>()
   const [auto, setAuto] = useAutoDispatch()
+  const settings = useLive(() => api.getSettings(), ["extras"])
   const router = useRouter()
   const [help, setHelp] = useState(false)
   const openHelp = useCallback(() => setHelp(true), [])
@@ -134,6 +136,8 @@ export function DispatchScreen() {
       canAssign={isPlatform}
       extras={{ preferences: preferences.data, favourites: favourites.data, positions: gps.positions, roadFactor: gps.roadFactor }}
       demo={auto}
+      settings={settings.data}
+      onTakeOver={() => void run(`${trip.id}-takeover`, () => api.stopAutoOffer(trip.id), t("ops.autoOffer.tookOver", { id: trip.id }))}
     />
   )
 
@@ -156,6 +160,17 @@ export function DispatchScreen() {
           </div>
         }
       />
+      {settings.data && (
+        <p role="status" className="-mt-2 mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
+          <Zap className={`size-4 shrink-0 ${settings.data.autoOfferEnabled ? "text-primary" : "text-muted-foreground"}`} aria-hidden />
+          <span className="min-w-0 flex-1">{t(settings.data.autoOfferEnabled ? "ops.autoOffer.onNote" : "ops.autoOffer.offNote")}</span>
+          {isPlatform && (
+            <Link href="/ops/settings" className="-my-3 py-3 font-medium text-primary hover:underline">
+              {t("ops.autoOffer.change")}
+            </Link>
+          )}
+        </p>
+      )}
       {demoAutoDispatch && auto && <p className="-mt-2 mb-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{t("ops.dispatch.autoOnNote")}</p>}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Column title={t("ops.dispatch.waiting", { count: waiting.length })} empty={t("ops.dispatch.noneWaiting")}>
@@ -222,6 +237,9 @@ function DispatchCard(props: {
   extras: SuggestionExtras
   /** Mock demo toggle is on: show the button that accepts for the driver. */
   demo: boolean
+  settings?: AppSettings
+  /** Platform admins: stop automatic offers for this trip. */
+  onTakeOver: () => void
   onReassignToggle: () => void
   onAssign: (driverId: string) => void
   onDemoAccept: (offerId: string) => void
@@ -238,6 +256,7 @@ function DispatchCard(props: {
   const waitingMinutes = Math.max(0, Math.floor((now - Date.parse(trip.createdAt)) / 60_000))
   const needsDriver = trip.status === "requested" || trip.status === "scheduled"
   const showSuggestions = (needsDriver && props.canAssign) || props.reassigning
+  const autoState = props.settings ? autoOfferState(trip, props.settings) : { kind: "none" as const }
   const suggestions = showSuggestions ? suggestDrivers(trip, data.drivers, data.cars, data.allFirms, { firmId: props.scopeFirm }, 3, props.extras) : []
 
   return (
@@ -271,6 +290,25 @@ function DispatchCard(props: {
           {trip.scheduledFor ? t("ops.dispatch.pickupAt", { time: formatDate(trip.scheduledFor) }) : t("ops.dispatch.waitingFor", { min: waitingMinutes })}
         </span>
       </p>
+      {autoState.kind !== "none" && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2 pl-3 text-sm">
+          <Zap className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1">
+            {autoState.kind === "trying"
+              ? t("ops.autoOffer.trying", { tries: autoState.tries, max: AUTO_OFFER_TRIES })
+              : autoState.kind === "waiting"
+                ? t("ops.autoOffer.waiting")
+                : autoState.kind === "no_takers"
+                  ? t("ops.autoOffer.noTakers", { max: AUTO_OFFER_TRIES })
+                  : t("ops.autoOffer.byOps")}
+          </span>
+          {props.canAssign && (autoState.kind === "trying" || autoState.kind === "waiting") && (
+            <Button variant="outline" className="min-h-11" disabled={!!props.busy} onClick={props.onTakeOver}>
+              {props.busy === `${trip.id}-takeover` ? t("common.saving") : t("ops.autoOffer.takeOver")}
+            </Button>
+          )}
+        </div>
+      )}
       {driver && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-secondary p-3 text-sm">
           <span className="font-semibold">{driver.name}</span>

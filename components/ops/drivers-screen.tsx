@@ -21,6 +21,7 @@ import { worstDocumentStatus } from "@/lib/ops"
 import { placeName, places } from "@/lib/places"
 import type { DocumentType, Driver, DriverApproval, PlaceId } from "@/lib/types"
 import { DocumentInputs, DocumentList } from "./document-list"
+import { DriverTipsCard } from "./driver-tips"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
@@ -316,6 +317,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
             <p className="text-sm text-muted-foreground">{t("ops.drivers.noTrips")}</p>
           )}
         </Card>
+        <DriverTipsCard driverId={driver.id} />
       </div>
     </>
   )

@@ -58,7 +58,7 @@ select pg_temp.act_as('admin-2');
 select throws_ok($$select * from public.events_export('2000-01-01', '2100-01-01')$$, '42501', null, 'firm admins cannot export');
 select pg_temp.act_as('admin-1');
 select ok((select count(*) from public.events_export('2000-01-01', '2100-01-01')) > 40, 'a platform admin exports events');
-select is((select count(*)::int from public.events_export('2000-01-01', '2100-01-01') x where x.rider ~ '^rider-[0-9]+$' or x.driver ~ '^driver-[0-9]+$' or x.trip ~ '^FLT-'), 0, 'the export has codes, not rider, driver or trip ids');
+select is((select count(*)::int from public.events_export('2000-01-01', '2100-01-01') x where x.rider in (select id from riders) or x.driver in (select id from drivers) or x.trip in (select id from trips)), 0, 'the export has codes, not rider, driver or trip ids');
 select is((select count(distinct x.rider)::int from public.events_export('2000-01-01', '2100-01-01') x), (select count(distinct rider_id)::int from events), 'each rider gets one code, so patterns survive');
 select throws_ok($$select * from public.events_export('2026-12-31', '2026-01-01')$$, 'P0001', 'Pick a start and an end day', 'an export needs a start before its end');
 select throws_ok($$select key from app.export_key$$, '42501', null, 'nobody in the app can read the export key');

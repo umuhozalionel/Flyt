@@ -1,13 +1,15 @@
 "use client"
 
 import { CarFront } from "lucide-react"
+import type { ReactNode } from "react"
 import { formatDay, formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { placeName } from "@/lib/places"
 import type { Trip } from "@/lib/types"
 import { StatusBadge } from "./status-badge"
 
-export function TripCard({ trip, onClick }: { trip: Trip; onClick?: () => void }) {
+/** extra: one more line under the date (the driver's Trips tab shows the rating and tip there). */
+export function TripCard({ trip, onClick, extra }: { trip: Trip; onClick?: () => void; extra?: ReactNode }) {
   const t = useT()
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl border bg-card p-4 text-left transition hover:border-primary/40">
@@ -21,6 +23,7 @@ export function TripCard({ trip, onClick }: { trip: Trip; onClick?: () => void }
         <span className="mt-1 block text-xs text-muted-foreground">
           {formatDay(trip.scheduledFor ?? trip.createdAt)} · {t("common.km", { km: trip.distanceKm })}
         </span>
+        {extra && <span className="mt-1 block text-xs">{extra}</span>}
       </span>
       <span className="text-right">
         <span className="block font-bold">{formatMoney(trip.fare)}</span>

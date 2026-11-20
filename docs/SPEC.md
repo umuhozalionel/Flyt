@@ -9,7 +9,7 @@ Flyt Ltd runs a ride-booking app for Kigali, Rwanda. It links riders with the ca
 - Every ride runs under the partner firm's licence. Flyt is the link and charges the firm a platform fee.
 - The rider pays the firm directly by MTN MoMo or Airtel Money merchant code, or the trip is billed to the rider's company. Flyt never holds rider money.
 - The firm issues the EBM receipt for each fare. Flyt Ltd invoices each firm its fee. The app does no VAT calculation ("Tax: per EBM receipt") until RRA answers.
-- Pilot: 8 to 12 weeks in Kigali, 10 to 15 cars from 2 to 3 licensed firms, 5 to 10 company clients, manual dispatch. Weeks 1 to 4 use Baseline prices, weeks 5 to 8 use Test prices.
+- Pilot: 8 to 12 weeks in Kigali, 10 to 15 cars from 2 to 3 licensed firms, 5 to 10 company clients, automatic offers for rides booked for now (approved 2026-11-20; Ops can switch them off) and Dispatch by hand for the rest. Weeks 1 to 4 use Baseline prices, weeks 5 to 8 use Test prices.
 - Not in version 1 (feature flags off): motos, private owners' cars, public shared rides, cards.
 - Web app first. Later it is ported to Vite + React + Capacitor for iOS and Android, so Next.js is used for routing only and all data goes through `lib/api.ts`.
 

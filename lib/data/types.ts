@@ -217,6 +217,10 @@ export interface DataSource {
   assignDriver(tripId: string, driverId: string, byAdminId?: string): Promise<Trip>
   /** Platform admins, or a firm admin for a trip already given to their firm, to their own drivers. */
   reassignDriver(tripId: string, driverId: string, byAdminId?: string): Promise<Trip>
+  /** Platform admins: the system stops automatic offers for this trip (a pending offer stays open). */
+  stopAutoOffer(tripId: string): Promise<Trip>
+  /** Platform admins: automatic offers on or off for one firm's drivers. */
+  setFirmAutoOffer(firmId: string, on: boolean): Promise<Firm>
   respondOffer(offerId: string, accept: boolean): Promise<Trip>
   driverArrived(tripId: string): Promise<Trip>
   /** The driver must enter the rider's 4-digit trip PIN. Five wrong tries block it; Ops can then help. */
@@ -373,6 +377,8 @@ export interface DataSource {
   recordTip(tripId: string, amount: number): Promise<Tip>
   getTips(): Promise<Tip[]>
   setFirmTips(firmId: string, enabled: boolean): Promise<Firm>
+  /** The driver marks a tip as received on MoMo. */
+  markTipReceived(tipId: string): Promise<Tip>
   setTipSettings(driverId: string, input: TipSettingsInput): Promise<Driver>
 
   /** Mock only: put the demo data back to its starting state. */

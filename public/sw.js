@@ -3,7 +3,7 @@
  * - Offline: pages are fetched from the network first; without a connection the last copy or the offline page is shown.
  *   Built files (/_next/static) are cached once. Data (Supabase, map tiles) is never cached here.
  */
-const VERSION = "flyt-v2"
+const VERSION = "flyt-v3"
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/icons/badge-72.png"]
 
 self.addEventListener("install", (event) => {
@@ -74,8 +74,12 @@ self.addEventListener("push", (event) => {
     data: { link: data.link || "/" },
   }
   if (data.type === "offer_new") {
+    // Every offer alerts again with the phone's notification sound and a vibration, even if an older one is still showing.
     options.vibrate = [200, 100, 200]
     options.requireInteraction = true
+    options.silent = false
+    options.renotify = true
+    options.tag = options.tag || "flyt-offer"
   }
   event.waitUntil(self.registration.showNotification(data.title || "Flyt", options))
 })

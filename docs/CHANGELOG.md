@@ -2,6 +2,19 @@
 
 Newest first. Dates are in Kigali time.
 
+## Driver dashboard and automatic offers (2026-11-20)
+
+- **Driver Trips tab**: Incoming, Current and Past. Past shows fare, the rider's rating and any tip.
+- **Earnings**: Fares and Tips apart for today, this week and this month, a tip history, and "Mark received".
+- **Tips in Ops**: a read-only Tips card on each driver (Ops and the driver's firm admin).
+- **Automatic offers**: rides booked for now go to the best driver for 20 seconds, then the next, then the Dispatch queue after 3 tries. A database job checks every 5 seconds.
+- **Ops**: Dispatch shows "try 2 of 3" and a "Take over" button; Settings has the main switch and one per firm.
+- **Offer sound**: the first tap on the driver app turns sound on, so every offer chimes; push notifications alert again for each offer.
+- **Phase 8 fix**: theme script through `next/script`, sample badge drawn after mount.
+- **Dev overlay check**: now runs on `localhost` with a direct connection. It reproduces both dev errors on the old code and shows 0 issues on all 35 routes with the fix.
+- **Old test fixed**: the events export test could fail by chance when a code was all digits; it now compares with the real ids.
+- **Tests**: 43 new database tests (`supabase/tests/auto_offer_test.sql`) and 9 new unit tests (`tests/auto-offer.test.ts`).
+
 ## Phase 13: AI-ready foundations, no AI calls (2026-11-20)
 
 - **Events log**: trip steps, expired offers, incidents (type only), document reviews and driver approvals. No names, phones, free text or GPS.
