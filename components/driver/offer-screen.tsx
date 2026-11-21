@@ -37,7 +37,10 @@ export function OfferScreen({ job, driver, secondsLeft, busy, onAccept, onDeclin
             {secondsLeft}
           </span>
         </div>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-secondary">
+        <p className="mt-1 text-base font-semibold" data-testid="offer-trip">
+          {t("driver.job.tripFor", { id: trip.id, name: rider.firstName })}
+        </p>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
           <div className="h-full bg-primary transition-all duration-1000" style={{ width: `${(secondsLeft / offerSeconds) * 100}%` }} />
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-2">

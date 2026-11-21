@@ -110,6 +110,17 @@ export default function RiderApp() {
   const bannerTrip = trips.data?.find((trip) => trip.status === "requested" || activeStatuses.includes(trip.status))
   const route = draft.type === "shared_commute" ? routes.data?.find((item) => item.companyId === company?.id && item.stops.includes(draft.pickup) && item.stops.includes(draft.dropoff)) : undefined
 
+  // After a refresh or an app restart, a trip that is still going opens again, with its PIN (Part 1, 2026-11-21).
+  // Set during render (once per rider, after their trips load) so the first screen is already the trip.
+  const [reopenedFor, setReopenedFor] = useState("")
+  if (riderId && reopenedFor !== riderId && trips.data) {
+    setReopenedFor(riderId)
+    if (bannerTrip && screen === "home" && !tripId) {
+      setTripId(bannerTrip.id)
+      setScreen(screenFor(bannerTrip))
+    }
+  }
+
   // Follow the trip when its status changes elsewhere (Dispatch, the driver app, another tab).
   let shown: Screen = screen
   if (current) {

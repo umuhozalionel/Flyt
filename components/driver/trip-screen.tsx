@@ -37,6 +37,9 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
         <div>
           <p className="text-sm uppercase text-muted-foreground">{t(`tripType.${trip.type}` as TranslationKey)} · {formatMoney(trip.fare)}</p>
           <h1 className="mt-1 text-2xl font-semibold">{trip.status === "in_progress" ? t("driver.trip.toDropoff") : trip.status === "driver_arrived" ? t("driver.trip.waitRider") : t("driver.trip.toPickup")}</h1>
+          <p className="mt-1 text-sm font-semibold" data-testid="driver-trip-id">
+            {t("driver.job.tripFor", { id: trip.id, name: rider.firstName })}
+          </p>
         </div>
         <button className="grid size-12 place-items-center rounded-full bg-destructive/10" onClick={() => setSos(true)} aria-label={t("rider.trip.safetyOptions")}>
           <ShieldAlert className="size-6 text-destructive" />

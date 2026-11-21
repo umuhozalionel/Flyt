@@ -1,6 +1,6 @@
 "use client"
 
-import { BadgeCheck, KeyRound, MessageCircle, Phone, ShieldAlert, X } from "lucide-react"
+import { BadgeCheck, MessageCircle, Phone, ShieldAlert, X } from "lucide-react"
 import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { Badge } from "@/components/ui/badge"
@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/shared/skeleton"
 import * as api from "@/lib/api"
 import { emergencyNumber, emergencyNumberIsPlaceholder } from "@/lib/config"
 import { haptic } from "@/lib/haptics"
-import { useLive } from "@/lib/use-live"
 import { formatMoney, initials } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { driveMinutes, kmBetween, minutesLeft, pickupMinutes } from "@/lib/eta"
@@ -19,6 +18,7 @@ import { useDriverPosition } from "@/lib/use-driver-position"
 import { placeName } from "@/lib/places"
 import { useNow } from "@/lib/use-now"
 import { useAutoDispatch } from "@/lib/use-demo"
+import { TripPinBar } from "./trip-pin-bar"
 import { TripSteps } from "./trip-steps"
 import type { TripAssignment } from "./types"
 
@@ -36,7 +36,6 @@ export function TripScreen(props: {
   const [showSos, setShowSos] = useState(false)
   const [chatting, setChatting] = useState(false)
   const [sharing, setSharing] = useState(false)
-  const pin = useLive(() => api.getTripPin(props.assignment.trip.id), ["trips"], [props.assignment.trip.id])
   // Mock demo only: drive the trip from here when the Dispatch demo toggle is on. Normally the driver app does it.
   const [demo] = useAutoDispatch()
   const { trip, driver, car, firm } = props.assignment
@@ -65,9 +64,11 @@ export function TripScreen(props: {
         ? toDropoff
           ? t("rider.trip.dropoffIn", { min: toDropoff })
           : t("rider.trip.enjoy")
-        : waitingForAccept || toPickup == null
-          ? t("rider.trip.waitingAccept")
-          : t("rider.trip.arrivingIn", { min: toPickup })
+        : waitingForAccept && (trip.autoOfferTries ?? 0) > 1
+          ? t("rider.finding.another")
+          : waitingForAccept || toPickup == null
+            ? t("rider.trip.waitingAccept")
+            : t("rider.trip.arrivingIn", { min: toPickup })
 
   return (
     <div className="px-5 pb-6 pt-2">
@@ -81,18 +82,6 @@ export function TripScreen(props: {
         </button>
       </div>
       <TripSteps status={trip.status} />
-      {trip.status !== "in_progress" && pin.data && (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4">
-          <KeyRound className="size-5 shrink-0 text-primary" />
-          <span className="flex-1 text-sm">
-            <span className="block font-semibold">{t("pin.riderTitle")}</span>
-            <span className="block text-xs text-muted-foreground">{t("pin.riderNote")}</span>
-          </span>
-          <span className="font-mono text-2xl font-bold tracking-[0.3em]" aria-label={t("pin.label", { pin: pin.data.split("").join(" ") })}>
-            {pin.data}
-          </span>
-        </div>
-      )}
       {driver && car && firm ? (
         <div className="mt-4 rounded-2xl border bg-card p-4">
           <div className="flex items-center gap-3">
@@ -189,6 +178,7 @@ export function TripScreen(props: {
         </button>
       )}
       <p className="mt-4 text-center text-xs text-muted-foreground">{t("rider.trip.fareTax", { fare: formatMoney(trip.fare) })}</p>
+      <TripPinBar trip={trip} />
       {chatting && driver && (
         <ChatPanel tripId={trip.id} channel="rider_driver" me={{ sender: "rider", senderId: trip.riderId }} open otherName={driver.name.split(" ")[0]} onClose={() => setChatting(false)} toast={props.toast} />
       )}

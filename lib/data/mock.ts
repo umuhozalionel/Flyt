@@ -115,11 +115,22 @@ function adminKeysFor(trip: Trip | undefined) {
     .map((admin) => `admin:${admin.id}`)
 }
 
+/** The trip's one PIN: made at booking, never re-made. Seeded trips get a fixed one from their id. */
+function tripPinOf(tripId: string) {
+  const s = store()
+  if (!s.trips.some((item) => item.id === tripId)) return undefined
+  return (s.pins[tripId] ??= { pin: seedPin(tripId), wrongTries: 0 }).pin
+}
+
 const endedStatuses: TripStatus[] = ["completed", "cancelled_by_rider", "cancelled_by_driver", "no_driver_found"]
 
 function tripEvent(trip: Trip, to: TripStatus) {
   const name = firstNameOf(trip.driverId)
-  if (to === "driver_arriving") notify(riderKey(trip), "driver_assigned", "Driver on the way", `${name} accepted your ride.`, `trip:${trip.id}:assigned`, trip.id)
+  if (to === "driver_arriving") {
+    // The PIN goes in the notice too, so the rider has it without opening the trip (Part 1, 2026-11-21).
+    const pin = tripPinOf(trip.id)
+    notify(riderKey(trip), "driver_assigned", "Driver on the way", `${name} accepted your ride.${pin ? ` Your trip PIN is ${pin}.` : ""}`, `trip:${trip.id}:assigned`, trip.id)
+  }
   if (to === "driver_arrived") notify(riderKey(trip), "driver_arrived", "Your driver is here", `${name} has arrived at the pickup.`, `trip:${trip.id}:arrived`, trip.id)
   if (to === "in_progress") notify(riderKey(trip), "trip_started", "Trip started", "Have a good ride.", `trip:${trip.id}:started`, trip.id)
   if (to === "completed") notify(riderKey(trip), "receipt_ready", "Receipt ready", `Your receipt for trip ${trip.id} is ready.`, `trip:${trip.id}:receipt`, trip.id)
@@ -547,6 +558,12 @@ export const mockSource: DataSource = {
       throw new Error("This offer has expired")
     }
     const trip = findTrip(offer.tripId)
+    // Only the driver the trip is waiting for can answer. An accepted trip stays with its driver unless Ops reassigns it.
+    if (trip.status !== "assigned" || trip.driverId !== offer.driverId) {
+      offer.status = "expired"
+      commit(["offers"])
+      throw new Error("This trip has gone to another driver")
+    }
     if (accept) {
       move(trip, "driver_arriving")
       offer.status = "accepted"
@@ -1135,7 +1152,7 @@ export const mockSource: DataSource = {
     const s = store()
     const trip = s.trips.find((item) => item.id === tripId)
     if (!trip) return undefined
-    return (s.pins[trip.id] ??= { pin: seedPin(trip.id), wrongTries: 0 }).pin
+    return tripPinOf(trip.id)
   },
 
   async getChat(tripId, channel) {
@@ -1858,3 +1875,9 @@ export function __resetMockStore(seed?: MockDb) {
   setPlaceData({ places: db.places, distances: db.distances })
 }
 
+
+/** Tests: what a page refresh or app restart does, reading the store back from the JSON it saved. */
+export function __reloadMockStore() {
+  db = JSON.parse(JSON.stringify(store())) as MockDb
+  setPlaceData({ places: db.places, distances: db.distances })
+}

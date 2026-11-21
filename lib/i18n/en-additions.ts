@@ -46,6 +46,9 @@ const additions = {
   "pin.label": "Trip PIN {pin}",
   "pin.driverTitle": "Rider's trip PIN",
   "pin.driverNote": "Ask the rider for the 4-digit PIN in their app, then start the trip.",
+  "pin.short": "PIN {pin}",
+  "rider.finding.another": "Finding another driver",
+  "driver.job.tripFor": "Trip {id} · {name}",
 
   // 3 and 4. Chat
   "chat.title": "Chat with {name}",

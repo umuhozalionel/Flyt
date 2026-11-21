@@ -190,3 +190,14 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - When a person assigns, reassigns or taps "Take over", automatic offers stop for that trip. Switches and "Take over" are for platform admins.
 - After 3 tries, platform admins get a "Needs a driver" notice and the card says so.
 - The sample trips already in the data were dispatched by people, so automatic offers leave them alone.
+
+## 2026-11-21
+
+**Part 1, trip PIN (approved by Lionel 2026-11-21)**
+- One PIN per trip, made at booking, never re-made; the database blocks any change. It shows from booking until the trip starts, in Trips and in the "Driver on the way" notice.
+- Automatic offers move a trip only while nobody has accepted. After accept, only an Ops reassign changes the driver; the database refuses anything else.
+
+**Choices (Claude, within that approval)**
+- While a new driver is being asked, the rider still sees that driver's card, with the heading "Finding another driver", so nothing jumps when they accept.
+- The PIN is also in the push text of "Driver on the way", as asked. It can show on a locked phone screen.
+- After a refresh or app restart, the rider app opens the trip that is still going, instead of the home screen.

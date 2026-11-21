@@ -6,13 +6,16 @@ import { formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { placeName } from "@/lib/places"
 import type { Trip } from "@/lib/types"
+import { TripPinBar } from "./trip-pin-bar"
 
 export function FindingScreen({ trip, onCancel, onEdit, onHome }: { trip?: Trip; onCancel: () => void; onEdit: () => void; onHome: () => void }) {
   const t = useT()
   const none = trip?.status === "no_driver_found"
+  // An offer went to a driver who declined or did not answer: Flyt is asking the next one. The PIN stays the same.
+  const another = !none && (trip?.autoOfferTries ?? 0) > 0
   return (
     <div className="flex flex-col px-5 pb-5 pt-2">
-      <h1 className="text-2xl font-semibold">{none ? t("rider.finding.noCarsTitle") : t("rider.finding.title")}</h1>
+      <h1 className="text-2xl font-semibold">{none ? t("rider.finding.noCarsTitle") : another ? t("rider.finding.another") : t("rider.finding.title")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{none ? t("rider.finding.noCarsDetail") : t("rider.finding.checking")}</p>
       {none ? (
         <>
@@ -35,6 +38,7 @@ export function FindingScreen({ trip, onCancel, onEdit, onHome }: { trip?: Trip;
           </button>
         </div>
       )}
+      {trip && <TripPinBar trip={trip} />}
     </div>
   )
 }

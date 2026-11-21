@@ -2,6 +2,16 @@
 
 Newest first. Dates are in Kigali time.
 
+## Part 1: the trip PIN never gets lost (2026-11-21)
+
+- **One PIN per trip**: made at booking and never re-made. The database refuses any change to it, and refuses to remove it while the trip exists. Decline, expiry, 3 tries to the queue, Ops assign, "Take over" and reassign all keep it.
+- **Rider**: the PIN is pinned to the bottom of the trip sheet from booking until the trip starts (finding, offer moving, assigned, arriving, arrived). It is also on the current trip in Trips and in the "Driver on the way" notice.
+- **Refresh and app restart**: a trip that is still going opens again by itself, with the same PIN.
+- **Offer moving**: when a driver declines or does not answer, the rider sees "Finding another driver" with the same PIN.
+- **Accept lock**: once a driver accepts, the database refuses any change of driver except an Ops reassign. An old offer can no longer be accepted after the trip moved on.
+- **Driver**: the offer and trip screens show "Trip FLT-… · rider's first name".
+- **Tests**: `supabase/tests/pin_lock_test.sql` (31) and `tests/pin.test.ts` (5).
+
 ## Driver dashboard and automatic offers (2026-11-20)
 
 - **Driver Trips tab**: Incoming, Current and Past. Past shows fare, the rider's rating and any tip.

@@ -7,6 +7,7 @@ import { TripCard } from "@/components/shared/trip-card"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { cancelledStatuses } from "@/lib/trip-rules"
 import type { Trip } from "@/lib/types"
+import { TripPinLine } from "./trip-pin-bar"
 
 type Tab = "upcoming" | "past" | "cancelled"
 const tabs: { id: Tab; label: TranslationKey }[] = [
@@ -43,7 +44,7 @@ export function TripsScreen({ trips, onOpen, onBook }: { trips?: Trip[]; onOpen:
             <Skeleton className="h-20" />
           </>
         )}
-        {shown?.map((item) => <TripCard key={item.id} trip={item} onClick={() => onOpen(item)} />)}
+        {shown?.map((item) => <TripCard key={item.id} trip={item} onClick={() => onOpen(item)} extra={tab === "upcoming" ? <TripPinLine trip={item} /> : undefined} />)}
         {shown && shown.length === 0 && (
           <EmptyState
             title={tab === "upcoming" ? t("rider.trips.emptyUpcoming") : tab === "past" ? t("rider.trips.emptyTitle") : t("rider.trips.emptyCancelled")}
