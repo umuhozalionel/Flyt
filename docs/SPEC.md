@@ -50,7 +50,7 @@ One plan is active at a time. Plans, the shared-seat share, airport zones and fe
 
 1. Map-first home: full-screen live map of Kigali (MapLibre + OpenFreeMap), the rider's location if shared, free cars nearby, and a "Where to?" bottom sheet. Signed-out riders can browse cars and prices; sign-in is asked only at booking.
 2. Sign-in (Step 3b): email and password on /rider/sign-in; sign-up asks name, email, phone (not verified), password and consent. No SMS.
-3. Book: pickup and drop-off from our places, ride types with the upfront fixed price and ETA (Private, Airport, Hourly, Daily, and Shared commute for company riders), Now or Schedule, payment (MoMo, Airtel Money, Company account).
+3. Book: pickup and drop-off as exact points anywhere in Rwanda (map pin, GPS or quick picks; address from OpenStreetMap or "Near <place>"), ride types with the upfront fixed price and ETA (Private, Airport, Hourly, Daily, and Shared commute for company riders), Now or Schedule, payment (MoMo, Airtel Money, Company account).
 4. Finding a car, then the driver card: name, rating, car, plate, firm name and RURA licence, ETA, Call, Cancel with a reason.
 5. Live trip: status steps, map, trip PIN, share-trip link, chat, SOS (emergency number and "Notify Flyt operations").
 6. Trip complete: fare summary, the firm's merchant codes with copy buttons and "I have paid", or "Billed to [company]"; rating with tags and comment; optional MoMo tip.

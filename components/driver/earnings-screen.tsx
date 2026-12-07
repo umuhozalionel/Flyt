@@ -6,7 +6,7 @@ import { TripCard } from "@/components/shared/trip-card"
 import type { DriverEarnings } from "@/lib/driver"
 import { formatDay, formatMoney, formatTime } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { Tip, Trip } from "@/lib/types"
 
 /** Fares and tips, kept apart, for today, this week and this month; then the tip history, where the driver marks a tip received. */
@@ -58,7 +58,7 @@ export function EarningsScreen({ earnings, trips, tips, busy, onOpen, onReceived
                   <span className="block font-semibold tabular-nums">{formatMoney(tip.amount)}</span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {formatDay(tip.riderSentAt)} {formatTime(tip.riderSentAt)}
-                    {trip ? ` · ${placeName(trip.pickup)} ${t("common.to")} ${placeName(trip.dropoff)}` : ""}
+                    {trip ? ` · ${tripPlaceLabel(trip, "pickup")} ${t("common.to")} ${tripPlaceLabel(trip, "dropoff")}` : ""}
                   </span>
                 </span>
                 {tip.driverReceivedAt ? (

@@ -9,7 +9,7 @@ import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { formatDate, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripDay } from "@/lib/ops"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import { kigaliMonth } from "@/lib/time"
 import { useCompany } from "./company-context"
 import { useCompanyData } from "./company-data"
@@ -76,7 +76,7 @@ export function CompanyTrips() {
                   </Td>
                   <Td>{name(trip.riderId)}</Td>
                   <Td>
-                    {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+                    {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                   </Td>
                   <Td>{t(`tripType.${trip.type}` as TranslationKey)}</Td>
                   <Td className="text-right font-semibold tabular-nums">{formatMoney(trip.fare)}</Td>

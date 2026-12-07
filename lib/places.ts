@@ -1,4 +1,4 @@
-import type { Place, PlaceDistance, PlaceId } from "./types"
+import type { GeoPoint, Place, PlaceDistance, PlaceId, Trip } from "./types"
 
 // Places and road distances. These are the 10 Kigali places Flyt starts with (the same rows are seeded into the places
 // and place_distances tables). Ops can add places and change distances; the app then loads them from lib/api.ts and
@@ -104,4 +104,13 @@ export function distanceBetween(from: PlaceId, to: PlaceId) {
   const km = findDistance(from, to)
   if (km === undefined) throw new Error(`No distance yet between ${placeName(from)} and ${placeName(to)}. Ops can add it under Places`)
   return km
+}
+
+/**
+ * What to call a trip's pickup or drop-off: the address shown to the customer when they picked the point (Step 4),
+ * or the place name for trips booked before Step 4.
+ */
+export function tripPlaceLabel(trip: Pick<Trip, "pickup" | "dropoff" | "pickupAt" | "dropoffAt">, end: "pickup" | "dropoff") {
+  const point: GeoPoint | undefined = end === "pickup" ? trip.pickupAt : trip.dropoffAt
+  return point?.address?.trim() || placeName(end === "pickup" ? trip.pickup : trip.dropoff)
 }

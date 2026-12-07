@@ -225,3 +225,12 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - Company join codes are no longer offered at sign-up ("no company field"); company links come with Step 10's email invites.
 - Firm admins approve their own drivers (the business model: "approved by firm admin or platform admin"); before, only platform admins could.
 - Local data shows the 6-digit code in the on-screen message, because it sends no email. Supabase always emails it.
+
+**Step 4 choices (Claude, within the approved decisions)**
+- Border source: geoBoundaries could not be downloaded from the build machine, so the border is the OpenStreetMap one (ODbL, credit already on the map), via the npm package @geo-maps/countries-land-10m. Simplified to about 55 m: 1,691 points instead of "a few hundred", for accuracy at Rubavu/Goma. Lakes inside Rwanda count as inside; Lake Kivu does not.
+- Every trip still stores the nearest of our places (zones, busy areas, commute routes keep working).
+- A ride shorter than 0.2 road km is refused ("Choose different pickup and drop-off places"), except hourly and daily hire.
+- Airport: one end within 1.5 km of the airport. Zone prices only within 3 km of the zone's place, so a far trip cannot get a cheap zone price.
+- If the address lookup fails, "Near <place>" uses our nearest place within 6 km, else the nearest district town.
+- The address text is stored as the customer saw it (English, up to 200 characters).
+

@@ -7,7 +7,7 @@ import type { DriverEarnings } from "@/lib/driver"
 import { formatMoney } from "@/lib/format"
 import { haptic } from "@/lib/haptics"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { placeName, tripPlaceLabel } from "@/lib/places"
 import type { Driver, Firm, Trip } from "@/lib/types"
 import { DriverHomeExtras } from "./home-extras"
 
@@ -93,7 +93,7 @@ export function DriverHome(props: { driver: Driver; firm?: Firm; earnings: Drive
                 <Wallet className="size-5 text-primary" />
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block font-medium">
-                    {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+                    {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                   </span>
                   <span className="text-xs text-muted-foreground">{trip.riderPaidAt ? t("driver.after.riderSaysPaid") : t("driver.after.waitingRider")}</span>
                 </span>

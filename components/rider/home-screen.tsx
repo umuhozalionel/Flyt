@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { Skeleton } from "@/components/shared/skeleton"
 import { TripCard } from "@/components/shared/trip-card"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { placeName, tripPlaceLabel } from "@/lib/places"
 import { kigaliHour, partOfDay } from "@/lib/time"
 import type { PlaceId, Rider, Trip } from "@/lib/types"
 
@@ -49,7 +49,7 @@ export function HomeScreen(props: {
           </span>
           <span className="flex-1">
             <span className="block text-xs opacity-95">{activeTrip.status === "requested" ? t("rider.home.findingRide") : t("rider.home.activeRide")}</span>
-            <span className="font-semibold">{t("common.route", { from: placeName(activeTrip.pickup), to: placeName(activeTrip.dropoff) })}</span>
+            <span className="font-semibold">{t("common.route", { from: tripPlaceLabel(activeTrip, "pickup"), to: tripPlaceLabel(activeTrip, "dropoff") })}</span>
           </span>
           <ArrowRight className="size-5" />
         </button>

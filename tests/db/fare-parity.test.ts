@@ -2,7 +2,8 @@ import { createClient } from "@supabase/supabase-js"
 import { describe, expect, test } from "vitest"
 import { buildSeed } from "@/lib/mock-data"
 import { placeDistances, placeIds } from "@/lib/places"
-import { distanceFare, fareSplit, quoteFare, sharedSeatFare } from "@/lib/pricing"
+import { distanceFare, fareSplit, quoteFare, quoteFareAt, sharedSeatFare } from "@/lib/pricing"
+import type { LngLat } from "@/lib/map"
 import type { PlaceId, TripType } from "@/lib/types"
 
 // The Postgres fare engine gives the same Rwf amounts as lib/pricing.ts for every audit case:
@@ -57,5 +58,41 @@ describe("fare parity: Postgres = lib/pricing.ts", () => {
       expect({ ...pg, distanceKm: Number(pg.distanceKm) }, `${item.type} ${item.pickup}→${item.dropoff}`).toEqual(ts)
     }
     expect(cases.length).toBe(90 + 90 + 18 + 6)
+  })
+
+  // Step 4: fares between picked points (straight km x road factor 1.3). Points across Rwanda, near the airport
+  // (zone prices and their 3 km limit), short rides, hire, and two points outside Rwanda.
+  test.skipIf(!key)("Step 4: point fares, Postgres = quoteFareAt", async () => {
+    const firm = seed.firms.find((item) => item.id === "firm-2")!
+    const points: Record<string, LngLat> = {
+      kimihurura: [30.092, -1.953], gisozi: [30.07, -1.92], airportGate: [30.1385, -1.9672], remeraSide: [30.1135, -1.9585],
+      kicukiroFar: [30.1044, -1.999], musanze: [29.6344, -1.4996], huye: [29.7394, -2.5967], rubavu: [29.2564, -1.702],
+      kicukiroNear: [30.105, -1.972], nyamata: [30.0917, -2.1486], kacyiruNear: [30.0872, -1.9383], kacyiruNear2: [30.0874, -1.9384],
+    }
+    const names = Object.keys(points)
+    let checked = 0
+    for (const from of names) for (const to of names) {
+      if (from === to) continue
+      for (const type of ["private", "shared_commute", "airport", "hourly"] as TripType[]) {
+        let ts: unknown
+        try {
+          ts = quoteFareAt({ type, pickup: points[from], dropoff: points[to], hireQuantity: type === "hourly" ? 2 : undefined, firm, roadFactor: 1.3 }, seed.pricing)
+        } catch (error) {
+          ts = { error: (error as Error).message }
+        }
+        const { data, error } = await db.rpc("fare_quote_at", {
+          p_type: type, p_pickup_lat: points[from][1], p_pickup_lng: points[from][0], p_dropoff_lat: points[to][1], p_dropoff_lng: points[to][0],
+          p_hire_quantity: type === "hourly" ? 2 : null, p_firm: firm.id,
+        })
+        const pg = error ? { error: error.message } : { ...(data as Record<string, unknown>), distanceKm: Number((data as { distanceKm: number }).distanceKm) }
+        expect(pg, `${type} ${from}→${to}`).toEqual(ts)
+        checked++
+      }
+    }
+    expect(checked).toBe(12 * 11 * 4)
+    for (const outside of [[29.2228, -1.6792], [30.0959, -2.5847]] as LngLat[]) {
+      const { error } = await db.rpc("fare_quote_at", { p_type: "private", p_pickup_lat: outside[1], p_pickup_lng: outside[0], p_dropoff_lat: -1.9441, p_dropoff_lng: 30.0619 })
+      expect(error?.message).toBe("Flyt works only inside Rwanda")
+    }
   })
 })

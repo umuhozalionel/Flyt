@@ -6,7 +6,7 @@ import { CarFront, MapPin } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { mapStyleDarkUrl, mapStyleUrl } from "@/lib/config"
 import { useT } from "@/lib/i18n"
-import { bearing, between, boundsOf, isKigaliNight, KIGALI, KIGALI_ZOOM, placeLngLat, routeLine, type LngLat } from "@/lib/map"
+import { bearing, between, boundsOf, isKigaliNight, KIGALI, KIGALI_ZOOM, placeLngLat, routeLine, toLngLat, type LngLat } from "@/lib/map"
 import { placeName, places } from "@/lib/places"
 import type { PlaceId } from "@/lib/types"
 import { useNow } from "@/lib/use-now"
@@ -23,9 +23,26 @@ export interface MapCar {
   label?: string
 }
 
+/** Step 4: a place id, or a picked point. */
+export type MapSpot = PlaceId | LngLat
+
+/**
+ * Step 4: picking a point. The map shows a pin fixed at its centre; the person moves the map under it.
+ * onMove gets the centre each time the map stops. Changing `at` (or `version`) moves the map there.
+ */
+export interface MapPick {
+  at: LngLat
+  version: number
+  /** The centre is outside Rwanda: the pin turns red. */
+  outside?: boolean
+  kind: "pickup" | "dropoff"
+  onMove: (center: LngLat) => void
+}
+
 export interface MapViewProps {
-  pickup?: PlaceId
-  dropoff?: PlaceId
+  pickup?: MapSpot
+  dropoff?: MapSpot
+  pick?: MapPick
   /** The car on this trip: true puts it near the pickup, or pass its position. */
   car?: boolean | LngLat
   /** Other cars to draw (free cars near the rider, or the fleet in Ops). */
@@ -51,6 +68,9 @@ type Mode = "loading" | "drawing" | "tiles" | "fallback" | "static"
 
 const OSM_ATTRIBUTION = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>'
 const MOVE_MS = 2900
+/** Space kept clear above and below what the map fits (also where the picking pin sits: the middle of the rest). */
+const PICK_TOP = 72
+const PICK_BOTTOM = 48
 const TILE_TIMEOUT_MS = 8000
 
 /** The built-in style used when tiles cannot load: a plain background; our places are drawn on top. */
@@ -85,9 +105,11 @@ function element(className: string, html = "") {
 const carSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="4.5" fill="currentColor"/><rect x="8" y="6" width="8" height="4" rx="1.4" fill="#fff" opacity=".85"/><rect x="8" y="15" width="8" height="3" rx="1.2" fill="#fff" opacity=".6"/></svg>'
 
 /** Our layers: the route line, and in the built-in style the places too. Added again after each style change. */
-function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { pickup?: PlaceId; dropoff?: PlaceId }, fallback: boolean, dark: boolean): Marker[] {
+const sameSpot = (a: MapSpot, b: MapSpot) => String(toLngLat(a)) === String(toLngLat(b))
+
+function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { pickup?: MapSpot; dropoff?: MapSpot }, fallback: boolean, dark: boolean): Marker[] {
   const { pickup: from, dropoff: to } = trip
-  const route = from && to && from !== to ? routeLine(from, to) : { type: "FeatureCollection" as const, features: [] }
+  const route = from && to && !sameSpot(from, to) ? routeLine(from, to) : { type: "FeatureCollection" as const, features: [] }
   if (!map.getSource("flyt-route")) map.addSource("flyt-route", { type: "geojson", data: route })
   if (!map.getLayer("flyt-route-casing")) map.addLayer({ id: "flyt-route-casing", type: "line", source: "flyt-route", layout: { "line-cap": "round" }, paint: { "line-color": dark ? "#0d1411" : "#ffffff", "line-width": 9, "line-opacity": 0.9 } })
   if (!map.getLayer("flyt-route")) map.addLayer({ id: "flyt-route", type: "line", source: "flyt-route", layout: { "line-cap": "round" }, paint: { "line-color": dark ? "#4fd39b" : "#13925f", "line-width": 5 } })
@@ -99,9 +121,13 @@ function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { 
   })
 }
 
-export function MapView({ pickup, dropoff, car, cars, me, searching = false, full = false, padding, focus = 0, center, className = "", label }: MapViewProps) {
+export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, cars, me, searching = false, full = false, padding, focus = 0, center, className = "", label }: MapViewProps) {
   const t = useT()
   const dark = useMapDark()
+  // While picking a point, the trip's pins and route are hidden: the centre pin is the point.
+  const pickup = pick ? undefined : pickupProp
+  const dropoff = pick ? undefined : dropoffProp
+  const pickRef = useRef(pick)
   const holder = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const libRef = useRef<typeof import("maplibre-gl") | null>(null)
@@ -116,7 +142,7 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
   // The trip's car: near the pickup when no position is given (drivers share their zone, not GPS).
   const tripCar: MapCar | undefined = useMemo(() => {
     if (!car) return undefined
-    const position = car === true ? between(placeLngLat(pickup), placeLngLat(dropoff ?? pickup), -0.12) : car
+    const position = car === true ? between(toLngLat(pickup), toLngLat(dropoff ?? pickup), -0.12) : car
     return { key: "trip-car", position, state: "on_trip" }
   }, [car, pickup, dropoff])
   const allCars = useMemo(() => [...(cars ?? []), ...(tripCar ? [tripCar] : [])], [cars, tripCar])
@@ -124,6 +150,9 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
   useEffect(() => {
     props.current = { pickup, dropoff }
   }, [pickup, dropoff])
+  useEffect(() => {
+    pickRef.current = pick
+  }, [pick])
 
   useEffect(() => {
     if (mode === "tiles" || mode === "fallback" || mode === "static") recordMapStatus(mode)
@@ -172,6 +201,11 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
           fallbackRef.current = true
           map.setStyle(fallbackStyle(darkRef.current))
         }
+        // Step 4: tell the picker where the centre is each time the map stops.
+        map.on("moveend", () => {
+          const center = map.getCenter()
+          pickRef.current?.onMove([Math.round(center.lng * 1e6) / 1e6, Math.round(center.lat * 1e6) / 1e6])
+        })
         map.on("data", (event) => {
           if ("tile" in event && event.tile) tilesOk = true
         })
@@ -207,27 +241,37 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
   }, [dark])
 
   // Route, pickup and drop-off pins, and fitting the map to them.
-  const fitKey = `${pickup ?? ""}|${dropoff ?? ""}|${me ? me.map((value) => value.toFixed(3)).join(",") : ""}|${focus}|${center ? center.map((value) => value.toFixed(2)).join(",") : ""}|${Math.round((padding?.bottom ?? 0) / 40)}`
+  const spotKey = (spot: MapSpot | undefined) => (spot === undefined ? "" : Array.isArray(spot) ? spot.map((value) => value.toFixed(5)).join(",") : spot)
+  const fitKey = `${pick ? `pick:${pick.version}` : ""}|${spotKey(pickup)}|${spotKey(dropoff)}|${me ? me.map((value) => value.toFixed(3)).join(",") : ""}|${focus}|${center ? center.map((value) => value.toFixed(2)).join(",") : ""}|${Math.round((padding?.bottom ?? 0) / 40)}`
   useEffect(() => {
     const map = mapRef.current
     const lib = libRef.current
     if (!map || !lib || mode === "loading" || mode === "static") return
     const source = map.style ? (map.getSource("flyt-route") as import("maplibre-gl").GeoJSONSource | undefined) : undefined
-    source?.setData(pickup && dropoff && pickup !== dropoff ? routeLine(pickup, dropoff) : { type: "FeatureCollection", features: [] })
-    const place = (key: "pickup" | "dropoff", id: PlaceId | undefined, className: string) => {
+    source?.setData(pickup && dropoff && !sameSpot(pickup, dropoff) ? routeLine(pickup, dropoff) : { type: "FeatureCollection", features: [] })
+    const place = (key: "pickup" | "dropoff", spot: MapSpot | undefined, className: string) => {
       pins.current[key]?.remove()
-      pins.current[key] = id ? new lib.Marker({ element: element(className), anchor: "center" }).setLngLat(placeLngLat(id)).addTo(map) : undefined
+      pins.current[key] = spot ? new lib.Marker({ element: element(className), anchor: "center" }).setLngLat(toLngLat(spot)).addTo(map) : undefined
     }
     place("pickup", pickup, "flyt-pin flyt-pin-pickup")
     place("dropoff", dropoff, "flyt-pin flyt-pin-dropoff")
     pins.current.me?.remove()
     pins.current.me = me ? new lib.Marker({ element: element("flyt-me"), anchor: "center" }).setLngLat(me).addTo(map) : undefined
-    const keep = { top: 72 + (padding?.top ?? 0), bottom: 48 + (padding?.bottom ?? 0), left: 40 + (padding?.left ?? 0), right: 40 + (padding?.right ?? 0) }
+    const keep = { top: PICK_TOP + (padding?.top ?? 0), bottom: PICK_BOTTOM + (padding?.bottom ?? 0), left: 40 + (padding?.left ?? 0), right: 40 + (padding?.right ?? 0) }
+    // A tall sheet can leave no room to fit both ends (MapLibre then does nothing): keep at least 96 px for the route.
+    const height = map.getContainer().clientHeight
+    if (!pick && height > 0 && keep.top + keep.bottom > height - 96) keep.bottom = Math.max(PICK_BOTTOM, height - 96 - keep.top)
     const duration = reducedMotion() ? 0 : 900
-    const points = [pickup && placeLngLat(pickup), dropoff && placeLngLat(dropoff)].filter(Boolean) as LngLat[]
+    const points = [pickup && toLngLat(pickup), dropoff && toLngLat(dropoff)].filter(Boolean) as LngLat[]
     const box = points.length === 2 ? boundsOf(points) : undefined
     try {
-      if (box) map.fitBounds(box, { padding: keep, duration, maxZoom: 14.5 })
+      if (pick) map.easeTo({ center: pick.at, zoom: Math.max(map.getZoom(), 15.5), padding: keep, duration })
+      else if (box) {
+        // fitBounds adds the map's current padding (left by easeTo) to its own: clear it first, or a tall sheet
+        // leaves no room and the map does not move.
+        map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 })
+        map.fitBounds(box, { padding: keep, duration, maxZoom: 14.5 })
+      }
       else if (points.length === 1) map.easeTo({ center: points[0], zoom: 14, padding: keep, duration })
       else if (me) map.easeTo({ center: me, zoom: 14, padding: keep, duration })
       else if (center) map.easeTo({ center, zoom: 13.4, padding: keep, duration })
@@ -246,7 +290,7 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
     pins.current.pulse?.remove()
     pins.current.pulse = undefined
     if (!map || !lib || !searching || !pickup || mode === "loading" || mode === "static") return
-    pins.current.pulse = new lib.Marker({ element: element("flyt-pulse", "<span></span><span></span>"), anchor: "center" }).setLngLat(placeLngLat(pickup)).addTo(map)
+    pins.current.pulse = new lib.Marker({ element: element("flyt-pulse", "<span></span><span></span>"), anchor: "center" }).setLngLat(toLngLat(pickup)).addTo(map)
   }, [searching, pickup, mode])
 
   // Cars: add, move smoothly, turn to face where they go, and remove.
@@ -296,17 +340,24 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
     frame.current = window.requestAnimationFrame(step)
   }, [allCars, mode])
 
-  const name = label ?? (pickup ? `${t("map.label")}: ${placeName(pickup)}${dropoff ? ` → ${placeName(dropoff)}` : ""}` : t("map.label"))
+  const spotName = (spot: MapSpot) => (Array.isArray(spot) ? t("map.pickedPoint") : placeName(spot))
+  const name = label ?? (pick ? t(pick.kind === "pickup" ? "map.pickPickup" : "map.pickDropoff") : pickup ? `${t("map.label")}: ${spotName(pickup)}${dropoff ? ` → ${spotName(dropoff)}` : ""}` : t("map.label"))
   const frameClass = full ? "absolute inset-0" : "relative min-h-48 overflow-hidden rounded-3xl border"
   return (
     <div className={`${frameClass} isolate bg-[#eef3eb] dark:bg-[#1f2622] ${className}`} role="region" aria-label={name} data-map-mode={mode}>
       {mode === "static" ? (
-        <StaticMap pickup={pickup} dropoff={dropoff} car={!!car} />
+        <StaticMap pickup={pickup && spotName(pickup)} dropoff={dropoff && spotName(dropoff)} car={!!car} />
       ) : (
         <>
           {/* Inline position: MapLibre's own CSS sets its container to position: relative. */}
           <div ref={holder} style={{ position: "absolute", inset: 0 }} />
           {(mode === "loading" || mode === "drawing") && <div className="map-grid pointer-events-none absolute inset-0 animate-pulse motion-reduce:animate-none" aria-hidden />}
+          {pick && (
+            // The centre pin, kept over the middle of the map above the sheet. Pointer events pass to the map.
+            <div className="pointer-events-none absolute left-1/2 z-[4] -translate-x-1/2 -translate-y-full" style={{ top: `calc((100% + ${PICK_TOP + (padding?.top ?? 0)}px - ${PICK_BOTTOM + (padding?.bottom ?? 0)}px) / 2)` }} data-pick-pin={pick.outside ? "outside" : "inside"} aria-hidden>
+              <MapPin className={`size-10 drop-shadow-lg ${pick.outside ? "fill-destructive text-white" : pick.kind === "pickup" ? "fill-primary text-white" : "fill-foreground text-background"}`} strokeWidth={1.5} />
+            </div>
+          )}
           {mode === "fallback" && (
             <p className="pointer-events-none absolute left-3 top-3 max-w-[45%] rounded-xl bg-background/90 px-3 py-1.5 text-[11px] leading-tight text-muted-foreground shadow">
               {t("map.simple")}
@@ -319,7 +370,7 @@ export function MapView({ pickup, dropoff, car, cars, me, searching = false, ful
 }
 
 /** A drawn map for browsers without WebGL. */
-function StaticMap({ pickup, dropoff, car }: { pickup?: PlaceId; dropoff?: PlaceId; car: boolean }) {
+function StaticMap({ pickup, dropoff, car }: { pickup?: string; dropoff?: string; car: boolean }) {
   const t = useT()
   return (
     <div className="map-grid absolute inset-0 overflow-hidden" aria-hidden>
@@ -337,8 +388,8 @@ function StaticMap({ pickup, dropoff, car }: { pickup?: PlaceId; dropoff?: Place
         </div>
       )}
       <div className="absolute bottom-3 left-3 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow">
-        {pickup ? placeName(pickup) : t("map.kigali")}
-        {dropoff ? ` → ${placeName(dropoff)}` : ` · ${t("map.rwanda")}`}
+        {pickup ?? t("map.kigali")}
+        {dropoff ? ` → ${dropoff}` : ` · ${t("map.rwanda")}`}
       </div>
     </div>
   )

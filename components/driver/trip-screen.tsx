@@ -10,7 +10,8 @@ import { emergencyNumber } from "@/lib/config"
 import { directionsUrl } from "@/lib/driver"
 import { formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { placeName, places } from "@/lib/places"
+import { tripEnd } from "@/lib/map"
+import { tripPlaceLabel } from "@/lib/places"
 
 /** The driver's live trip: navigate, arrive, start, end, call the rider, SOS. */
 export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, toast }: { job: DriverJob; busy: boolean; onArrived: () => void; onStart: (pin: string) => void; onEnd: () => void; onSos: () => Promise<void>; toast: (message: string) => void }) {
@@ -20,8 +21,10 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
   const [chat, setChat] = useState<"rider_driver" | "company_driver">()
   const { trip, rider } = job
   const companyTrip = trip.paymentMethod === "company_account"
-  const goingTo = trip.status === "in_progress" ? trip.dropoff : trip.pickup
-  const place = places.find((item) => item.id === goingTo)!
+  // Step 4: the exact point the customer picked (older trips: their place).
+  const end = trip.status === "in_progress" ? "dropoff" : "pickup"
+  const [lng, lat] = tripEnd(trip, end)
+  const place = { lat, lng, name: tripPlaceLabel(trip, end) }
   const action =
     trip.status === "driver_arriving"
       ? { label: t("driver.trip.arrived"), run: onArrived }
@@ -48,7 +51,7 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
       <TripSteps status={trip.status} />
       <div className="mt-5 rounded-3xl border bg-card p-5">
         <p className="text-xs uppercase text-muted-foreground">{trip.status === "in_progress" ? t("driver.offer.dropoff") : t("driver.offer.pickup")}</p>
-        <p className="mt-1 text-2xl font-semibold">{placeName(goingTo)}</p>
+        <p className="mt-1 text-2xl font-semibold">{place.name}</p>
         <a href={directionsUrl(place)} target="_blank" rel="noreferrer" className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-secondary text-base font-semibold">
           <Navigation className="size-5" /> {t("driver.trip.navigate")}
         </a>

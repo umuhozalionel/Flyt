@@ -1,5 +1,5 @@
 import type { CsvCell } from "./csv"
-import { placeName } from "./places"
+import { placeName, tripPlaceLabel } from "./places"
 import type { pilotReport } from "./report"
 import { KIGALI_TZ } from "./time"
 import type { Car, Company, CompanyInvoice, Driver, EventExportRow, FeeInvoice, Firm, Rider, Trip } from "./types"
@@ -35,8 +35,8 @@ export function tripsCsv(trips: Trip[], ref: { firms: Firm[]; drivers: Driver[];
       name(ref.drivers, trip.driverId, (driver) => driver.name),
       name(ref.cars, trip.carId, (car) => car.plate),
       name(ref.companies, trip.companyId, (company) => company.name),
-      placeName(trip.pickup),
-      placeName(trip.dropoff),
+      tripPlaceLabel(trip, "pickup"),
+      tripPlaceLabel(trip, "dropoff"),
       trip.distanceKm,
       trip.fare,
       trip.platformFee,

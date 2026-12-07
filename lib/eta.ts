@@ -1,4 +1,6 @@
-import { driverKmTo, type GpsContext } from "./gps"
+import { driverKmTo, driverKmToPoint, type GpsContext } from "./gps"
+import type { LngLat } from "./map"
+import { inRwanda } from "./rwanda-border"
 import { distanceBetween } from "./places"
 import { firmsOffering } from "./pricing"
 import type { Car, Driver, Firm, PlaceId, TripType } from "./types"
@@ -26,15 +28,17 @@ export function minutesLeft(totalMinutes: number, since: string | undefined, now
  * Minutes until the nearest free car could reach a pickup, for each ride type.
  * A type with no free car is left out. Hire types only count firms that set that rate.
  */
-export function pickupEtas(pickup: PlaceId, types: TripType[], drivers: Driver[], cars: Car[], firms: Firm[], gps: GpsContext = {}): Partial<Record<TripType, number>> {
+export function pickupEtas(pickup: PlaceId | LngLat, types: TripType[], drivers: Driver[], cars: Car[], firms: Firm[], gps: GpsContext = {}): Partial<Record<TripType, number>> {
   const result: Partial<Record<TripType, number>> = {}
+  // Step 4: a picked point outside Rwanda has no cars (app.pickup_etas_at gives {} too).
+  if (Array.isArray(pickup) && !inRwanda(pickup)) return result
   for (const type of types) {
     const firmIds = new Set(firmsOffering(type, firms).map((firm) => firm.id))
     let best: number | undefined
     for (const driver of drivers) {
       if (!firmIds.has(driver.firmId) || driver.approval !== "approved" || driver.status !== "online") continue
       if (cars.find((car) => car.id === driver.carId)?.availability !== "available") continue
-      const { km } = driverKmTo(driver, pickup, gps)
+      const { km } = Array.isArray(pickup) ? driverKmToPoint(driver, pickup, gps) : driverKmTo(driver, pickup, gps)
       if (best == null || km < best) best = km
     }
     if (best != null) result[type] = pickupMinutes(best)

@@ -6,11 +6,12 @@ import { MapView } from "@/components/shared/map-view"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { formatDate, formatMoney, initials } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import { activeStatuses } from "@/lib/trip-rules"
 import type { Rider, Trip } from "@/lib/types"
 import { TripExtras } from "./trip-extras"
 import type { TripAssignment } from "./types"
+import { tripEnd } from "@/lib/map"
 
 const timeline: { key: keyof Trip; label: TranslationKey }[] = [
   { key: "createdAt", label: "rider.detail.booked" },
@@ -38,13 +39,13 @@ export function TripDetailScreen(props: { assignment: TripAssignment; rider?: Ri
             {t(`tripType.${trip.type}` as TranslationKey)} · {trip.id}
           </p>
           <h1 className="mt-1 text-2xl font-semibold">
-            {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+            {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
           </h1>
         </div>
         <StatusBadge status={trip.status} />
       </div>
       <div className="mt-4">
-        <MapView pickup={trip.pickup} dropoff={trip.dropoff} />
+        <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} />
       </div>
       <dl className="mt-4 divide-y rounded-2xl border bg-card text-sm">
         {trip.scheduledFor && (

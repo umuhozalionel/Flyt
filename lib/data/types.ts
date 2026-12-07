@@ -2,6 +2,7 @@ import type { RiderForDriver } from "../driver"
 import type { FareQuote } from "../pricing"
 import type {
   DriverPosition,
+  GeoPoint,
   PositionInput,
   RoutePoint,
   AdminUser,
@@ -88,15 +89,19 @@ export type Topic =
 
 export interface BookingInput {
   riderId: string
+  /** Old place-based booking. Step 4 screens send pickupAt and dropoffAt instead; these are then ignored. */
   pickup: PlaceId
   dropoff: PlaceId
+  /** Step 4: the exact points picked anywhere in Rwanda, with the address shown to the customer. */
+  pickupAt?: GeoPoint
+  dropoffAt?: GeoPoint
   type: TripType
   paymentMethod: PaymentMethod
   hireQuantity?: number
   scheduledFor?: string
 }
 
-export interface QuoteInput { pickup: PlaceId; dropoff: PlaceId; type: TripType; hireQuantity?: number }
+export interface QuoteInput { pickup: PlaceId; dropoff: PlaceId; pickupAt?: GeoPoint; dropoffAt?: GeoPoint; type: TripType; hireQuantity?: number }
 export interface RideQuote extends FareQuote { firmId: string }
 
 /** A trip as the driver sees it: the rider's first name, and their phone only while the trip is active. */
@@ -244,7 +249,10 @@ export interface DataSource {
   // Booking and trip status (each move is checked against lib/trip-rules.ts)
   quoteTrip(input: QuoteInput): Promise<RideQuote>
   /** Minutes until the nearest free car could reach the pickup, per ride type. Riders never see where drivers are. */
-  getPickupEtas(pickup: PlaceId, types: TripType[]): Promise<Partial<Record<TripType, number>>>
+  /** A place id, or (Step 4) a picked point. */
+  getPickupEtas(pickup: PlaceId | GeoPoint, types: TripType[]): Promise<Partial<Record<TripType, number>>>
+  /** The Ops road factor, for price previews (readable before sign-in). */
+  getRoadFactor(): Promise<number>
   createBooking(input: BookingInput): Promise<Trip>
   /** The open queue is for platform admins. byAdminId is for the mock; Supabase checks the signed-in person. */
   assignDriver(tripId: string, driverId: string, byAdminId?: string): Promise<Trip>

@@ -12,7 +12,7 @@ import { formatDate, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripDay } from "@/lib/ops"
 import { kigaliDay } from "@/lib/time"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { Trip, TripStatus, TripType } from "@/lib/types"
 import { useOps } from "./ops-context"
 import { useOpsData } from "./ops-data"
@@ -35,7 +35,7 @@ export function TripsScreen() {
     sorters: {
       trip: (trip) => trip.id,
       when: (trip) => trip.scheduledFor ?? trip.createdAt,
-      route: (trip) => `${placeName(trip.pickup)} ${placeName(trip.dropoff)}`,
+      route: (trip) => `${tripPlaceLabel(trip, "pickup")} ${tripPlaceLabel(trip, "dropoff")}`,
       rider: (trip) => data?.riders.find((item) => item.id === trip.riderId)?.name,
       driver: (trip) => data?.drivers.find((item) => item.id === trip.driverId)?.name,
       status: (trip) => trip.status,
@@ -61,7 +61,7 @@ export function TripsScreen() {
       (!filters.type || trip.type === filters.type) &&
       (!filters.firm || trip.firmId === filters.firm) &&
       (!filters.company || trip.companyId === filters.company) &&
-      matches(filters.query, trip.id, rider?.name, rider?.phone, driver?.name, car?.plate, trip.receiptNo, placeName(trip.pickup), placeName(trip.dropoff))
+      matches(filters.query, trip.id, rider?.name, rider?.phone, driver?.name, car?.plate, trip.receiptNo, tripPlaceLabel(trip, "pickup"), tripPlaceLabel(trip, "dropoff"))
     )
   })
   const total = rows.reduce((sum, trip) => sum + trip.fare, 0)
@@ -167,7 +167,7 @@ export function TripsScreen() {
               </Td>
               <Td className="whitespace-nowrap">{formatDate(trip.scheduledFor ?? trip.createdAt)}</Td>
               <Td>
-                {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+                {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
               </Td>
               <Td>{data.riders.find((item) => item.id === trip.riderId)?.name}</Td>
               <Td>{data.drivers.find((item) => item.id === trip.driverId)?.name ?? "—"}</Td>

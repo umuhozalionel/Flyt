@@ -10,8 +10,9 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import * as api from "@/lib/api"
 import { formatTime } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { SharedTripView } from "@/lib/types"
+import { tripEnd } from "@/lib/map"
 
 function readToken() {
   if (typeof window === "undefined") return ""
@@ -79,13 +80,13 @@ export function SharedTripPage() {
           <>
             <p className="mt-2 text-sm text-muted-foreground">{t("share.someone")}</p>
             <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold">
-              {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+              {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
             </h1>
             <div className="mt-2">
               <StatusBadge status={trip.status} />
             </div>
             <div className="mt-4">
-              <MapView pickup={trip.pickup} dropoff={trip.dropoff} car={!!trip.car} />
+              <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={!!trip.car} />
             </div>
             {trip.car && (
               <div className="mt-4 flex items-center gap-3 rounded-2xl border bg-card p-4">

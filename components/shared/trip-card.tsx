@@ -4,7 +4,7 @@ import { CarFront } from "lucide-react"
 import type { ReactNode } from "react"
 import { formatDay, formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { Trip } from "@/lib/types"
 import { StatusBadge } from "./status-badge"
 
@@ -18,7 +18,7 @@ export function TripCard({ trip, onClick, extra }: { trip: Trip; onClick?: () =>
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">
-          {placeName(trip.pickup)} <span className="text-muted-foreground">{t("common.to")}</span> {placeName(trip.dropoff)}
+          {tripPlaceLabel(trip, "pickup")} <span className="text-muted-foreground">{t("common.to")}</span> {tripPlaceLabel(trip, "dropoff")}
         </span>
         <span className="mt-1 block text-xs text-muted-foreground">
           {formatDay(trip.scheduledFor ?? trip.createdAt)} · {t("common.km", { km: trip.distanceKm })}

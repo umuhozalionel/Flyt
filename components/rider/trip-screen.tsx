@@ -12,10 +12,10 @@ import { emergencyNumber } from "@/lib/config"
 import { haptic } from "@/lib/haptics"
 import { formatMoney, initials } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { driveMinutes, kmBetween, minutesLeft, pickupMinutes } from "@/lib/eta"
-import { driverKmTo } from "@/lib/gps"
+import { driveMinutes, minutesLeft, pickupMinutes } from "@/lib/eta"
+import { driverKmToPickup } from "@/lib/gps"
 import { useDriverPosition } from "@/lib/use-driver-position"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import { useNow } from "@/lib/use-now"
 import { TripPinBar } from "./trip-pin-bar"
 import { TripSteps } from "./trip-steps"
@@ -50,8 +50,8 @@ export function TripScreen(props: {
   const toPickup = !driver
     ? undefined
     : live.position
-      ? Math.max(1, driveMinutes(driverKmTo(driver, trip.pickup, { positions: live.positions, roadFactor: live.roadFactor, now }).km))
-      : minutesLeft(pickupMinutes(kmBetween(driver.zone, trip.pickup)), trip.acceptedAt, now)
+      ? Math.max(1, driveMinutes(driverKmToPickup(driver, trip, { positions: live.positions, roadFactor: live.roadFactor, now }).km))
+      : minutesLeft(pickupMinutes(driverKmToPickup(driver, trip).km), trip.acceptedAt, now)
   const toDropoff = trip.distanceKm > 0 ? minutesLeft(driveMinutes(trip.distanceKm), trip.startedAt, now) : undefined
 
   const heading =
@@ -116,13 +116,13 @@ export function TripScreen(props: {
       <div className="mt-4 rounded-2xl border bg-card p-4">
         <div className="flex items-center gap-2">
           <span className="size-2 rounded-full bg-primary" />
-          <p className="flex-1 text-sm">{placeName(trip.pickup)}</p>
+          <p className="flex-1 text-sm">{tripPlaceLabel(trip, "pickup")}</p>
           <span className="text-xs text-muted-foreground">{t("rider.trip.pickup")}</span>
         </div>
         <div className="my-2 ml-1 h-4 border-l border-dashed" />
         <div className="flex items-center gap-2">
           <span className="size-2 rounded-full bg-foreground" />
-          <p className="flex-1 text-sm">{placeName(trip.dropoff)}</p>
+          <p className="flex-1 text-sm">{tripPlaceLabel(trip, "dropoff")}</p>
           <span className="text-xs text-muted-foreground">{t("rider.trip.dropoff")}</span>
         </div>
       </div>

@@ -130,6 +130,7 @@ The public Netlify sample stays on `mock`. Note: `netlify.toml` fixes `NEXT_PUBL
 - **Free plan pause**: Supabase pauses a free project after about a week with no activity. Open the dashboard and tap **Restore** if that happens; the data is kept.
 - **Backups**: check what your plan includes under **Database**, then **Backups**, before real riders use it.
 - **Schema changes** after launch: add a new migration file and run `npx supabase db push` again. Never edit a migration that is already pushed.
+- **Address lookup (Step 4)**: the customer app asks public OpenStreetMap Nominatim for the address of a picked point. No account and no cost, but its rules apply: at most 1 request a second (the app keeps to it), results cached, OSM credit shown (it is). It is meant for light use and can be withdrawn; if it fails, the app shows "Near <place>" and booking still works. For heavy use, a self-hosted Nominatim (paid, later).
 - **Keys**: only the anon public key is in the app. The service_role key is used only inside Supabase (the push function gets it automatically).
 
 ## Needs Lionel before the pilot

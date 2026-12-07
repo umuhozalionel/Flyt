@@ -15,12 +15,13 @@ import { kigaliStamp } from "@/lib/exports"
 import { formatDate, formatMoney, formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { feePercentOf, tripTimeline } from "@/lib/ops"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { Trip } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import type { OpsData } from "./ops-data"
 import { Card, Facts, PageHeader } from "./ops-ui"
+import { tripEnd } from "@/lib/map"
 
 export function TripDetail({ tripId, data, onBack }: { tripId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
@@ -43,7 +44,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
 
   return (
     <>
-      <PageHeader title={t("ops.trips.detailTitle", { id: trip.id })} detail={`${t(`tripType.${trip.type}` as TranslationKey)} · ${placeName(trip.pickup)} → ${placeName(trip.dropoff)}`} action={back} />
+      <PageHeader title={t("ops.trips.detailTitle", { id: trip.id })} detail={`${t(`tripType.${trip.type}` as TranslationKey)} · ${tripPlaceLabel(trip, "pickup")} → ${tripPlaceLabel(trip, "dropoff")}`} action={back} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-4">
           <Card title={t("ops.trips.summary")} action={<StatusBadge status={trip.status} />}>
@@ -72,7 +73,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
               ))}
             </ol>
           </Card>
-          <MapView pickup={trip.pickup} dropoff={trip.dropoff} car={!!driver} />
+          <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={!!driver} />
         </div>
         <div className="flex flex-col gap-4">
           <Card title={t("ops.trips.split")}>

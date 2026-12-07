@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import type { DriverJob } from "@/lib/api"
 import { formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 
 /** After the trip: payment status, confirm the money arrived, rate the rider. */
 export function AfterTripScreen({ job, busy, onConfirm, onRate, onDone }: { job: DriverJob; busy: boolean; onConfirm: (received: boolean) => void; onRate: (rating: number) => void; onDone: () => void }) {
@@ -21,7 +21,7 @@ export function AfterTripScreen({ job, busy, onConfirm, onRate, onDone }: { job:
       </div>
       <h1 className="mt-4 text-center text-2xl font-semibold">{t("driver.after.title")}</h1>
       <p className="mt-1 text-center text-sm text-muted-foreground">
-        {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+        {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
       </p>
       <p className="mt-4 text-center text-4xl font-bold tabular-nums">{formatMoney(trip.fare)}</p>
       <div className="mt-5 rounded-3xl border bg-card p-5">

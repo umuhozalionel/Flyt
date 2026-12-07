@@ -1,7 +1,7 @@
 import { kmBetween } from "./eta"
 import { placeLngLat, type LngLat } from "./map"
 import { places } from "./places"
-import type { DriverPosition, PlaceId } from "./types"
+import type { DriverPosition, GeoPoint, PlaceId, Trip } from "./types"
 
 // Live driver GPS (Phase 10). Pure functions, the same rules as app.driver_km_to() in Postgres.
 // GPS gives a straight line; roads are longer, so straight km x the road factor (an Ops setting, 1.3 to start).
@@ -40,4 +40,29 @@ export function driverKmTo(driver: { id: string; zone: PlaceId }, place: PlaceId
     return { km: Math.round(km * 10) / 10, live: true }
   }
   return { km: kmBetween(driver.zone, place), live: false }
+}
+
+/** Road km between two points: straight km x the road factor, to one decimal (app.point_km in Postgres). */
+export function pointKm(from: LngLat, to: LngLat, roadFactor: number = DEFAULT_ROAD_FACTOR) {
+  return Math.round(straightKm(from, to) * roadFactor * 10) / 10
+}
+
+export const lngLatOfPoint = (point: Pick<GeoPoint, "lat" | "lng">): LngLat => [point.lng, point.lat]
+
+/**
+ * Road km from a driver to a point (Step 4, app.driver_km_to_point): from their recent GPS position, otherwise from
+ * their zone's place. live: the km came from GPS.
+ */
+export function driverKmToPoint(driver: { id: string; zone: PlaceId }, point: LngLat, context: GpsContext = {}): { km: number; live: boolean } {
+  const factor = context.roadFactor ?? DEFAULT_ROAD_FACTOR
+  const position = freshPosition(driver.id, context)
+  if (position) return { km: pointKm(lngLatOf(position), point, factor), live: true }
+  const zone = places.find((item) => item.id === driver.zone)
+  if (zone?.lat == null || zone.lng == null) return { km: 0, live: false }
+  return { km: pointKm([zone.lng, zone.lat], point, factor), live: false }
+}
+
+/** Road km from a driver to a trip's pickup: the picked point, or the place for trips booked before Step 4. */
+export function driverKmToPickup(driver: { id: string; zone: PlaceId }, trip: Pick<Trip, "pickup" | "pickupAt">, context: GpsContext = {}) {
+  return trip.pickupAt ? driverKmToPoint(driver, lngLatOfPoint(trip.pickupAt), context) : driverKmTo(driver, trip.pickup, context)
 }

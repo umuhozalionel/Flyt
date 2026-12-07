@@ -6,7 +6,7 @@ import { companyMonth } from "@/lib/company"
 import { commuteRuns } from "@/lib/commute"
 import { formatDay, formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import { kigaliMonth } from "@/lib/time"
 import { useCompanyData } from "./company-data"
 import { Card, Kpi, LoadError, NoCompany, PageHeader } from "./company-ui"
@@ -40,7 +40,7 @@ export function CompanyOverview() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{name(trip.riderId)}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {formatDay(trip.scheduledFor ?? trip.createdAt)} · {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+                      {formatDay(trip.scheduledFor ?? trip.createdAt)} · {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                     </span>
                   </span>
                   <span className="font-semibold tabular-nums">{formatMoney(trip.fare)}</span>

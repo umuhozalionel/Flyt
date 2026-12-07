@@ -4,7 +4,7 @@ import { ArrowRight, MapPin, ReceiptText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { formatDate, formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { TripAssignment } from "./types"
 
 export function ReceiptScreen({ assignment, onDone, toast }: { assignment: TripAssignment; onDone: () => void; toast: (message: string) => void }) {
@@ -42,7 +42,7 @@ export function ReceiptScreen({ assignment, onDone, toast }: { assignment: TripA
         <div>
           <p className="text-xs uppercase text-muted-foreground">{t("rider.receipt.route", { km: trip.distanceKm })}</p>
           <p className="mt-1 font-medium">
-            {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+            {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
           </p>
         </div>
       </div>

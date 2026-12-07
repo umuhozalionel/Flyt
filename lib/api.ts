@@ -65,6 +65,7 @@ export const updateRider: DataSource["updateRider"] = (riderId, update) => sourc
 
 export const quoteTrip: DataSource["quoteTrip"] = (input) => source.quoteTrip(input)
 export const getPickupEtas: DataSource["getPickupEtas"] = (pickup, types) => source.getPickupEtas(pickup, types)
+export const getRoadFactor: DataSource["getRoadFactor"] = () => source.getRoadFactor()
 export const createBooking: DataSource["createBooking"] = (input) => source.createBooking(input)
 export const assignDriver: DataSource["assignDriver"] = (tripId, driverId, byAdminId) => source.assignDriver(tripId, driverId, byAdminId)
 export const reassignDriver: DataSource["reassignDriver"] = (tripId, driverId, byAdminId) => source.reassignDriver(tripId, driverId, byAdminId)
@@ -182,3 +183,4 @@ export const setTipSettings: DataSource["setTipSettings"] = (driverId, input) =>
 
 export const resetLocalData = () => source.resetLocalData?.() ?? Promise.resolve()
 export const isLocalData = dataSource === "mock"
+export { reverseGeocode as lookupAddress, nearName } from "./geocode"

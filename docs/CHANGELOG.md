@@ -2,6 +2,21 @@
 
 Newest first. Dates are in Kigali time.
 
+## Step 4: pickup and drop-off anywhere in Rwanda (2026-12-07)
+
+- **Customers pick exact points.** Pickup and drop-off are now points on the map anywhere in Rwanda, not one of the 10 Kigali places. "Where to?" rows open a map with a pin in the middle: move the map, the address appears, "Confirm pickup" or "Confirm drop-off". "Use my location" (GPS) and quick picks (saved places and our places) move the map. Shared location now sets the pickup to that exact spot.
+- **Outside Rwanda**: the pin turns red, "Flyt works only inside Rwanda", and Confirm is off. Location shared from outside Rwanda is ignored.
+- **Address**: looked up once when the map stops, from OpenStreetMap Nominatim (at most 1 a second, cached in the browser, credit shown). If it fails: "Near <place>" (our nearest place, or the nearest district town far from Kigali). The trip keeps the address the customer saw.
+- **Fare** (approved): straight-line km between the points x the road factor (Ops setting, 1.3), to one decimal, then the same first-km and per-km prices. Fixed at booking; a later road factor change does not touch booked fares. The road factor setting text now says so.
+- **Airport transfers**: offered when one end is within 1.5 km of the airport. A zone price applies only when the other end is within 3 km of that zone's place; otherwise the distance fare.
+- **Everywhere a trip shows** (customer, driver, Ops, company, share page, CSV export) the address is shown and maps draw the exact points. The driver's "Navigate" link goes to the exact point. Older trips keep their places.
+- **Drivers measured from the real pickup**: automatic offers, Dispatch suggestions (now with live GPS too), pickup times and the driver's offer card. Without GPS, from the driver's zone place to the point.
+- **Driver GPS** uses the real border instead of a rough box (Goma, next to Rubavu, is refused).
+- **Rwanda border**: OpenStreetMap country border (outer rings, lakes inside count as Rwanda, islands in Lake Kivu included), simplified to about 55 m, 1,691 points, in `lib/rwanda-border.ts` and in the database (`app.in_rwanda`). A test checks both copies match.
+- **Database** (`20261207000300_points_in_rwanda.sql`): trips get `pickup_lat`, `pickup_lng`, `pickup_address` and the same for drop-off; the table refuses a point outside Rwanda. New `create_booking_at`, `quote_trip_at`, `fare_quote_at`, `pickup_etas_at`, `road_factor` (readable before sign-in). The old place-based functions stay for older screens and tests.
+- **Fix found while building**: the book screen map did not fit both ends after the map had been moved with a sheet open (MapLibre adds its stored padding); fixed. Fares ending in exactly .5 now round the same way in the app as in Postgres.
+- **Tests**: `tests/points.test.ts` (32), `supabase/tests/points_test.sql` (24), and a point fare parity test: 528 cases, Postgres = app.
+
 ## Step 3b: email and password sign-in, no SMS (2026-12-07)
 
 - **Everyone signs in with email and password** (Supabase Auth; local data keeps accounts in the browser). Show/hide password, at least 8 characters, "First time or forgot password?" with a 6-digit email code.

@@ -61,6 +61,16 @@ const camelKey = (key: string) => key.replace(/_([a-z])/g, (_, letter: string) =
 function camel<T>(row: Row | null | undefined): T {
   const out: Row = {}
   for (const [key, value] of Object.entries(row ?? {})) if (value !== null) out[camelKey(key)] = value
+  // Step 4: trips keep picked points in pickup_lat, pickup_lng, pickup_address (and the same for drop-off).
+  for (const end of ["pickup", "dropoff"]) {
+    const lat = out[`${end}Lat`]
+    const lng = out[`${end}Lng`]
+    const address = out[`${end}Address`]
+    delete out[`${end}Lat`]
+    delete out[`${end}Lng`]
+    delete out[`${end}Address`]
+    if (typeof lat === "number" && typeof lng === "number") out[`${end}At`] = { lat, lng, ...(typeof address === "string" ? { address } : {}) }
+  }
   return out as T
 }
 const camelAll = <T,>(rows: Row[] | null | undefined) => (rows ?? []).map((row) => camel<T>(row))
@@ -444,10 +454,32 @@ export const supabaseSource: DataSource = {
     write(["riders"], async () => one<Rider>(await rpc("update_rider_profile", { p_name: update.name ?? null, p_language: update.language ?? null, p_saved_places: update.savedPlaces ?? null, p_emergency_contacts: update.emergencyContacts ?? null }))),
 
   // ── Booking and trip status ──
-  quoteTrip: (input) => rpc("quote_trip", { p_type: input.type, p_pickup: input.pickup, p_dropoff: input.dropoff, p_hire_quantity: input.hireQuantity ?? null }),
-  getPickupEtas: (pickup, types) => rpc("pickup_etas", { p_pickup: pickup, p_types: types }),
+  quoteTrip: (input) =>
+    input.pickupAt && input.dropoffAt
+      ? rpc("quote_trip_at", { p_type: input.type, p_pickup_lat: input.pickupAt.lat, p_pickup_lng: input.pickupAt.lng, p_dropoff_lat: input.dropoffAt.lat, p_dropoff_lng: input.dropoffAt.lng, p_hire_quantity: input.hireQuantity ?? null })
+      : rpc("quote_trip", { p_type: input.type, p_pickup: input.pickup, p_dropoff: input.dropoff, p_hire_quantity: input.hireQuantity ?? null }),
+  getPickupEtas: (pickup, types) =>
+    typeof pickup === "string" ? rpc("pickup_etas", { p_pickup: pickup, p_types: types }) : rpc("pickup_etas_at", { p_lat: pickup.lat, p_lng: pickup.lng, p_types: types }),
+  getRoadFactor: async () => Number(await rpc<number | string>("road_factor")),
   createBooking: (input) =>
-    write(["trips"], async () => one<Trip>(await rpc("create_booking", { p_pickup: input.pickup, p_dropoff: input.dropoff, p_type: input.type, p_payment_method: input.paymentMethod, p_hire_quantity: input.hireQuantity ?? null, p_scheduled_for: input.scheduledFor ?? null }))),
+    write(["trips"], async () =>
+      one<Trip>(
+        input.pickupAt && input.dropoffAt
+          ? await rpc("create_booking_at", {
+              p_pickup_lat: input.pickupAt.lat,
+              p_pickup_lng: input.pickupAt.lng,
+              p_pickup_address: input.pickupAt.address ?? null,
+              p_dropoff_lat: input.dropoffAt.lat,
+              p_dropoff_lng: input.dropoffAt.lng,
+              p_dropoff_address: input.dropoffAt.address ?? null,
+              p_type: input.type,
+              p_payment_method: input.paymentMethod,
+              p_hire_quantity: input.hireQuantity ?? null,
+              p_scheduled_for: input.scheduledFor ?? null,
+            })
+          : await rpc("create_booking", { p_pickup: input.pickup, p_dropoff: input.dropoff, p_type: input.type, p_payment_method: input.paymentMethod, p_hire_quantity: input.hireQuantity ?? null, p_scheduled_for: input.scheduledFor ?? null }),
+      ),
+    ),
   // Who may dispatch is checked in Postgres (app.require_dispatch) from the signed-in person.
   assignDriver: (tripId, driverId) => write(["trips", "drivers", "cars", "offers"], async () => one<Trip>(await rpc("assign_driver", { p_trip: tripId, p_driver: driverId }))),
   reassignDriver: (tripId, driverId) => write(["trips", "drivers", "cars", "offers"], async () => one<Trip>(await rpc("reassign_driver", { p_trip: tripId, p_driver: driverId }))),

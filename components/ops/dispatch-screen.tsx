@@ -13,7 +13,7 @@ import { AUTO_OFFER_TRIES, autoOfferState } from "@/lib/auto-offer"
 import { formatDate, formatMoney, formatTime } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { suggestDrivers, type SuggestionExtras } from "@/lib/ops"
-import { placeName } from "@/lib/places"
+import { placeName, tripPlaceLabel } from "@/lib/places"
 import { reassignableStatuses } from "@/lib/trip-rules"
 import type { AppSettings, Trip } from "@/lib/types"
 import { useDriverPositions } from "@/lib/use-driver-position"
@@ -262,7 +262,7 @@ function DispatchCard(props: {
       </div>
       <p className="mt-2 flex items-center gap-2 text-sm">
         <MapPin className="size-4 shrink-0 text-primary" />
-        {placeName(trip.pickup)} → {placeName(trip.dropoff)} · {t("common.km", { km: trip.distanceKm })}
+        {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")} · {t("common.km", { km: trip.distanceKm })}
       </p>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">

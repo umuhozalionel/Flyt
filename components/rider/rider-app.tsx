@@ -14,15 +14,16 @@ import * as api from "@/lib/api"
 import { dataSource, featureFlags } from "@/lib/config"
 import { initials } from "@/lib/format"
 import { haptic } from "@/lib/haptics"
-import { nearestPlace } from "@/lib/map"
+import { inRwanda, nearestPlace, type LngLat } from "@/lib/map"
+import { placeName, places } from "@/lib/places"
 import { useLocation } from "@/lib/use-location"
 import { useLanguage, useT, type TranslationKey } from "@/lib/i18n"
-import { firmsOffering, quoteFare } from "@/lib/pricing"
+import { firmsOffering, OUTSIDE_RWANDA, quoteFareAt, touchesAirport } from "@/lib/pricing"
 import { activeStatuses, cancelledStatuses } from "@/lib/trip-rules"
 import { useLive, useOnline } from "@/lib/use-live"
 import { useMounted } from "@/lib/use-mounted"
 import { useStored } from "@/lib/use-stored"
-import type { Language, Trip, TripType } from "@/lib/types"
+import type { GeoPoint, Language, PlaceId, Trip, TripType } from "@/lib/types"
 import { AccountScreen } from "./account-screen"
 import { BookScreen, type OptionQuote } from "./book-screen"
 import { CancelSheet } from "./cancel-sheet"
@@ -30,6 +31,7 @@ import { CompleteScreen } from "./complete-screen"
 import { EmergencyContactsScreen } from "./emergency-contacts-screen"
 import { FindingScreen } from "./finding-screen"
 import { HomeScreen } from "./home-screen"
+import { PickScreen } from "./pick-screen"
 import { ReceiptScreen } from "./receipt-screen"
 import { RiderMap } from "./rider-map"
 import { SavedPlacesScreen } from "./saved-places-screen"
@@ -56,12 +58,21 @@ function screenFor(trip: Trip): Screen {
 }
 
 /** Where a back arrow goes from each screen. */
-const backTo: Partial<Record<Screen, Screen>> = { book: "home", detail: "trips", receipt: "home", places: "account", contacts: "account", signin: "home" }
+const backTo: Partial<Record<Screen, Screen>> = { pick: "book", book: "home", detail: "trips", receipt: "home", places: "account", contacts: "account", signin: "home" }
 
 /** Screens drawn over the full-screen map, in a bottom sheet. */
-const mapScreens: Screen[] = ["home", "book", "finding", "trip"]
+const mapScreens: Screen[] = ["home", "book", "pick", "finding", "trip"]
 /** Screens a signed-out rider can use: the map and the booking form. Booking itself asks for sign-in. */
-const openScreens: Screen[] = ["home", "book", "signin"]
+const openScreens: Screen[] = ["home", "book", "pick", "signin"]
+
+/** One of our places as a picked point (the starting points, and saved places). */
+function placePoint(id: PlaceId): GeoPoint {
+  const place = places.find((item) => item.id === id)
+  return { lat: place?.lat ?? -1.9441, lng: place?.lng ?? 30.0619, address: placeName(id) }
+}
+
+const lngLatOf = (point: GeoPoint): LngLat => [point.lng, point.lat]
+const samePoint = (a: LngLat, b: LngLat) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6
 
 export default function RiderApp() {
   const t = useT()
@@ -73,7 +84,14 @@ export default function RiderApp() {
   const [tripId, setTripId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [cancelling, setCancelling] = useState(false)
-  const [draft, setDraftState] = useState<BookingDraft>({ pickup: "kimihurura", dropoff: "kcc", type: "private", payment: "momo", schedule: false, scheduledFor: "", hireQuantity: 1 })
+  const [draft, setDraftState] = useState<BookingDraft>(() => ({ pickup: "kimihurura", dropoff: "kcc", pickupAt: placePoint("kimihurura"), dropoffAt: placePoint("kcc"), type: "private", payment: "momo", schedule: false, scheduledFor: "", hireQuantity: 1 }))
+  // Step 4: picking a point on the map.
+  const [picking, setPicking] = useState<"pickup" | "dropoff">("pickup")
+  const [pickTarget, setPickTarget] = useState<{ at: LngLat; version: number }>({ at: lngLatOf(placePoint("kimihurura")), version: 0 })
+  const [pickCenter, setPickCenter] = useState<LngLat>(pickTarget.at)
+  const [pickAddress, setPickAddress] = useState<string>()
+  const lookupSeq = useRef(0)
+  const jumpToMe = useRef(false)
   const { message, toast, clear } = useToastMessage()
   // Where to go after signing in: back to the booking when sign-in was asked for to book.
   const [afterSignIn, setAfterSignIn] = useState<Screen>("home")
@@ -111,15 +129,30 @@ export default function RiderApp() {
     router.replace("/rider")
   }, [resumeChecked, params, router])
 
-  // Airport is only offered when one end is the airport; moving both ends away falls back to Private.
+  // Airport is only offered when one end is at the airport; moving both ends away falls back to Private.
+  // The nearest places follow the points (zones, commute routes).
   const setDraft = useCallback(
     (update: Partial<BookingDraft>) =>
       setDraftState((current) => {
         const next = { ...current, ...update }
-        if (next.type === "airport" && next.pickup !== "airport" && next.dropoff !== "airport") next.type = "private"
+        if (update.pickupAt) next.pickup = nearestPlace(lngLatOf(update.pickupAt))
+        if (update.dropoffAt) next.dropoff = nearestPlace(lngLatOf(update.dropoffAt))
+        if (next.type === "airport" && !touchesAirport(lngLatOf(next.pickupAt), lngLatOf(next.dropoffAt))) next.type = "private"
         return next
       }),
     [],
+  )
+
+  /** The address of a point: from OpenStreetMap, or "Near <place>" when the lookup fails. */
+  const nearText = useCallback((point: LngLat) => t("pick.near", { place: api.nearName(point) }), [t])
+  const lookUp = useCallback(
+    (point: LngLat, done: (address: string) => void) => {
+      const seq = ++lookupSeq.current
+      void api.lookupAddress(point).then((address) => {
+        if (seq === lookupSeq.current) done(address ?? nearText(point))
+      })
+    },
+    [nearText],
   )
 
   const riderData = useLive(() => api.getRider(riderId), ["riders"], [riderId])
@@ -128,7 +161,8 @@ export default function RiderApp() {
   const pricing = useLive(() => api.getPricing(), ["pricing"])
   const routes = useLive(() => api.getCommuteRoutes(), ["routes"])
   const trips = useLive(() => api.getRiderTrips(riderId), ["trips"], [riderId])
-  const etas = useLive(() => api.getPickupEtas(draft.pickup, ["private", "shared_commute", "airport", "hourly", "daily"]), ["drivers", "cars", "firms"], [draft.pickup])
+  const etas = useLive(() => api.getPickupEtas({ lat: draft.pickupAt.lat, lng: draft.pickupAt.lng }, ["private", "shared_commute", "airport", "hourly", "daily"]), ["drivers", "cars", "firms", "positions"], [draft.pickupAt.lat, draft.pickupAt.lng])
+  const roadFactor = useLive(() => api.getRoadFactor(), ["extras"])
   const assignment = useLive(() => (tripId ? api.getTripAssignment(tripId) : Promise.resolve(undefined)), ["trips", "drivers", "cars", "firms"], [tripId])
 
   const rider = riderData.data
@@ -160,31 +194,81 @@ export default function RiderApp() {
   const signedOut = !riderId || (!riderData.loading && !rider)
   if (signedOut && !openScreens.includes(shown)) shown = featureFlags.phoneSignIn ? "signin" : "home"
 
-  // Once the rider shares their location, the pickup starts at the nearest of our places (they can change it).
+  // Once the customer shares their location, the pickup starts at that exact point (they can move it).
   useEffect(() => {
-    if (!location.position || pickupFromLocation.current) return
+    const here = location.position
+    if (!here) return
+    if (jumpToMe.current) {
+      // "Use my location" on the map picker: move the map there.
+      jumpToMe.current = false
+      setPickTarget((current) => ({ at: here, version: current.version + 1 }))
+    }
+    if (pickupFromLocation.current) return
     pickupFromLocation.current = true
-    const pickup = nearestPlace(location.position)
-    setDraft({ pickup, dropoff: draft.dropoff === pickup ? draft.pickup : draft.dropoff })
-  }, [location.position, setDraft, draft.dropoff, draft.pickup])
+    setDraft({ pickupAt: { lat: here[1], lng: here[0], address: nearText(here) } })
+    lookUp(here, (address) => setDraftState((current) => (samePoint(lngLatOf(current.pickupAt), here) ? { ...current, pickupAt: { ...current.pickupAt, address } } : current)))
+  }, [location.position, setDraft, lookUp, nearText])
 
-  // Price preview for each ride type, from the active plan and the firm that would run it.
+  // Price preview for each ride type, from the active plan and the firm that would run it (Step 4: between the points).
   const quotes = useMemo(() => {
-    if (!pricing.data || !firms.data) return undefined
+    if (!pricing.data || !firms.data || roadFactor.data == null) return undefined
     const types: TripType[] = company ? ["private", "shared_commute", "airport", "hourly", "daily"] : ["private", "airport", "hourly", "daily"]
     const result: Partial<Record<TripType, OptionQuote>> = {}
+    const pickup = lngLatOf(draft.pickupAt)
+    const dropoff = lngLatOf(draft.dropoffAt)
     for (const type of types) {
       try {
         const firm = firmsOffering(type, firms.data)[0]
         if (!firm) throw new Error(t("rider.book.unavailable"))
-        const quote = quoteFare({ type, pickup: draft.pickup, dropoff: draft.dropoff, hireQuantity: draft.hireQuantity, firm }, pricing.data)
+        const quote = quoteFareAt({ type, pickup, dropoff, hireQuantity: draft.hireQuantity, firm, roadFactor: roadFactor.data }, pricing.data)
         result[type] = { fare: quote.fare, distanceKm: quote.distanceKm, rate: type === "hourly" ? firm.hourlyRate : type === "daily" ? firm.dailyRate : undefined }
       } catch (error) {
-        result[type] = { error: draft.pickup === draft.dropoff && type !== "hourly" && type !== "daily" ? t("rider.book.samePlace") : errorText(error, t("rider.book.unavailable")) }
+        const message = errorText(error, t("rider.book.unavailable"))
+        result[type] = { error: message === OUTSIDE_RWANDA ? t("pick.outside") : /different pickup/.test(message) ? t("rider.book.samePlace") : message }
       }
     }
     return result
-  }, [pricing.data, firms.data, company, draft.pickup, draft.dropoff, draft.hireQuantity, t])
+  }, [pricing.data, firms.data, roadFactor.data, company, draft.pickupAt, draft.dropoffAt, draft.hireQuantity, t])
+
+  /** Open the map picker for the pickup or the drop-off, starting at the current point. */
+  function openPick(kind: "pickup" | "dropoff") {
+    const point = kind === "pickup" ? draft.pickupAt : draft.dropoffAt
+    const at = lngLatOf(point)
+    lookupSeq.current++
+    setPicking(kind)
+    setPickTarget((current) => ({ at, version: current.version + 1 }))
+    setPickCenter(at)
+    pickCenterRef.current = at
+    setPickAddress(point.address ?? nearText(at))
+    go("pick")
+  }
+
+  /** The map stopped moving: look up the address under the pin (once, never while moving). */
+  const pickCenterRef = useRef<LngLat>(pickCenter)
+  const onPickMove = useCallback(
+    (center: LngLat) => {
+      if (samePoint(pickCenterRef.current, center)) return
+      pickCenterRef.current = center
+      setPickCenter(center)
+      lookupSeq.current++
+      setPickAddress(undefined)
+      if (inRwanda(center)) lookUp(center, setPickAddress)
+    },
+    [lookUp],
+  )
+
+  function confirmPick() {
+    if (!pickAddress || !inRwanda(pickCenter)) return
+    const point: GeoPoint = { lat: pickCenter[1], lng: pickCenter[0], address: pickAddress }
+    setDraft(picking === "pickup" ? { pickupAt: point } : { dropoffAt: point })
+    go("book")
+  }
+
+  function useMyLocationForPick() {
+    if (location.position) return setPickTarget((current) => ({ at: location.position!, version: current.version + 1 }))
+    jumpToMe.current = true
+    location.request()
+  }
 
   /** Sign in on /rider/sign-in, then come back to this screen (and the booking started, if any). */
   function toSignIn(then: Screen) {
@@ -215,7 +299,7 @@ export default function RiderApp() {
 
   async function bookRide() {
     if (!online) return toast(t("common.offlineBook"))
-    if (draft.pickup === draft.dropoff && draft.type !== "hourly" && draft.type !== "daily") return toast(t("rider.book.samePlace"))
+    if (!inRwanda(lngLatOf(draft.pickupAt)) || !inRwanda(lngLatOf(draft.dropoffAt))) return toast(t("pick.outside"))
     if (draft.schedule && !draft.scheduledFor) return toast(t("rider.book.pickTime"))
     if (draft.schedule && Date.parse(draft.scheduledFor) <= Date.now()) return toast(t("rider.book.pastTime"))
     if (!rider) return toSignIn("book")
@@ -226,6 +310,8 @@ export default function RiderApp() {
         riderId: rider.id,
         pickup: draft.pickup,
         dropoff: draft.dropoff,
+        pickupAt: draft.pickupAt,
+        dropoffAt: draft.dropoffAt,
         type: draft.type,
         paymentMethod: draft.type === "shared_commute" ? "company_account" : draft.payment,
         hireQuantity: draft.type === "hourly" || draft.type === "daily" ? draft.hireQuantity : undefined,
@@ -316,7 +402,7 @@ export default function RiderApp() {
             activeTrip={bannerTrip}
             onBook={() => go("book")}
             onSavedPlace={(placeId) => {
-              setDraft({ dropoff: placeId })
+              setDraft({ dropoffAt: placePoint(placeId) })
               go("book")
             }}
             onOpenTrip={openTrip}
@@ -325,7 +411,19 @@ export default function RiderApp() {
             onAddPlace={() => go("places")}
           />
         )}
-        {shown === "book" && <BookScreen draft={draft} setDraft={setDraft} quotes={quotes} etas={etas.data} company={company} routeName={route?.name} offline={!online} busy={busy} signedOut={!rider} onConfirm={() => void bookRide()} />}
+        {shown === "pick" && (
+          <PickScreen
+            kind={picking}
+            address={pickAddress}
+            outside={!inRwanda(pickCenter)}
+            location={location.state}
+            rider={rider}
+            onUseLocation={useMyLocationForPick}
+            onJump={(point) => setPickTarget((current) => ({ at: point, version: current.version + 1 }))}
+            onConfirm={confirmPick}
+          />
+        )}
+        {shown === "book" && <BookScreen draft={draft} setDraft={setDraft} onPick={openPick} quotes={quotes} etas={etas.data} company={company} routeName={route?.name} offline={!online} busy={busy} signedOut={!rider} onConfirm={() => void bookRide()} />}
         {shown === "finding" && current && <FindingScreen trip={current.trip} onCancel={() => setCancelling(true)} onEdit={() => go("book")} onHome={() => go("home")} />}
         {shown === "trip" && current && (
           <TripScreen
@@ -430,8 +528,17 @@ export default function RiderApp() {
 
         {onMap ? (
           <div className="relative h-[calc(100dvh-8.5rem)] overflow-hidden md:h-[calc(100dvh-9.5rem)]">
-            <RiderMap screen={shown} draft={draft} current={current} me={location.position} location={location.state} onLocate={location.request} sheetHeight={sheetHeight} />
-            <MapSheet key={shown === "home" ? "home" : "trip"} label={t(`rider.sheet.${shown}` as TranslationKey)} maxShare={shown === "home" ? 0.6 : 0.7} onHeight={setSheetHeight}>
+            <RiderMap
+              screen={shown}
+              draft={draft}
+              current={current}
+              me={location.position}
+              location={location.state}
+              onLocate={location.request}
+              sheetHeight={sheetHeight}
+              pick={shown === "pick" ? { at: pickTarget.at, version: pickTarget.version, kind: picking, outside: !inRwanda(pickCenter), onMove: onPickMove } : undefined}
+            />
+            <MapSheet key={shown === "home" ? "home" : shown === "pick" ? "pick" : "trip"} label={t(`rider.sheet.${shown}` as TranslationKey)} maxShare={shown === "home" ? 0.6 : shown === "pick" ? 0.62 : 0.7} onHeight={setSheetHeight}>
               {animated}
             </MapSheet>
           </div>
@@ -443,7 +550,7 @@ export default function RiderApp() {
 
         {shown !== "signin" && (
           <nav className="fixed bottom-0 left-1/2 z-20 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-around border-t bg-background/95 px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur md:bottom-3 md:rounded-2xl md:border">
-            <button onClick={() => go("home")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${shown === "home" || shown === "book" ? "text-primary" : "text-muted-foreground"}`}>
+            <button onClick={() => go("home")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${shown === "home" || shown === "book" || shown === "pick" ? "text-primary" : "text-muted-foreground"}`}>
               <Home className="size-5" />
               {t("rider.nav.home")}
             </button>

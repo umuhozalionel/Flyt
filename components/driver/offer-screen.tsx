@@ -7,19 +7,20 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { DriverJob } from "@/lib/api"
 import { offerSeconds } from "@/lib/config"
-import { kmBetween, pickupMinutes } from "@/lib/eta"
+import { pickupMinutes } from "@/lib/eta"
+import { driverKmToPickup } from "@/lib/gps"
 import { formatMoney } from "@/lib/format"
 import { haptic } from "@/lib/haptics"
 import { playOfferSound } from "@/lib/push"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { Driver } from "@/lib/types"
 
 /** Full-screen job offer with the 20-second countdown. */
 export function OfferScreen({ job, driver, secondsLeft, busy, onAccept, onDecline }: { job: DriverJob; driver: Driver; secondsLeft: number; busy: boolean; onAccept: () => void; onDecline: () => void }) {
   const t = useT()
   const { trip, rider } = job
-  const km = kmBetween(driver.zone, trip.pickup)
+  const km = driverKmToPickup(driver, trip).km
   const hire = trip.type === "hourly" || trip.type === "daily"
   // A chime and a vibration when the offer appears (the phone may block sound until the app was tapped once).
   useEffect(() => {
@@ -52,7 +53,7 @@ export function OfferScreen({ job, driver, secondsLeft, busy, onAccept, onDeclin
             <MapPin className="mt-1 size-5 shrink-0 text-primary" />
             <span>
               <span className="block text-xs uppercase text-muted-foreground">{t("driver.offer.pickup")}</span>
-              {placeName(trip.pickup)}
+              {tripPlaceLabel(trip, "pickup")}
               <span className="block text-sm text-muted-foreground">{t("driver.offer.toPickup", { km, min: pickupMinutes(km) })}</span>
             </span>
           </li>
@@ -60,7 +61,7 @@ export function OfferScreen({ job, driver, secondsLeft, busy, onAccept, onDeclin
             <MapPin className="mt-1 size-5 shrink-0" />
             <span>
               <span className="block text-xs uppercase text-muted-foreground">{t("driver.offer.dropoff")}</span>
-              {placeName(trip.dropoff)}
+              {tripPlaceLabel(trip, "dropoff")}
               <span className="block text-sm text-muted-foreground">{hire ? t(trip.type === "hourly" ? "rider.detail.hours" : "rider.detail.days", { count: trip.hireQuantity ?? 1 }) : t("common.km", { km: trip.distanceKm })}</span>
             </span>
           </li>

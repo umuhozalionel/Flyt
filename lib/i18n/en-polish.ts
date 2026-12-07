@@ -14,7 +14,7 @@ const polish = {
   "location.asking": "Finding you…",
   "location.centre": "Centre the map on me",
   "location.denied": "Location is off. Showing Kigali.",
-  "location.outside": "You seem to be outside Kigali. Showing Kigali.",
+  "location.outside": "You seem to be outside Rwanda. Showing Kigali.",
   "location.unavailable": "Location is not available. Showing Kigali.",
 
   "driver.map.goOnline": "Go online",

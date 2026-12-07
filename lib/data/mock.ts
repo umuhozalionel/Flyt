@@ -2,7 +2,7 @@ import { offerSeconds } from "../config"
 import { documentBlocks } from "../documents"
 import { riderForDriver } from "../driver"
 import { pickupEtas, pickupMinutes } from "../eta"
-import { driverKmTo, type GpsContext } from "../gps"
+import { driverKmToPickup, type GpsContext } from "../gps"
 import { makeJoinCode } from "../company"
 import { canInvoicePeriod, generateInvoices, nextInvoiceStatus } from "../invoices"
 import { kigaliDay } from "../time"
@@ -12,7 +12,8 @@ import { feePercentOf, suggestDrivers } from "../ops"
 import { AUTO_OFFER_TRIES, autoOfferApplies, pickAutoDriver } from "../auto-offer"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { addSignInData, newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
-import { FareError, fareSplit, firmsOffering, quoteFare } from "../pricing"
+import { FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
+import { inRwanda } from "../rwanda-border"
 import { assertMove, reassignableStatuses } from "../trip-rules"
 import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, HEADING_HOME_MAX_HOURS, isVerifiedRider, LOST_ITEM_CHAT_HOURS, LOST_ITEM_DAYS, newPin, PIN_MAX_TRIES, rewardPoints, tipOpen } from "../additions"
 import { seedPin } from "../mock-data"
@@ -162,7 +163,7 @@ function runReminders(now = Date.now()) {
     }
     if (trip.status === "driver_arriving" && trip.acceptedAt) {
       const driver = s.drivers.find((item) => item.id === trip.driverId)
-      const eta = driver ? pickupMinutes(driverKmTo(driver, trip.pickup, gpsContext(s)).km) : undefined
+      const eta = driver ? pickupMinutes(driverKmToPickup(driver, trip, gpsContext(s)).km) : undefined
       if (eta != null && Date.parse(trip.acceptedAt) + Math.max(eta - 2, 0) * 60_000 <= now) notify(riderKey(trip), "driver_arriving", "Driver almost there", "About 2 minutes away.", `trip:${trip.id}:arriving`, trip.id)
     }
     if (trip.status === "requested" && Date.parse(trip.createdAt) < now - s.settings.requestWaitingMinutes * 60_000) {
@@ -330,9 +331,21 @@ function pickFirm(type: Trip["type"]): Firm {
   return withDriver ?? candidates[0]
 }
 
-function quote(input: QuoteInput): RideQuote {
+function quote(input: QuoteInput): RideQuote & { pickupPlace?: string; dropoffPlace?: string } {
   const firm = pickFirm(input.type)
+  if (input.pickupAt && input.dropoffAt) {
+    const s = store()
+    const roadFactor = s.settings.gpsRoadFactor ?? defaultSettings.gpsRoadFactor
+    const at = quoteFareAt({ type: input.type, pickup: [input.pickupAt.lng, input.pickupAt.lat], dropoff: [input.dropoffAt.lng, input.dropoffAt.lat], hireQuantity: input.hireQuantity, firm, roadFactor }, s.pricing)
+    return { ...at, firmId: firm.id }
+  }
   return { ...quoteFare({ ...input, firm }, store().pricing), firmId: firm.id }
+}
+
+/** A picked point as stored on a trip: the address trimmed to 200 characters, empty dropped (app.create_booking_at). */
+function storedPoint(point: { lat: number; lng: number; address?: string }) {
+  const address = point.address?.trim().slice(0, 200)
+  return { lat: point.lat, lng: point.lng, ...(address ? { address } : {}) }
 }
 
 function newRider(phone: string, name: string, companyId?: string): Rider {
@@ -663,7 +676,11 @@ export const mockSource: DataSource = {
     await delay(120)
     expireOffers()
     const s = store()
-    return pickupEtas(pickup, types, s.drivers, s.cars, s.firms, gpsContext(s))
+    return pickupEtas(typeof pickup === "string" ? pickup : [pickup.lng, pickup.lat], types, s.drivers, s.cars, s.firms, gpsContext(s))
+  },
+
+  async getRoadFactor() {
+    return store().settings.gpsRoadFactor ?? defaultSettings.gpsRoadFactor
   },
 
   async createBooking(input) {
@@ -671,22 +688,27 @@ export const mockSource: DataSource = {
     const s = store()
     const rider = s.riders.find((item) => item.id === input.riderId)
     if (!rider) throw new Error("Customer not found")
-    if (input.pickup === input.dropoff && input.type !== "hourly" && input.type !== "daily") throw new FareError("Choose different pickup and drop-off places")
+    const points = input.pickupAt && input.dropoffAt ? { pickup: storedPoint(input.pickupAt), dropoff: storedPoint(input.dropoffAt) } : undefined
+    if (!points && input.pickup === input.dropoff && input.type !== "hourly" && input.type !== "daily") throw new FareError("Choose different pickup and drop-off places")
     if ((input.type === "shared_commute" || input.paymentMethod === "company_account") && !rider.companyId) throw new Error("Only company staff can book this")
     const paymentMethod = input.type === "shared_commute" ? "company_account" : input.paymentMethod
     // The fare is calculated here from the active plan, never taken from the screen.
     const priced = quote(input)
     const firm = findFirm(priced.firmId)
     const now = nowIso()
-    const route = input.type === "shared_commute" ? s.commuteRoutes.find((item) => item.companyId === rider.companyId && item.stops.includes(input.pickup) && item.stops.includes(input.dropoff)) : undefined
+    // Step 4: a picked point keeps the nearest place too (zones, busy areas, commute routes).
+    const pickup = priced.pickupPlace ?? input.pickup
+    const dropoff = priced.dropoffPlace ?? input.dropoff
+    const route = input.type === "shared_commute" ? s.commuteRoutes.find((item) => item.companyId === rider.companyId && item.stops.includes(pickup) && item.stops.includes(dropoff)) : undefined
     const trip: Trip = {
       id: `FLT-${Date.now().toString().slice(-6)}`,
       type: input.type,
       riderId: rider.id,
       companyId: paymentMethod === "company_account" ? rider.companyId : undefined,
       firmId: firm.id,
-      pickup: input.pickup,
-      dropoff: input.dropoff,
+      pickup,
+      dropoff,
+      ...(points ? { pickupAt: points.pickup, dropoffAt: points.dropoff } : {}),
       distanceKm: priced.distanceKm,
       hireQuantity: input.type === "hourly" || input.type === "daily" ? input.hireQuantity ?? 1 : undefined,
       scheduledFor: input.scheduledFor,
@@ -1216,7 +1238,7 @@ export const mockSource: DataSource = {
     const driver = findDriver(driverId)
     if (driver.status === "offline") throw new Error("Go online to share your location")
     const { lat, lng } = position
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -2.95 || lat > -1 || lng < 28.8 || lng > 31) throw new Error("This location is outside Rwanda")
+    if (!inRwanda([lng, lat])) throw new Error("This location is outside Rwanda")
     const positions = (s.positions ??= [])
     const last = positions.find((item) => item.driverId === driverId)
     const now = Date.now()
@@ -1475,12 +1497,14 @@ export const mockSource: DataSource = {
     if (!trip || endedStatuses.includes(trip.status)) return undefined
     const driver = s.drivers.find((item) => item.id === trip.driverId)
     const car = s.cars.find((item) => item.id === trip.carId)
-    const eta = driver && trip.status === "driver_arriving" ? pickupMinutes(driverKmTo(driver, trip.pickup, gpsContext(s)).km) : undefined
+    const eta = driver && trip.status === "driver_arriving" ? pickupMinutes(driverKmToPickup(driver, trip, gpsContext(s)).km) : undefined
     return clone({
       status: trip.status,
       type: trip.type,
       pickup: trip.pickup,
       dropoff: trip.dropoff,
+      pickupAt: trip.pickupAt,
+      dropoffAt: trip.dropoffAt,
       acceptedAt: trip.acceptedAt,
       arrivedAt: trip.arrivedAt,
       startedAt: trip.startedAt,

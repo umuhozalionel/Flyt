@@ -137,6 +137,9 @@ export interface Car {
   documents: ComplianceDocument[]
 }
 
+/** A point the customer picked on the map (Step 4), with the address shown to them when they booked. */
+export interface GeoPoint { lat: number; lng: number; address?: string }
+
 export interface Trip {
   id: string
   type: TripType
@@ -145,8 +148,12 @@ export interface Trip {
   firmId: string
   driverId?: string
   carId?: string
+  /** The nearest of our places to the pickup (zones, busy areas, commute routes). */
   pickup: PlaceId
   dropoff: PlaceId
+  /** Step 4: the exact points picked. Trips booked before Step 4 have none and use their places. */
+  pickupAt?: GeoPoint
+  dropoffAt?: GeoPoint
   distanceKm: number
   /** Hours for hourly hire, days for daily hire. */
   hireQuantity?: number
@@ -298,6 +305,8 @@ export interface SharedTripView {
   type: TripType
   pickup: PlaceId
   dropoff: PlaceId
+  pickupAt?: GeoPoint
+  dropoffAt?: GeoPoint
   acceptedAt?: string
   arrivedAt?: string
   startedAt?: string

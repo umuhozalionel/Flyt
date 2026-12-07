@@ -1,7 +1,7 @@
 import { documentStatus, EXPIRY_WARNING_DAYS } from "./documents"
 import { feeInvoiceFor } from "./invoices"
 import { kmBetween } from "./eta"
-import { driverKmTo } from "./gps"
+import { driverKmToPickup } from "./gps"
 import { daysBetween, kigaliDay, kigaliMonth } from "./time"
 import { activeStatuses } from "./trip-rules"
 import { headingHome, preferencesOf, prefsAllow } from "./additions"
@@ -131,7 +131,7 @@ export function suggestDrivers(trip: Trip, drivers: Driver[], cars: Car[], firms
     const prefs = preferencesOf(driver.id, extras.preferences ?? [])
     if (!prefsAllow(trip, prefs, now)) continue
     const favourite = (extras.favourites ?? []).some((item) => item.riderId === trip.riderId && item.driverId === driver.id)
-    const distance = driverKmTo(driver, trip.pickup, { positions: extras.positions, roadFactor: extras.roadFactor, now })
+    const distance = driverKmToPickup(driver, trip, { positions: extras.positions, roadFactor: extras.roadFactor, now })
     rows.push({ driver, car, firm, km: distance.km, live: distance.live, favourite, headingHome: headingHome(prefs, now) })
   }
   const favouriteFirst = trip.status === "scheduled"

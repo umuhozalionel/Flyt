@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/shared/empty-state"
 import { formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import type { Trip } from "@/lib/types"
 import { TripPinBar } from "./trip-pin-bar"
 
@@ -27,7 +27,7 @@ export function FindingScreen({ trip, onCancel, onEdit, onHome }: { trip?: Trip;
       ) : (
         <div className="mt-4 rounded-2xl border bg-card p-4">
           <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">{trip ? `${placeName(trip.pickup)} → ${placeName(trip.dropoff)}` : ""}</span>
+            <span className="text-sm text-muted-foreground">{trip ? `${tripPlaceLabel(trip, "pickup")} → ${tripPlaceLabel(trip, "dropoff")}` : ""}</span>
             <span className="font-bold">{formatMoney(trip?.fare ?? 0)}</span>
           </div>
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-label={t("rider.finding.title")}>

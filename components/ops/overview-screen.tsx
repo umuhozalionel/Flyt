@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { formatDate, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { documentAlerts, openIncidents, opsKpis, unassignedRequests } from "@/lib/ops"
-import { placeName } from "@/lib/places"
+import { tripPlaceLabel } from "@/lib/places"
 import { useDriverPositions } from "@/lib/use-driver-position"
 import { Card, Kpi, LoadError, Loading, PageHeader } from "./ops-ui"
 import { useOpsData } from "./ops-data"
@@ -42,7 +42,7 @@ export function OverviewScreen() {
                   <li key={trip.id} className="flex items-center gap-2 text-sm">
                     <AlertTriangle className="size-4 shrink-0 text-amber-600" />
                     <Link href={`/ops/trips?id=${trip.id}`} className="min-w-0 flex-1 truncate hover:underline py-3 -my-3">
-                      {trip.id} · {placeName(trip.pickup)} → {placeName(trip.dropoff)}
+                      {trip.id} · {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                     </Link>
                     <StatusBadge status={trip.status} />
                   </li>

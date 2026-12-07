@@ -1,13 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { inKigali, type LngLat } from "./map"
+import { inRwanda, type LngLat } from "./map"
 
 export type LocationState = "idle" | "asking" | "on" | "denied" | "outside" | "unavailable"
 
 /**
  * The person's position, only after they tap to share it (the browser asks once; we never ask on page load).
- * If they shared it before, it starts again quietly. If they refuse, or are outside Kigali, the map stays on Kigali.
+ * If they shared it before, it starts again quietly. If they refuse, or are outside Rwanda, the map stays on Kigali.
  */
 export function useLocation() {
   const [state, setState] = useState<LocationState>("idle")
@@ -21,7 +21,7 @@ export function useLocation() {
     watch.current = navigator.geolocation.watchPosition(
       (found) => {
         const here: LngLat = [found.coords.longitude, found.coords.latitude]
-        if (!inKigali(here)) {
+        if (!inRwanda(here)) {
           setPosition(null)
           setState("outside")
           return

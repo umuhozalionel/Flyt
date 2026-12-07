@@ -1,12 +1,12 @@
 "use client"
 
-import { CalendarDays, CarFront, Check, ChevronDown, Clock3, Minus, Navigation2, Plus, Users, WifiOff } from "lucide-react"
+import { CalendarDays, CarFront, Check, ChevronRight, Clock3, Minus, Navigation2, Plus, Users, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/shared/skeleton"
 import { formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import { places } from "@/lib/places"
-import type { Company, PaymentMethod, PlaceId, TripType } from "@/lib/types"
+import { touchesAirport } from "@/lib/pricing"
+import type { Company, GeoPoint, PaymentMethod, TripType } from "@/lib/types"
 import type { BookingDraft } from "./types"
 
 export type OptionQuote = { fare: number; distanceKm: number; rate?: number } | { error: string }
@@ -28,6 +28,8 @@ const paymentOptions: { id: PaymentMethod; label: TranslationKey; mark: string }
 export function BookScreen(props: {
   draft: BookingDraft
   setDraft: (update: Partial<BookingDraft>) => void
+  /** Step 4: open the map to set the pickup or drop-off point. */
+  onPick: (kind: "pickup" | "dropoff") => void
   quotes?: Partial<Record<TripType, OptionQuote>>
   /** Minutes until the nearest free car reaches the pickup, per ride type. Missing type: no free car now. */
   etas?: Partial<Record<TripType, number>>
@@ -41,26 +43,24 @@ export function BookScreen(props: {
 }) {
   const t = useT()
   const { draft, setDraft, quotes, company, busy } = props
-  const touchesAirport = draft.pickup === "airport" || draft.dropoff === "airport"
-  // Shared commute is only for company staff; airport only when one end is the airport.
-  const options = rideOptions.filter((option) => (option.type !== "airport" || touchesAirport) && (option.type !== "shared_commute" || !!company))
+  const airport = touchesAirport([draft.pickupAt.lng, draft.pickupAt.lat], [draft.dropoffAt.lng, draft.dropoffAt.lat])
+  // Shared commute is only for company staff; airport only when one end is at the airport.
+  const options = rideOptions.filter((option) => (option.type !== "airport" || airport) && (option.type !== "shared_commute" || !!company))
   const shared = draft.type === "shared_commute"
   const selected = quotes?.[draft.type]
   const isHire = draft.type === "hourly" || draft.type === "daily"
 
-  const placeSelect = (label: TranslationKey, value: PlaceId, onChange: (value: PlaceId) => void, dot: string, bordered: boolean) => (
-    <label className={`flex items-center gap-3 ${bordered ? "border-b pb-3" : "pt-3"}`}>
-      <span className={`size-2.5 rounded-full ${dot}`} />
-      <span className="w-16 text-xs uppercase text-muted-foreground">{t(label)}</span>
-      <select aria-label={t(label)} value={value} onChange={(event) => onChange(event.target.value as PlaceId)} className="min-w-0 flex-1 appearance-none bg-transparent py-2 text-sm font-medium outline-none">
-        {places.map((place) => (
-          <option key={place.id} value={place.id}>
-            {place.name}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="size-4 text-muted-foreground" />
-    </label>
+  // Step 4: each end is a point picked on the map; the row shows its address and opens the map picker.
+  const pointRow = (label: TranslationKey, kind: "pickup" | "dropoff", point: GeoPoint, dot: string, bordered: boolean) => (
+    <button onClick={() => props.onPick(kind)} className={`flex w-full items-center gap-3 text-left ${bordered ? "border-b pb-3" : "pt-3"}`}>
+      <span className={`size-2.5 shrink-0 rounded-full ${dot}`} />
+      <span className="w-16 shrink-0 text-xs uppercase text-muted-foreground">{t(label)}</span>
+      <span className="min-w-0 flex-1 truncate py-2 text-sm font-medium" data-testid={`book-${kind}`}>
+        {point.address ?? t(kind === "pickup" ? "rider.book.setPickup" : "rider.book.setDropoff")}
+      </span>
+      <span className="sr-only">{t("rider.book.change")}</span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+    </button>
   )
 
   return (
@@ -68,8 +68,8 @@ export function BookScreen(props: {
       <h1 className="text-2xl font-semibold">{t("rider.book.title")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("rider.book.fixedNote")}</p>
       <div className="mt-5 rounded-2xl border bg-card p-4">
-        {placeSelect("rider.book.pickup", draft.pickup, (pickup) => setDraft({ pickup }), "bg-primary", true)}
-        {placeSelect("rider.book.dropoff", draft.dropoff, (dropoff) => setDraft({ dropoff }), "bg-foreground", false)}
+        {pointRow("rider.book.pickup", "pickup", draft.pickupAt, "bg-primary", true)}
+        {pointRow("rider.book.dropoff", "dropoff", draft.dropoffAt, "bg-foreground", false)}
       </div>
       <div className="mt-6 flex items-center justify-between">
         <h2 className="font-semibold">{t("rider.book.chooseRide")}</h2>
