@@ -35,7 +35,7 @@ select is((select count(*)::int from job_offers), 0, 'rider sees no job offers')
 select is((select array_agg(id order by id) from drivers), (select array_agg(distinct driver_id order by driver_id) from trips where rider_id = 'rider-1' and driver_id is not null), 'rider sees only drivers of their own trips');
 select throws_ok($$update trips set fare = 1 where rider_id = 'rider-1'$$, '42501', null, 'rider cannot write trips directly');
 select throws_ok($$insert into riders (id, name, phone) values ('x', 'x', '+250 788 999 999')$$, '42501', null, 'rider cannot insert rows directly');
-select is((select count(*)::int from trip_pins), (select count(*)::int from trips where rider_id = 'rider-1'), 'rider sees the PIN of their own trips only');
+select is((select count(*)::int from trip_pins), (select count(*)::int from trips where rider_id = 'rider-1' and status in ('driver_arriving', 'driver_arrived')), 'rider sees the PIN of their own trips only, and only while a driver who accepted is coming');
 
 -- ── Drivers (rule c) ──
 select pg_temp.act_as('driver-3');

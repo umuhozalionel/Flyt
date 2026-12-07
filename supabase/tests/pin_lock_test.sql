@@ -2,7 +2,7 @@
 -- Seeded online drivers, by road km to Remera: driver-2 (firm-1, 0), driver-4 (firm-1, 5), driver-1 (firm-1, 7), driver-10 (firm-2, 7).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(35);
 delete from driver_positions;
 update job_offers set expires_at = now() - interval '1 second' where status = 'pending';
 select public.expire_offers();
@@ -45,9 +45,9 @@ update t set pin = pg_temp.pin(id) where name = 'a';
 select ok((select pin ~ '^\d{4}$' from t where name = 'a'), 'a booking gets a 4-digit PIN straight away');
 select is((select count(*)::int from trip_pins where trip_id = pg_temp.trip('a')), 1, '... exactly one');
 
--- The rider reads it while the offer is still open (finding / offer moving).
+-- Step 5: the customer cannot read it while the offer is still open (finding / offer moving).
 select pg_temp.act_as('rider-20');
-select is((select pin from trip_pins where trip_id = pg_temp.trip('a')), (select pin from t where name = 'a'), 'the rider can read the PIN before any driver accepts');
+select is((select count(*)::int from trip_pins where trip_id = pg_temp.trip('a')), 0, 'the customer cannot read the PIN before a driver accepts');
 select pg_temp.as_runner();
 select pg_temp.act_as('driver-2');
 select is((select count(*)::int from trip_pins where trip_id = pg_temp.trip('a')), 0, 'the offered driver can never read it');
@@ -59,7 +59,6 @@ select throws_ok($$ delete from trip_pins where trip_id = (select id from t wher
 select throws_ok($$ insert into trip_pins (trip_id, pin) values ((select id from t where name = 'a'), '1111') $$, '23505', null, 'a second PIN cannot be added');
 select lives_ok($$ update trip_pins set wrong_tries = wrong_tries where trip_id = (select id from t where name = 'a') $$, 'the wrong-try count can still change');
 select pg_temp.act_as('rider-20');
-select is((select count(*)::int from (select 1 from trip_pins where trip_id = pg_temp.trip('a')) x), 1, 'riders have no write access (select only)');
 select throws_ok($$ update trip_pins set pin = '0000' $$, '42501', null, 'a rider cannot write a PIN');
 select pg_temp.as_runner();
 
@@ -85,6 +84,9 @@ select is(pg_temp.pin(pg_temp.trip('a')), (select pin from t where name = 'a'), 
 select pg_temp.respond('driver-2', pg_temp.trip('a'), true);
 select is((select status::text from trips where id = pg_temp.trip('a')), 'driver_arriving', 'the driver accepts');
 select ok((select body like '% accepted your ride. Your trip PIN is ' || (select pin from t where name = 'a') || '.' from notifications where trip_id = pg_temp.trip('a') and type = 'driver_assigned'), 'the "driver on the way" notice shows the PIN');
+select pg_temp.act_as('rider-20');
+select is((select pin from trip_pins where trip_id = pg_temp.trip('a')), (select pin from t where name = 'a'), 'Step 5: the customer reads the PIN once the driver accepts');
+select pg_temp.as_runner();
 select throws_ok($$ update trips set driver_id = 'driver-4' where id = (select id from t where name = 'a') $$, 'P0001', 'This trip is locked to the driver who accepted it. Only Ops can reassign it', 'after accept, the driver cannot be swapped directly');
 select throws_ok($$ update trips set status = 'requested', driver_id = null where id = (select id from t where name = 'a') $$, 'P0001', null, '... nor sent back to the queue');
 select is((select count(*)::int from job_offers where trip_id = pg_temp.trip('a') and status = 'pending'), 0, '... no offer is open for anyone else');
@@ -98,8 +100,22 @@ select pg_temp.as_runner();
 select is((select driver_id from trips where id = pg_temp.trip('a')), 'driver-4', 'Ops reassign moves an accepted trip');
 select is(pg_temp.pin(pg_temp.trip('a')), (select pin from t where name = 'a'), '... with the same PIN');
 select is(current_setting('app.ops_reassign', true), '', '... and the reassign mark is cleared afterwards');
+select pg_temp.act_as('rider-20');
+select is((select count(*)::int from trip_pins where trip_id = pg_temp.trip('a')), 0, 'Step 5: hidden after a reassign until the new driver accepts');
+select pg_temp.as_runner();
 select pg_temp.respond('driver-4', pg_temp.trip('a'), true);
 select is((select status::text from trips where id = pg_temp.trip('a')), 'driver_arriving', 'the new driver accepts');
+select pg_temp.act_as('rider-20');
+select is((select pin from trip_pins where trip_id = pg_temp.trip('a')), (select pin from t where name = 'a'), '... and the customer sees the same PIN again');
+select pg_temp.as_runner();
+update trips set status = 'driver_arrived' where id = pg_temp.trip('a');
+select pg_temp.act_as('rider-20');
+select is((select pin from trip_pins where trip_id = pg_temp.trip('a')), (select pin from t where name = 'a'), 'Step 5: still shown when the driver has arrived');
+select pg_temp.as_runner();
+update trips set status = 'in_progress', started_at = now() where id = pg_temp.trip('a');
+select pg_temp.act_as('rider-20');
+select is((select count(*)::int from trip_pins where trip_id = pg_temp.trip('a')), 0, 'Step 5: hidden again once the trip has started');
+select pg_temp.as_runner();
 
 -- ── An old offer cannot grab the trip back ──
 insert into t (name, id) select 'b', pg_temp.book('rider-19');

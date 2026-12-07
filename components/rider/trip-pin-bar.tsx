@@ -6,21 +6,22 @@ import { useT } from "@/lib/i18n"
 import { useLive } from "@/lib/use-live"
 import type { Trip } from "@/lib/types"
 
-/** Statuses where the rider still needs the PIN: from booking until the driver starts the trip. */
-export const pinStatuses: Trip["status"][] = ["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived"]
+/**
+ * Step 5 (2026-12-07): the customer sees the PIN only once a driver has accepted (on the way, arrived), until the trip
+ * starts. Never while Flyt is searching, while an offer waits for a driver's answer, or on a scheduled ride with no
+ * accepted driver. The database gives the PIN to the customer only in these statuses too.
+ */
+export const pinStatuses: Trip["status"][] = ["driver_arriving", "driver_arrived"]
 
 /** The trip's one PIN. It is made at booking and never changes, so the last value read stays shown during a reload. */
 export function useTripPin(tripId: string | undefined) {
   return useLive(() => (tripId ? api.getTripPin(tripId) : Promise.resolve(undefined)), ["trips"], [tripId]).data
 }
 
-/**
- * The rider's trip PIN, pinned to the bottom of the trip sheet from booking until the trip starts: while Flyt looks for
- * a driver, while an offer moves to another driver, and while the driver is on the way or waiting.
- */
+/** The customer's trip PIN, pinned to the bottom of the trip sheet while the accepted driver is on the way or waiting. */
 export function TripPinBar({ trip }: { trip: Trip }) {
   const t = useT()
-  const pin = useTripPin(trip.id)
+  const pin = useTripPin(pinStatuses.includes(trip.status) ? trip.id : undefined)
   if (!pinStatuses.includes(trip.status) || !pin) return null
   return (
     <div className="sticky bottom-0 z-10 -mx-5 mt-4 border-t bg-background/95 px-5 pb-3 pt-3 backdrop-blur" data-testid="trip-pin">

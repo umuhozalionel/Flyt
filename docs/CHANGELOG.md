@@ -2,6 +2,14 @@
 
 Newest first. Dates are in Kigali time.
 
+## Step 5: trip PIN only after a driver accepts (2026-12-07)
+
+- The customer sees the trip PIN only from the moment a driver accepts until the trip starts (driver on the way, arrived).
+- Hidden while searching, while an offer waits for an answer, while finding another driver, after an Ops reassign until the new driver accepts, and on a scheduled ride not yet accepted.
+- The database enforces it: the customer's read of `trip_pins` returns nothing outside those two statuses (migration `20261207000400_pin_after_accept.sql`). The "driver on the way" notice still carries the PIN.
+- Unchanged: one PIN per trip, made at booking, never re-made, locked after accept; only an Ops reassign changes the driver.
+- Tests: `tests/pin.test.ts`, `supabase/tests/pin_lock_test.sql` and `supabase/tests/rls_test.sql` updated.
+
 ## Step 4: pickup and drop-off anywhere in Rwanda (2026-12-07)
 
 - **Customers pick exact points.** Pickup and drop-off are now points on the map anywhere in Rwanda, not one of the 10 Kigali places. "Where to?" rows open a map with a pin in the middle: move the map, the address appears, "Confirm pickup" or "Confirm drop-off". "Use my location" (GPS) and quick picks (saved places and our places) move the map. Shared location now sets the pickup to that exact spot.

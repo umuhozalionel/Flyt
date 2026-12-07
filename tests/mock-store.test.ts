@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
-import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
+import { __peekTripPin, __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { buildSeed } from "@/lib/mock-data"
 import { TransitionError } from "@/lib/trip-rules"
 
@@ -64,7 +64,7 @@ describe("trip flow", () => {
   })
   test("blocked moves are rejected", async () => {
     const trip = await api.createBooking({ riderId: "rider-20", pickup: "remera", dropoff: "kcc", type: "private", paymentMethod: "momo" })
-    await expect(api.startTrip(trip.id, (await api.getTripPin(trip.id))!)).rejects.toBeInstanceOf(TransitionError)
+    await expect(api.startTrip(trip.id, __peekTripPin(trip.id)!)).rejects.toBeInstanceOf(TransitionError)
     await expect(api.endTrip(trip.id)).rejects.toBeInstanceOf(TransitionError)
   })
   test("a declined offer sends the trip back to requested", async () => {

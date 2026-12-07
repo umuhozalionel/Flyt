@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
-import { __reloadMockStore, __resetMockStore, mockSource as api } from "@/lib/data/mock"
+import { __peekTripPin, __reloadMockStore, __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { buildSeed } from "@/lib/mock-data"
 
 // Part 1 (approved 2026-11-21): one trip PIN, made at booking and never re-made, and the accept lock.
+// Step 5 (2026-12-07): the customer reads it only once a driver has accepted, until the trip starts.
 // The same rules as supabase/tests/pin_lock_test.sql. Seeded online drivers, by road km to Remera:
 // driver-2 (0), driver-4 (5), driver-1 (7).
 beforeEach(() => {
@@ -14,54 +15,79 @@ beforeEach(() => {
 const book = (riderId = "rider-20") => api.createBooking({ riderId, pickup: "remera", dropoff: "kcc", type: "private", paymentMethod: "momo" })
 const trip = async (id: string) => (await api.getTrip(id))!
 const pending = async (tripId: string) => (await api.getOffers()).find((offer) => offer.tripId === tripId && offer.status === "pending")!
+/** What the customer can read. */
 const pin = (tripId: string) => api.getTripPin(tripId)
+/** The trip's PIN whatever the status (what the driver must enter). */
+const peek = (tripId: string) => __peekTripPin(tripId)
 
 describe("trip PIN", () => {
-  test("made once at booking, and the same after a refresh or app restart", async () => {
+  test("made once at booking, shown only after a driver accepts, and the same after a refresh", async () => {
     const { id } = await book()
-    const first = await pin(id)
+    const first = peek(id)
     expect(first).toMatch(/^\d{4}$/)
-    expect(await pin(id)).toBe(first)
-    __reloadMockStore()
-    expect(await pin(id)).toBe(first)
-    __reloadMockStore()
     expect(await trip(id)).toMatchObject({ status: "assigned", driverId: "driver-2" })
+    expect(await pin(id)).toBeUndefined() // the offer is waiting for the driver's answer
+    __reloadMockStore()
+    expect(peek(id)).toBe(first)
+    await api.respondOffer((await pending(id)).id, true)
+    expect(await pin(id)).toBe(first) // driver on the way
+    __reloadMockStore()
     expect(await pin(id)).toBe(first)
+    await api.driverArrived(id)
+    expect(await pin(id)).toBe(first) // driver waiting
+    await api.startTrip(id, first!)
+    expect(await pin(id)).toBeUndefined() // trip started: not needed any more
+  })
+
+  test("hidden while searching and on a scheduled ride with no accepted driver", async () => {
+    const scheduled = await api.createBooking({ riderId: "rider-20", pickup: "remera", dropoff: "kcc", type: "private", paymentMethod: "momo", scheduledFor: new Date(Date.now() + 3 * 3_600_000).toISOString() })
+    expect(scheduled.status).toBe("scheduled")
+    expect(await pin(scheduled.id)).toBeUndefined()
+    expect(peek(scheduled.id)).toMatch(/^\d{4}$/)
   })
 
   test("unchanged through decline, expiry, 3 tries to the queue, Ops assign, take-over and reassign", async () => {
     const { id } = await book()
-    const first = await pin(id)
+    const first = peek(id)
     await api.respondOffer((await pending(id)).id, false) // decline: driver-4 is asked
     expect(await trip(id)).toMatchObject({ driverId: "driver-4", autoOfferTries: 2 })
-    expect(await pin(id)).toBe(first)
+    expect(peek(id)).toBe(first)
+    expect(await pin(id)).toBeUndefined()
 
     vi.useFakeTimers({ toFake: ["Date"] })
     vi.setSystemTime(Date.parse((await pending(id)).expiresAt) + 1000) // expiry: driver-1 is asked
     expect(await trip(id)).toMatchObject({ driverId: "driver-1", autoOfferTries: 3 })
     vi.useRealTimers()
-    expect(await pin(id)).toBe(first)
+    expect(peek(id)).toBe(first)
+    expect(await pin(id)).toBeUndefined()
 
     await api.respondOffer((await pending(id)).id, false) // 3 tries: the Ops queue
     expect(await trip(id)).toMatchObject({ status: "requested", autoOfferEnded: "tries" })
-    expect(await pin(id)).toBe(first)
+    expect(peek(id)).toBe(first)
+    expect(await pin(id)).toBeUndefined()
 
     await api.assignDriver(id, "driver-2", "admin-1")
-    expect(await pin(id)).toBe(first)
+    expect(peek(id)).toBe(first)
+    expect(await pin(id)).toBeUndefined()
     await api.respondOffer((await pending(id)).id, true)
+    expect(await pin(id)).toBe(first)
     await api.reassignDriver(id, "driver-4", "admin-1")
     expect(await trip(id)).toMatchObject({ status: "assigned", driverId: "driver-4" })
-    expect(await pin(id)).toBe(first)
+    expect(peek(id)).toBe(first)
+    expect(await pin(id)).toBeUndefined()
 
     const other = await book("rider-19")
-    const otherPin = await pin(other.id)
+    const otherPin = peek(other.id)
     await api.stopAutoOffer(other.id) // take-over
-    expect(await pin(other.id)).toBe(otherPin)
+    expect(peek(other.id)).toBe(otherPin)
+    // After the reassign, the new driver accepts: the customer sees the same PIN again.
+    await api.respondOffer((await pending(id)).id, true)
+    expect(await pin(id)).toBe(first)
   })
 
   test("the \"driver on the way\" notice carries the PIN", async () => {
     const { id } = await book()
-    const first = await pin(id)
+    const first = peek(id)
     await api.respondOffer((await pending(id)).id, true)
     const notice = (await api.getNotifications({ kind: "rider", id: "rider-20" })).find((item) => item.tripId === id && item.type === "driver_assigned")
     expect(notice?.body).toBe(`Grace accepted your ride. Your trip PIN is ${first}.`)

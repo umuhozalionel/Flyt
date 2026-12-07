@@ -331,6 +331,9 @@ function pickFirm(type: Trip["type"]): Firm {
   return withDriver ?? candidates[0]
 }
 
+/** Statuses in which the customer can read the trip PIN (Step 5). */
+const PIN_VISIBLE: Trip["status"][] = ["driver_arriving", "driver_arrived"]
+
 function quote(input: QuoteInput): RideQuote & { pickupPlace?: string; dropoffPlace?: string } {
   const firm = pickFirm(input.type)
   if (input.pickupAt && input.dropoffAt) {
@@ -1399,7 +1402,8 @@ export const mockSource: DataSource = {
   async getTripPin(tripId) {
     const s = store()
     const trip = s.trips.find((item) => item.id === tripId)
-    if (!trip) return undefined
+    // Step 5: only once a driver has accepted, until the trip starts (the trip_pins policy in Postgres).
+    if (!trip || !PIN_VISIBLE.includes(trip.status)) return undefined
     return tripPinOf(trip.id)
   },
 
@@ -2158,4 +2162,9 @@ export function __resetMockStore(seed?: MockDb) {
 export function __reloadMockStore() {
   db = JSON.parse(JSON.stringify(store())) as MockDb
   setPlaceData({ places: db.places, distances: db.distances })
+}
+
+/** For tests: a trip's PIN whatever its status (the PIN the driver must enter). */
+export function __peekTripPin(tripId: string) {
+  return tripPinOf(tripId)
 }
