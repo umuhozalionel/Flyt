@@ -1,8 +1,10 @@
+import { fileURLToPath } from "node:url"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-const root = new URL("..", import.meta.url).pathname
+// fileURLToPath, not .pathname: on Windows .pathname gives "/F:/..." and paths break.
+const root = fileURLToPath(new URL("..", import.meta.url))
 const read = (path: string) => readFileSync(join(root, path), "utf8")
 
 function sourceFiles(dir: string): string[] {

@@ -8,18 +8,20 @@ import { placesSql, seedSql, testOtpToml } from "../scripts/supabase-sql"
 const root = join(__dirname, "..", "supabase")
 const files = { places: join(root, "migrations", "20261119000200_places.sql"), seed: join(root, "seed.sql") }
 const update = process.env.UPDATE_SQL === "1"
+// Git on Windows (core.autocrlf) can check files out with CRLF line ends; compare the text, not the line ends.
+const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n")
 
 describe("Supabase files match the app data", () => {
   test("places migration", () => {
     if (update) writeFileSync(files.places, placesSql())
-    expect(readFileSync(files.places, "utf8")).toBe(placesSql())
+    expect(read(files.places)).toBe(placesSql())
   })
   test("seed.sql", () => {
     if (update) writeFileSync(files.seed, seedSql())
-    expect(readFileSync(files.seed, "utf8")).toBe(seedSql())
+    expect(read(files.seed)).toBe(seedSql())
   })
   test("every seeded phone has the local test SMS code", () => {
-    const config = readFileSync(join(root, "config.toml"), "utf8")
+    const config = read(join(root, "config.toml"))
     for (const line of testOtpToml().split("\n")) expect(config).toContain(line)
   })
 })
