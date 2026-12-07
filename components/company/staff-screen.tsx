@@ -19,7 +19,7 @@ import { Card, LoadError, NoCompany, PageHeader } from "./company-ui"
 /** Staff: add, remove and invite by phone. Invites go from the admin's own phone; Flyt sends no SMS in this version. */
 export function CompanyStaff() {
   const t = useT()
-  const { toast } = useCompany()
+  const { toast, readOnly } = useCompany()
   const { data, error } = useCompanyData()
   const [dialog, setDialog] = useState<"add" | "invite">()
   const [removing, setRemoving] = useState<Rider>()
@@ -46,6 +46,7 @@ export function CompanyStaff() {
         title={t("company.staff.title")}
         detail={t("company.staff.detail", { count: data.staff.length, total: data.company.staffCount })}
         action={
+          !readOnly && (
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="min-h-11" onClick={() => setDialog("invite")}>
               <MessageSquareText className="size-4" /> {t("company.staff.invite")}
@@ -54,6 +55,7 @@ export function CompanyStaff() {
               <Plus className="size-4" /> {t("company.staff.add")}
             </Button>
           </div>
+          )
         }
       />
       <Card>
@@ -65,7 +67,7 @@ export function CompanyStaff() {
                 <Th>{t("company.staff.phone")}</Th>
                 <Th className="text-right">{t("company.staff.monthTrips")}</Th>
                 <Th>{t("company.staff.routes")}</Th>
-                <Th className="text-right">{t("company.staff.action")}</Th>
+                {!readOnly && <Th className="text-right">{t("company.staff.action")}</Th>}
               </tr>
             </THead>
             <TBody>
@@ -81,11 +83,13 @@ export function CompanyStaff() {
                     <Td>{formatPhone(rider.phone)}</Td>
                     <Td className="text-right tabular-nums">{month.trips}</Td>
                     <Td>{routes.map((route) => route.name).join(", ") || "—"}</Td>
-                    <Td className="text-right">
-                      <Button size="sm" variant="outline" className="min-h-11" onClick={() => setRemoving(rider)} aria-label={t("company.staff.removeLabel", { name: rider.name })}>
-                        <Trash2 className="size-4" /> {t("company.staff.remove")}
-                      </Button>
-                    </Td>
+                    {!readOnly && (
+                      <Td className="text-right">
+                        <Button size="sm" variant="outline" className="min-h-11" onClick={() => setRemoving(rider)} aria-label={t("company.staff.removeLabel", { name: rider.name })}>
+                          <Trash2 className="size-4" /> {t("company.staff.remove")}
+                        </Button>
+                      </Td>
+                    )}
                   </Tr>
                 )
               })}
@@ -96,9 +100,9 @@ export function CompanyStaff() {
         )}
       </Card>
       <p className="mt-3 text-xs text-muted-foreground">{t("company.staff.joinCodeNote", { code: data.company.joinCode })}</p>
-      {dialog === "add" && <AddStaffDialog companyId={data.company.id} onClose={() => setDialog(undefined)} />}
-      {dialog === "invite" && <InviteDialog companyName={data.company.name} joinCode={data.company.joinCode} onClose={() => setDialog(undefined)} />}
-      {removing && (
+      {!readOnly && dialog === "add" && <AddStaffDialog companyId={data.company.id} onClose={() => setDialog(undefined)} />}
+      {!readOnly && dialog === "invite" && <InviteDialog companyName={data.company.name} joinCode={data.company.joinCode} onClose={() => setDialog(undefined)} />}
+      {!readOnly && removing && (
         <Dialog title={t("company.staff.removeTitle", { name: removing.name })} description={t("company.staff.removeDetail")} onClose={() => setRemoving(undefined)} closeLabel={t("common.close")}>
           <div className="flex justify-end gap-2">
             <Button variant="outline" className="min-h-11" onClick={() => setRemoving(undefined)}>

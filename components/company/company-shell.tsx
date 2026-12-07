@@ -1,8 +1,8 @@
 "use client"
 
-import { ChartNoAxesCombined, FileText, ListChecks, Route, Users } from "lucide-react"
+import { ArrowLeft, ChartNoAxesCombined, Eye, FileText, ListChecks, Route, Users } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import type { ReactNode } from "react"
 import { Logo } from "@/components/shared/logo"
 import { NotificationBell } from "@/components/shared/notification-center"
@@ -11,6 +11,7 @@ import { ThemeToggle } from "@/components/shared/theme"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import { Select } from "@/components/ui/input"
 import * as api from "@/lib/api"
+import { endCompanyView } from "@/lib/company-view"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { useLive } from "@/lib/use-live"
 import { CompanyProvider, useCompany } from "./company-context"
@@ -32,12 +33,43 @@ export function CompanyShell({ children }: { children: ReactNode }) {
       <CompanyProvider toast={toast}>
         <div className="min-h-screen bg-background text-foreground">
           <TopBar />
+          <ViewBanner />
           <main className="mx-auto max-w-6xl px-4 pb-16 pt-5 sm:px-6">{children}</main>
           <footer className="mx-auto max-w-6xl px-4 pb-6 text-xs text-muted-foreground sm:px-6">{t("common.copyright")}</footer>
         </div>
       </CompanyProvider>
       {message && <Toast message={message} onClose={clear} />}
     </>
+  )
+}
+
+/** A platform admin viewing this company from Ops: read only, with a way back. */
+function ViewBanner() {
+  const t = useT()
+  const router = useRouter()
+  const { readOnly, companyId } = useCompany()
+  const { data: companies } = useLive(api.getCompanies, ["companies"])
+  if (!readOnly) return null
+  const name = companies?.find((company) => company.id === companyId)?.name ?? ""
+  return (
+    <div role="status" className="border-b bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2 sm:px-6">
+        <Eye className="size-4 shrink-0" aria-hidden />
+        <p className="min-w-0 flex-1 text-sm">
+          <strong>{t("company.view.banner", { company: name })}</strong> <span className="opacity-80">{t("company.view.detail")}</span>
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            endCompanyView()
+            router.push("/ops/companies")
+          }}
+          className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-current/30 px-3 text-sm font-medium"
+        >
+          <ArrowLeft className="size-4" aria-hidden /> {t("company.view.back")}
+        </button>
+      </div>
+    </div>
   )
 }
 

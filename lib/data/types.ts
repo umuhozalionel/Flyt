@@ -328,6 +328,8 @@ export interface DataSource {
   getPushSettings(): Promise<PushSettings>
   setPushSettings(functionUrl: string, secret?: string): Promise<PushSettings>
   getAuditLog(): Promise<AuditEntry[]>
+  /** A platform admin opened a company's dashboard read-only: goes into the audit log. Platform admins only. */
+  logCompanyView(companyId: string, byAdminId?: string): Promise<void>
   getSystemHealth(): Promise<SystemHealth>
 
   // Drivers

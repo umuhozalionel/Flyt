@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowLeft, Download, Pencil, Plus, Search } from "lucide-react"
+import { ArrowLeft, Download, Eye, Pencil, Plus, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
@@ -9,9 +9,10 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
-import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
+import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
 import { companyMonth, companyStaff, companyTrips } from "@/lib/company"
+import { startCompanyView } from "@/lib/company-view"
 import { downloadCsv } from "@/lib/csv"
 import { companiesCsv } from "@/lib/exports"
 import { formatMoney, formatPhone } from "@/lib/format"
@@ -27,6 +28,26 @@ import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable
 export function CompanyStatusBadge({ status }: { status: CompanyStatus }) {
   const t = useT()
   return <Badge variant={status === "active" ? "secondary" : "outline"}>{t(`ops.companyStatus.${status}` as TranslationKey)}</Badge>
+}
+
+/** Platform admins: open this company's /company dashboard read-only. The company portal logs the view. */
+function ViewDashboardButton({ company, small }: { company: Company; small?: boolean }) {
+  const t = useT()
+  const router = useRouter()
+  return (
+    <Button
+      variant="outline"
+      size={small ? "sm" : undefined}
+      className="min-h-11"
+      onClick={() => {
+        startCompanyView(company.id)
+        router.push("/company")
+      }}
+      aria-label={small ? t("ops.companies.viewDashboardLabel", { name: company.name }) : undefined}
+    >
+      <Eye className="size-4" aria-hidden /> {t("ops.companies.viewDashboard")}
+    </Button>
+  )
 }
 
 export function CompaniesScreen() {
@@ -103,6 +124,9 @@ export function CompaniesScreen() {
             <SortTh table={table} column="spend" className="text-right">{t("ops.companies.monthSpend")}</SortTh>
             <SortTh table={table} column="code">{t("ops.companies.joinCode")}</SortTh>
             <SortTh table={table} column="status">{t("ops.companies.status")}</SortTh>
+            <Th className="text-right">
+              <span className="sr-only">{t("ops.companies.viewDashboard")}</span>
+            </Th>
           </tr>
         </THead>
         <TBody>
@@ -127,12 +151,15 @@ export function CompaniesScreen() {
                 <Td>
                   <CompanyStatusBadge status={company.status} />
                 </Td>
+                <Td className="text-right">
+                  <ViewDashboardButton company={company} small />
+                </Td>
               </Tr>
             )
           })}
           {!rows.length && (
             <tr>
-              <Td colSpan={8} className="py-8 text-center text-muted-foreground">
+              <Td colSpan={9} className="py-8 text-center text-muted-foreground">
                 {t("table.none")}
               </Td>
             </tr>
@@ -173,6 +200,7 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
         detail={t("ops.companies.detailHint")}
         action={
           <div className="flex flex-wrap gap-2">
+            <ViewDashboardButton company={company} />
             <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>

@@ -121,6 +121,7 @@ export const setDistance: DataSource["setDistance"] = (from, to, km) => source.s
 export const getPushSettings = () => source.getPushSettings()
 export const setPushSettings: DataSource["setPushSettings"] = (functionUrl, secret) => source.setPushSettings(functionUrl, secret)
 export const getAuditLog = () => source.getAuditLog()
+export const logCompanyView: DataSource["logCompanyView"] = (companyId, byAdminId) => source.logCompanyView(companyId, byAdminId)
 export const getSystemHealth = () => source.getSystemHealth()
 
 export const signInDriver: DataSource["signInDriver"] = (input) => source.signInDriver(input)

@@ -1909,6 +1909,15 @@ export const mockSource: DataSource = {
     await delay()
     return clone(store().audit)
   },
+  async logCompanyView(companyId, byAdminId) {
+    const s = store()
+    const admin = actingAdmin(byAdminId)
+    if (admin?.role !== "platform_admin" || admin.active === false) throw new Error("Only platform admins can do this")
+    const company = s.companies.find((item) => item.id === companyId)
+    if (!company) throw new Error("Company not found")
+    recordAudit("viewed", "companies", companyId, { name: company.name, readOnly: true }, admin.name, admin.role)
+    commit(["audit"])
+  },
 
   async getSystemHealth() {
     await delay()

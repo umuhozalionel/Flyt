@@ -10,6 +10,6 @@ export { Card, Facts, Kpi, LoadError, Loading, PageHeader }
 /** Shown while no company admin exists to sign in as. */
 export function NoCompany() {
   const t = useT()
-  const { admins } = useCompany()
-  return admins.length ? <Loading /> : <p className="text-sm text-muted-foreground">{t("company.noAdmin")}</p>
+  const { admins, readOnly } = useCompany()
+  return admins.length || readOnly ? <Loading /> : <p className="text-sm text-muted-foreground">{t("company.noAdmin")}</p>
 }

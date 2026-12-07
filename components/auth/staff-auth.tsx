@@ -7,7 +7,8 @@ import * as api from "@/lib/api"
 import type { StaffSignIn } from "@/lib/api"
 import { featureFlags } from "@/lib/config"
 import { useT } from "@/lib/i18n"
-import { AuthPage, SignInForm, safeNext } from "./auth-parts"
+import { staffDestination } from "@/lib/staff-access"
+import { AuthPage, SignInForm } from "./auth-parts"
 import { AuthenticatorStep, StaffPhoneSignIn } from "./staff-steps"
 
 /**
@@ -36,11 +37,11 @@ export function StaffSignInPage() {
     }
   }, [])
 
+  // `next` is followed only to a portal this person has a role for; otherwise their roles decide. Never back to sign-in.
   function go(current: StaffSignIn) {
-    const next = params.get("next")
-    if (next) return router.replace(safeNext(next, "/ops"))
-    if (current.ops.length && current.company.length) return setChoose(true)
-    router.replace(current.ops.length ? "/ops" : "/company")
+    const where = staffDestination(current, params.get("next"))
+    if (where === "choose") return setChoose(true)
+    if (where) router.replace(where)
   }
 
   async function afterSignIn(current: StaffSignIn) {

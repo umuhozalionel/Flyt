@@ -238,7 +238,7 @@ export interface AuditEntry {
   at: string
   actorName: string
   actorRole: string
-  action: "added" | "changed" | "removed"
+  action: "added" | "changed" | "removed" | "viewed"
   /** The table or kind of record, e.g. "firms", "pricing_plans", "admins". */
   entity: string
   entityId: string

@@ -612,6 +612,7 @@ export const supabaseSource: DataSource = {
     fail(error)
     return camelAll<AuditEntry & { id: number }>(data as Row[]).map((row) => ({ ...row, id: String(row.id) }))
   },
+  logCompanyView: (companyId) => write(["audit"], async () => void (await rpc("log_company_view", { p_company: companyId }))),
   getSystemHealth: async () => {
     const health = await rpc<SystemHealth>("system_health")
     return { ...health, cronJobs: health.cronJobs ?? [], errors: health.errors ?? [] }

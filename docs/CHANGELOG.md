@@ -2,6 +2,15 @@
 
 Newest first. Dates are in Kigali time.
 
+## Fix: staff sign-in loop (2026-12-07)
+
+- **The bug**: after signing out of Ops, the page reloaded at /ops, the gate sent to `/staff/sign-in?next=/ops`, and a company admin who then signed in was sent to /ops, bounced back to sign-in, and looped.
+- **After sign-in**, `next` is followed only to a portal the person has a role for (/ops for platform and firm admins, /company for company admins). Otherwise their roles decide: Ops only → /ops, company only → /company, both → the choice screen (`lib/staff-access.ts`).
+- **Sign out** from any staff portal goes to `/staff/sign-in` with no `next`.
+- **No role for this portal**: a signed-in person sees "You don't have access to this page" with links to the portals they do have and Sign out, never the sign-in page again.
+- **Platform admins: "View dashboard"** on each company in Ops > Companies (list and detail). It opens that company's /company dashboard read-only, with the banner "Viewing <company> as Flyt admin" and "Back to Ops". Add staff, Invite, Remove and driver chat are hidden. The view lasts for that browser tab only. Every view is in the audit log as "Viewed" (new RPC `log_company_view`, platform admins only; migration `20261207000500_staff_access.sql`). Company admins still see only their own company.
+- Tests: `tests/staff-access.test.ts` (routing, no loop in any sign-out/sign-in order, read-only view) and `supabase/tests/staff_access_test.sql`.
+
 ## Step 5: trip PIN only after a driver accepts (2026-12-07)
 
 - The customer sees the trip PIN only from the moment a driver accepts until the trip starts (driver on the way, arrived).

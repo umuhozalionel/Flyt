@@ -1,9 +1,10 @@
 "use client"
 
 import { createContext, useContext, useMemo, type ReactNode } from "react"
-import { StaffGate } from "@/components/auth/staff-gate"
+import { StaffGate, StaffLoading, StaffNoAccess } from "@/components/auth/staff-gate"
 import * as api from "@/lib/api"
 import { scopeFor, type OpsScope } from "@/lib/ops"
+import { portalAccess, staffPortals } from "@/lib/staff-access"
 import type { AdminUser } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
 import { useStored } from "@/lib/use-stored"
@@ -33,8 +34,16 @@ export function OpsProvider({ children, toast }: { children: ReactNode; toast: (
     const admin = admins.find((item) => item.id === adminId) ?? admins.find((item) => item.role === "platform_admin") ?? admins[0]
     return { admins, admin, scope: scopeFor(admin), isPlatform: admin?.role !== "firm_admin", setAdminId, toast }
   }, [data, adminId, setAdminId, toast])
-  // Staff sign in on /staff/sign-in; with Supabase, platform admins also need their authenticator app there.
-  if (session && (session.needsMfa || !value.admins.length)) return <StaffGate />
+  const blocked = !!session && (session.needsMfa || !value.admins.length)
+  // Only when this portal is closed to them: are they signed in at all, and with which roles?
+  const { data: staff, error: staffError } = useLive(() => (blocked ? api.getStaffSignIn() : Promise.resolve(undefined)), ["admins"], [blocked])
+  if (blocked) {
+    // Staff sign in on /staff/sign-in; with Supabase, platform admins also need their authenticator app there.
+    if (!staff && !staffError) return <StaffLoading />
+    // Signed in without an Ops role (a company admin): say so, never back to sign-in, so there is no loop.
+    if (staff && portalAccess(staff, "ops") === "no-access") return <StaffNoAccess portals={staffPortals(staff)} />
+    return <StaffGate />
+  }
   return <OpsContext.Provider value={value}>{children}</OpsContext.Provider>
 }
 
