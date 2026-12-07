@@ -1,6 +1,6 @@
 "use client"
 
-import { BellRing, Download, Flag, Pencil, Plus, Power, Trash2 } from "lucide-react"
+import { BellRing, Download, Flag, Pencil, Plus, Power, RotateCcw, Trash2 } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -116,6 +116,7 @@ export function SettingsScreen() {
         <PushSettingsCard />
         <RoadFactorCard />
         <EventsCard />
+        {api.isLocalData && <SystemCard />}
         <FeatureFlagsCard />
       </div>
       <AdditionsSettings firms={data.allFirms} />
@@ -372,6 +373,37 @@ function RoadFactorCard() {
         </Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">{t("gps.roadFactorHint")}</p>
+    </Card>
+  )
+}
+
+/** Local data only (never with Supabase): put every record in this browser back to the start data. */
+function SystemCard() {
+  const t = useT()
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function reset() {
+    setBusy(true)
+    try {
+      await api.resetLocalData()
+      window.location.reload()
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card title={t("settings.system")}>
+      <p className="text-sm text-muted-foreground">{t("settings.system.detail")}</p>
+      <Button variant="outline" className="mt-3 min-h-11" onClick={() => setAsking(true)}>
+        <RotateCcw className="size-4" aria-hidden /> {t("settings.resetData")}
+      </Button>
+      {asking && (
+        <Dialog title={t("settings.resetData")} description={t("settings.resetConfirm")} onClose={() => setAsking(false)} closeLabel={t("common.close")}>
+          <Button variant="destructive" className="min-h-12 w-full" disabled={busy} onClick={() => void reset()}>
+            <RotateCcw className="size-4" aria-hidden /> {busy ? t("settings.resetting") : t("settings.resetData")}
+          </Button>
+        </Dialog>
+      )}
     </Card>
   )
 }

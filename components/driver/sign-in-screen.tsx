@@ -4,7 +4,6 @@ import { useState } from "react"
 import { DevSignIn } from "@/components/shared/dev-sign-in"
 import { sendCode } from "@/components/rider/sign-in-screen"
 import { Button } from "@/components/ui/button"
-import { isDemoData } from "@/lib/api"
 import { normalizePhone } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 
@@ -40,7 +39,6 @@ export function DriverSignIn({ busy, onSubmit, toast }: { busy: boolean; onSubmi
       <Button type="submit" disabled={busy} className="mt-6 min-h-14 w-full text-base">
         {busy ? t("common.saving") : t("driver.signin.continue")}
       </Button>
-      {isDemoData && <p className="mt-4 rounded-xl bg-secondary p-3 text-xs text-muted-foreground">{t("driver.signin.demoHint")}</p>}
     </form>
     <DevSignIn toast={toast} onSignedIn={() => onSubmit("", "")} />
     </div>

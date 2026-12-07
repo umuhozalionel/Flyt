@@ -5,7 +5,7 @@ How to run Flyt day to day during the pilot. Everything here is done in Flyt Ope
 ## Before the pilot starts
 
 1. The cloud Supabase project is set up ([CLOUD.md](CLOUD.md)), and `npm run cloud:check` passes.
-2. The real emergency number is set (`NEXT_PUBLIC_EMERGENCY_NUMBER`). Until then, the SOS screen shows a sample number with a note.
+2. The real emergency number is set (`NEXT_PUBLIC_EMERGENCY_NUMBER`). Until then, SOS offers only "Notify Flyt operations", and Ops > Health shows a warning.
 3. Each partner firm is added under **Firms**, with its RURA licence number and expiry, TIN, MoMo and Airtel merchant codes, and fee (10, 12 or 15%).
 4. Each car and driver is added. Their documents are uploaded by the driver and approved under **Drivers** and **Cars**. Approval is refused while any document is expired, missing or rejected.
 5. Company clients are added under **Companies**, with their join codes. Shared commute routes go under **Shared commutes**.
@@ -43,7 +43,7 @@ How to run Flyt day to day during the pilot. Everything here is done in Flyt Ope
 | As they come | Incidents | Open each new incident (SOS, complaint, damage, lost item), add notes and set the status. Safety first: call the rider or driver |
 | End of day | Trips | Look for trips with payment "pending" or "failed" and follow up with the firm |
 
-Automatic offers (approved 2026-11-20) can be switched off for everyone or per firm in **Settings**, then **Automatic offers**. Off means every trip is assigned by hand. The sample-mode demo toggle ("accept for the driver") still exists only with sample data.
+Automatic offers (approved 2026-11-20) can be switched off for everyone or per firm in **Settings**, then **Automatic offers**. Off means every trip is assigned by hand.
 
 ## Every week
 

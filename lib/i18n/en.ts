@@ -2,6 +2,7 @@ import additions from "./en-additions"
 import polish from "./en-polish"
 import ops9 from "./en-ops9"
 import drivers from "./en-drivers"
+import shipping from "./en-shipping"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
@@ -10,6 +11,7 @@ const en = {
   ...polish,
   ...ops9,
   ...drivers,
+  ...shipping,
   "brand.name": "Flyt",
   "meta.title": "Flyt — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",
@@ -73,15 +75,6 @@ const en = {
   "start.intro": "A simpler way to get around Kigali. Book a car with a RURA-licensed local partner, with your fare upfront and your ride in good hands.",
   "start.verified": "Verified partners",
   "start.priceFirst": "Price before you ride",
-  "start.rider": "Rider app",
-  "start.riderDetail": "Book a trusted ride around Kigali.",
-  "start.driver": "Driver app",
-  "start.driverDetail": "Manage trips and track your earnings.",
-  "start.ops": "Flyt Operations",
-  "start.opsDetail": "Dispatch, partners and pilot insights.",
-  "start.company": "Company portal",
-  "start.companyDetail": "Keep every work trip in view.",
-  "start.demoNote": "Demo experience · No real bookings or payments",
   "start.mock.city": "Kigali, RW",
   "start.mock.area": "Kimihurura",
   "start.mock.greeting": "GOOD AFTERNOON",
@@ -175,9 +168,6 @@ const en = {
   "rider.trip.share": "Share trip",
   "rider.trip.shareReady": "A secure trip link is ready to share.",
   "rider.trip.safety": "Safety",
-  "rider.trip.demoArrived": "Driver arrived",
-  "rider.trip.demoStart": "Start trip",
-  "rider.trip.demoEnd": "End trip",
   "rider.trip.fareTax": "Fare {fare} · Tax: per EBM receipt",
   "rider.trip.updateFailed": "That update didn’t go through. Try again.",
 
@@ -186,7 +176,6 @@ const en = {
   "rider.sos.call": "Call {number}",
   "rider.sos.notify": "Notify Flyt Operations",
   "rider.sos.notified": "Flyt Operations has been notified about your trip.",
-  "rider.sos.demoNote": "Sample contact number. Set the real one before the pilot.",
 
   "rider.complete.arrived": "You’ve arrived",
   "rider.complete.thanks": "Thanks for riding with Flyt, {name}.",
@@ -225,7 +214,6 @@ const en = {
   "rider.receipt.total": "Total fare",
   "rider.receipt.taxNote": "Tax is calculated and issued by the firm's EBM system.",
   "rider.receipt.download": "Download",
-  "rider.receipt.downloadDemo": "Receipt download is a demo action.",
   "rider.receipt.share": "Share",
   "rider.receipt.shareCopied": "Receipt share link copied.",
 
@@ -251,7 +239,7 @@ const en = {
   "rider.signin.subtitle": "Sign in with your phone number.",
   "rider.signin.phone": "Phone number",
   "rider.signin.sendCode": "Send SMS code",
-  "rider.signin.codeSent": "Demo SMS code sent. Any 6 digits will work.",
+  "rider.signin.codeSent": "Code sent.",
   "driver.docs.privateNote": "The file is stored privately. Only you, your firm admin and Flyt Operations can open it.",
   "ops.docs.viewFile": "View file",
   "ops.docs.noFile": "No file was sent with this document.",
@@ -275,7 +263,6 @@ const en = {
   "rider.signin.continue": "Continue",
   "rider.signin.companyCode": "Join with a company code",
   "rider.signin.companyCodeHint": "Ask your company admin for a Flyt company code.",
-  "rider.signin.demoNote": "Demo sign-in · Any 6-digit code works.",
   "rider.signin.invalidPhone": "Enter a valid Rwandan phone number.",
   "rider.signin.invalidCode": "Enter the 6-digit SMS code.",
   "rider.signin.welcome": "You’re signed in. Welcome to Flyt.",
@@ -423,7 +410,7 @@ const en = {
   "ops.nav.firms": "Firms",
   "ops.nav.drivers": "Drivers",
   "ops.nav.cars": "Cars",
-  "ops.role.label": "Viewing as",
+  "ops.role.label": "Your role",
   "ops.role.platform": "Platform admin · {name}",
   "ops.role.firm": "Firm admin · {firm}",
 
@@ -454,8 +441,6 @@ const en = {
 
   "ops.dispatch.title": "Dispatch",
   "ops.dispatch.detail": "Assign the nearest free driver. Nearest first, then best rated.",
-  "ops.dispatch.autoDemo": "Demo mode: assign automatically and act for drivers",
-  "ops.dispatch.autoOnNote": "Demo mode is on (demo data only). New rider bookings are assigned without Dispatch, and demo buttons can act for drivers. Turn it off to test manual dispatch.",
   "ops.dispatch.waiting": "Waiting for a driver ({count})",
   "ops.dispatch.accepting": "Waiting for the driver to accept ({count})",
   "ops.dispatch.scheduled": "Scheduled ({count})",
@@ -476,7 +461,6 @@ const en = {
   "ops.dispatch.reassignTo": "Move here",
   "ops.dispatch.hideReassign": "Keep this driver",
   "ops.dispatch.cancel": "Cancel trip",
-  "ops.dispatch.demoAccept": "Demo: accept for the driver",
   "ops.dispatch.offerLeft": "Offer: {seconds}s left",
   "ops.dispatch.noOffer": "No open offer",
   "ops.dispatch.acceptedAt": "Accepted {time}",
@@ -696,7 +680,6 @@ const en = {
   "driver.signin.title": "Driver sign in",
   "driver.signin.subtitle": "Use the phone number your firm registered with Flyt.",
   "driver.signin.continue": "Sign in",
-  "driver.signin.demoHint": "Demo: any 6-digit code works. Try Grace Uwamahoro, 0788 330 111.",
 
   "driver.home.drivingFor": "Driving for {firm}",
   "driver.home.hello": "Hello, {name}",
@@ -772,7 +755,7 @@ const en = {
   "driver.docs.detail": "Keep every document valid to stay online. Badges warn 30 days before expiry.",
   "driver.docs.upload": "Upload new",
   "driver.docs.uploadTitle": "New {doc}",
-  "driver.docs.mockNote": "Demo: the file stays on this phone. Flyt Operations reviews the new date.",
+  "driver.docs.mockNote": "The file stays on this device. Flyt Operations reviews the new date.",
   "driver.docs.file": "Photo or PDF",
   "driver.docs.expiry": "New expiry date",
   "driver.docs.send": "Send for review",

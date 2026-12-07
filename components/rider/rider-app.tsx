@@ -5,13 +5,12 @@ import { ArrowLeft, Clock3, Home, UserRound, WifiOff } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Logo } from "@/components/shared/logo"
-import { SampleBadge } from "@/components/shared/sample-badge"
 import { MapSheet } from "@/components/shared/map-sheet"
 import { NotificationBell } from "@/components/shared/notification-center"
 import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
-import { dataSource, demoRiderId } from "@/lib/config"
+import { dataSource } from "@/lib/config"
 import { initials } from "@/lib/format"
 import { haptic } from "@/lib/haptics"
 import { nearestPlace } from "@/lib/map"
@@ -19,7 +18,6 @@ import { useLocation } from "@/lib/use-location"
 import { useLanguage, useT, type TranslationKey } from "@/lib/i18n"
 import { firmsOffering, quoteFare } from "@/lib/pricing"
 import { activeStatuses, cancelledStatuses } from "@/lib/trip-rules"
-import { useAutoDispatch } from "@/lib/use-demo"
 import { useLive, useOnline } from "@/lib/use-live"
 import { useStored } from "@/lib/use-stored"
 import type { Language, Trip, TripType } from "@/lib/types"
@@ -40,13 +38,10 @@ import { TripsScreen } from "./trips-screen"
 import type { BookingDraft, Screen } from "./types"
 
 const RIDER_KEY = "flyt-rider-id"
-const SEARCH_MS = 2500
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
 }
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** The screen a trip opens on, from its status. */
 function screenFor(trip: Trip): Screen {
@@ -67,12 +62,9 @@ export default function RiderApp() {
   const t = useT()
   const { setLanguage } = useLanguage()
   const online = useOnline()
-  // Mock demo: Ops can turn this off on Dispatch to assign bookings by hand.
-  const [autoAssign] = useAutoDispatch()
   const [screen, setScreen] = useState<Screen>("home")
-  // The demo starts signed in as a sample rider; with Supabase, riders sign in with their phone first.
-  const startRider = dataSource === "mock" ? demoRiderId : ""
-  const [riderId, setRiderId] = useStored<string>(RIDER_KEY, startRider)
+  // Everyone starts signed out and signs in before booking.
+  const [riderId, setRiderId] = useStored<string>(RIDER_KEY, "")
   const [tripId, setTripId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -171,30 +163,6 @@ export default function RiderApp() {
     go(screenFor(trip))
   }
 
-  /** Mock demo: assign a free driver and accept for them, as Part 1 did before Dispatch and the driver app. */
-  async function autoDispatch(trip: Trip) {
-    await wait(SEARCH_MS)
-    const latest = await api.getTrip(trip.id)
-    // Automatic offers already sent it to a driver: accept for them.
-    if (latest?.status === "assigned" && latest.driverId) {
-      const sent = (await api.getOffers(latest.driverId)).find((item) => item.tripId === trip.id && item.status === "pending")
-      if (sent) await api.respondOffer(sent.id, true)
-      return true
-    }
-    if (latest?.status !== "requested") return true
-    const [drivers, cars] = await Promise.all([api.getDrivers(), api.getCars()])
-    const free = drivers.filter((driver) => driver.firmId === trip.firmId && driver.approval === "approved" && driver.status === "online" && cars.some((car) => car.id === driver.carId && car.availability === "available"))
-    const driver = free.find((item) => item.zone === trip.pickup) ?? free[0]
-    if (!driver) {
-      await api.markNoDriverFound(trip.id)
-      return false
-    }
-    await api.assignDriver(trip.id, driver.id)
-    const offer = (await api.getOffers(driver.id)).find((item) => item.tripId === trip.id && item.status === "pending")
-    if (offer) await api.respondOffer(offer.id, true)
-    return true
-  }
-
   async function bookRide() {
     if (!online) return toast(t("common.offlineBook"))
     if (draft.pickup === draft.dropoff && draft.type !== "hourly" && draft.type !== "daily") return toast(t("rider.book.samePlace"))
@@ -225,8 +193,6 @@ export default function RiderApp() {
         return
       }
       go("finding")
-      setBusy(false)
-      if (autoAssign) await autoDispatch(created)
     } catch (error) {
       go("book")
       toast(errorText(error, t("rider.book.failed")))
@@ -367,7 +333,7 @@ export default function RiderApp() {
             onLanguage={changeLanguage}
             onSignOut={() => {
               if (dataSource === "supabase") void api.signOut()
-              setRiderId(startRider)
+              setRiderId("")
               go("home")
             }}
             toast={toast}
@@ -396,7 +362,6 @@ export default function RiderApp() {
             <Link href="/" aria-label={t("common.homeLink")}>
               <Logo small />
             </Link>
-            <SampleBadge />
           </span>
           <span className="flex items-center gap-1">
             {rider && <NotificationBell viewer={{ kind: "rider", id: rider.id }} />}

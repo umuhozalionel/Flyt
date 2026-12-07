@@ -2,7 +2,7 @@
 
 import { useCallback, useSyncExternalStore } from "react"
 
-// A small per-browser setting kept in localStorage (theme, language, signed-in demo rider).
+// A small per-browser setting kept in localStorage (theme, language, signed-in customer).
 // Reads safely when storage is blocked and updates every component and tab that uses the key.
 
 const EVENT = "flyt-stored-change"

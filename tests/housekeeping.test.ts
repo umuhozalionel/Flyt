@@ -40,13 +40,11 @@ describe("demo code only in sample mode", () => {
     vi.resetModules()
   })
 
-  it("turns every demo helper off with Supabase", async () => {
+  it("never treats Supabase data as local data", async () => {
     vi.stubEnv("NEXT_PUBLIC_DATA_SOURCE", "supabase")
     vi.resetModules()
-    const config = await import("../lib/config")
     const api = await import("../lib/api")
-    expect(config.demoAutoDispatch).toBe(false)
-    expect(api.isDemoData).toBe(false)
+    expect(api.isLocalData).toBe(false)
   })
 
   it("never allows dev sign-in against a cloud project", async () => {

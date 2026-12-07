@@ -1,6 +1,8 @@
-# Put the Flyt sample online with Netlify (from your phone)
+# Put Flyt online with Netlify (from your phone)
 
-The hosted sample runs on **sample data** in the browser. There is no backend, and nothing real is booked or paid. Each visitor's changes stay in their own browser, and "Reset demo" (tap the "Sample data" badge) puts everything back.
+> **Don't deploy yet.** `netlify.toml` still builds Flyt on **local data** in the browser (`NEXT_PUBLIC_DATA_SOURCE = mock`): no backend, nothing real is booked or paid. Since Step 2 (Dec 2026) there is no "Sample data" badge any more, so such a site would look real. Wait until the pilot site is set up with Supabase (see [CLOUD.md](CLOUD.md)).
+
+With local data, each visitor's changes stay in their own browser. A platform admin can put everything back from **Ops > Settings > System > Reset data**.
 
 Netlify's free plan is enough. If Netlify asks for a card at any step, stop: that is a paid plan.
 
@@ -18,7 +20,7 @@ Netlify's free plan is enough. If Netlify asks for a card at any step, stop: tha
 3. If Flyt is not listed, tap **Configure Netlify on GitHub**, allow access to **umuhozalionel/flyt** only, and save.
 4. Pick **flyt**.
 
-## 3. Check the build settings and the setting for sample mode
+## 3. Check the build settings and the data setting
 
 Netlify reads them from `netlify.toml` in the repo, so you should see:
 
@@ -28,25 +30,25 @@ Netlify reads them from `netlify.toml` in the repo, so you should see:
 | Build command | `npm run build` |
 | Publish directory | `.next` |
 
-The sample-mode setting `NEXT_PUBLIC_DATA_SOURCE = mock` is also in `netlify.toml`. To see it in Netlify too (optional):
+The setting `NEXT_PUBLIC_DATA_SOURCE = mock` is also in `netlify.toml`. To see it in Netlify too (optional):
 
 1. Open **Project configuration**, then **Environment variables**.
 2. Tap **Add a variable**, with key `NEXT_PUBLIC_DATA_SOURCE` and value `mock`.
 3. Save.
 
-Never set it to `supabase` on the public sample.
+For the pilot site it becomes `supabase`, with the cloud project's settings from CLOUD.md.
 
 ## 4. Deploy
 
 1. Tap **Deploy flyt**.
 2. The first build takes about 2 to 4 minutes. When it says **Published**, tap the link (it ends in `.netlify.app`).
-3. To get a nicer name, open **Project configuration**, then **Change project name** (for example `flyt-sample`). The link becomes `flyt-sample.netlify.app`.
+3. To get a nicer name, open **Project configuration**, then **Change project name** (for example `flyt-app`). The link becomes `flyt-app.netlify.app`.
 
 Every push to `main` now deploys again by itself.
 
 ## 5. Add Flyt to your home screen
 
-Open the link, go to **Rider app** (`/rider`), and wait for the page to load fully.
+Open the link, tap **Book a ride** (`/rider`), and wait for the page to load fully.
 
 **Android (Chrome)**
 1. Tap the **⋮** menu.
@@ -60,9 +62,9 @@ Flyt opens full screen from its icon. Without a connection, it shows the offline
 
 ## Quick checks on the hosted link
 
-- [ ] The start page shows the **Sample data** badge.
+- [ ] The start page shows **Book a ride**, **Drive with Flyt** and **Install the app**.
 - [ ] The rider map shows Kigali streets with moving cars. A plain map with place names also works: it means the street tiles did not load, and booking still works.
-- [ ] Tapping the badge, then **Reset demo**, reloads the sample.
+- [ ] Signed in to Ops as a platform admin, **Settings > System > Reset data** reloads the start data.
 - [ ] After adding it to the home screen, turn on airplane mode and open a page you haven't visited: the offline page shows.
 
 ## If the build fails

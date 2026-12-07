@@ -27,12 +27,6 @@ const polish = {
   "install.iosDetail": "Tap the Share button, then “Add to Home Screen”.",
   "install.dismiss": "Not now",
 
-  "sample.badge": "Sample data",
-  "sample.title": "This is sample data",
-  "sample.detail": "Riders, drivers, trips and money here are made up. Nothing is booked or paid. Changes stay in this browser.",
-  "sample.reset": "Reset demo",
-  "sample.resetting": "Resetting…",
-  "sample.resetNote": "Puts all sample trips, drivers and settings back to the start.",
 } as const
 
 export default polish

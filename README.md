@@ -20,12 +20,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. It runs on sample data by default (`NEXT_PUBLIC_DATA_SOURCE=mock`). Copy `.env.example` to `.env.local` to change settings.
+Open http://localhost:3000. With no settings it runs on local data kept in the browser (`NEXT_PUBLIC_DATA_SOURCE=mock`), with no backend. Copy `.env.example` to `.env.local` to change settings. Test accounts and how to sign in: [docs/TEST_ACCOUNTS.md](docs/TEST_ACCOUNTS.md).
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm run build` / `npm start` | Production build and serve it |
+| `npm run start:local` | Build and serve in one step, so pages don't reload while you test |
 | `npm run typecheck` | TypeScript check |
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests |
@@ -39,7 +40,8 @@ Open http://localhost:3000. It runs on sample data by default (`NEXT_PUBLIC_DATA
 - [Architecture](docs/ARCHITECTURE.md): data flow, data sources, RLS and RPC
 - [Decisions](docs/DECISIONS.md): every approved decision, dated
 - [Runbook](docs/RUNBOOK.md): running the pilot day to day
-- [Netlify](docs/NETLIFY.md): put the sample online from a phone
+- [Test accounts](docs/TEST_ACCOUNTS.md): accounts and sign-in for local testing
+- [Netlify](docs/NETLIFY.md): put Flyt online from a phone
 - [Cloud](docs/CLOUD.md): move to a cloud Supabase project
 - [Changelog](docs/CHANGELOG.md)
 

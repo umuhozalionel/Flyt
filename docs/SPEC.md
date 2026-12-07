@@ -94,9 +94,9 @@ Notification centre and browser notifications (each type can be muted), trip PIN
 
 Trips per car per day, fares per car per day, riders who book again within 30 days, seats filled per shared trip, average wait, cancellation rate, receipts issued, incidents, Baseline weeks against Test weeks.
 
-## Hosted sample
+## Hosting
 
-A public sample on Netlify runs on sample data in the browser (no backend), with a "Sample data" badge and a "Reset demo" button.
+Not deployed yet. `netlify.toml` still builds on local data, which has no badge since Step 2, so nothing is deployed until the pilot site is set up with Supabase (see NETLIFY.md and CLOUD.md).
 
 ## Coming next (approved 2026-11-20)
 

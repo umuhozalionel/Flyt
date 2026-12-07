@@ -18,7 +18,7 @@ import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
 import type { AdminUser, AppNotification, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, JobOffer, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
-import type { DataSource, QuoteInput, RideQuote, Topic } from "./types"
+import type { AdminPortal, DataSource, QuoteInput, RideQuote, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
 // It is saved to localStorage and every change is broadcast, so the rider app, driver app,
@@ -49,7 +49,7 @@ function writeStorage(value: MockDb) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
   } catch {
-    // Storage full or blocked: the demo keeps working in this tab only.
+    // Storage full or blocked: local data keeps working in this tab only.
   }
 }
 
@@ -99,7 +99,7 @@ function notify(to: string | undefined, type: NotificationType, title: string, b
   if ((s.mutes[to] ?? []).includes(type)) return
   if (s.notifications.some((item) => item.to === to && item.id === `${to}|${dedupe}`)) return
   s.notifications.unshift({ id: `${to}|${dedupe}`, to, type, title, body, tripId, createdAt: nowIso() })
-  // Keep the demo store small.
+  // Keep the local store small.
   if (s.notifications.length > 400) s.notifications.length = 400
 }
 
@@ -379,7 +379,7 @@ export const mockSource: DataSource = {
   async requestSignInCode(phone) {
     await delay(200)
     if (!normalizePhone(phone)) throw new Error("Enter a valid Rwandan mobile number")
-    // Demo data: no SMS is sent and any 6-digit code works.
+    // Local data: no SMS is sent. The codes for test accounts are in docs/TEST_ACCOUNTS.md.
     return { sent: true }
   },
 
@@ -387,20 +387,29 @@ export const mockSource: DataSource = {
     await delay(300)
     const normalized = normalizePhone(phone)
     if (!normalized) throw new Error("Enter a valid Rwandan mobile number")
-    const roles = portal === "ops" ? ["platform_admin", "firm_admin"] : ["company_admin"]
-    const found = store().admins.filter((admin) => !!admin.phone && normalizePhone(admin.phone) === normalized && roles.includes(admin.role) && admin.active !== false)
+    const found = store().admins.filter((admin) => !!admin.phone && normalizePhone(admin.phone) === normalized && portalRoles(portal).includes(admin.role) && admin.active !== false)
     if (!found.length) throw new Error("This number has no access here")
+    setSessionAdmin(found[0].id)
     return clone(found)
   },
 
-  async getSignedInAdmins() {
-    return []
+  async getSignedInAdmins(portal) {
+    await delay()
+    const id = sessionAdmin()
+    const me = store().admins.find((admin) => admin.id === id && admin.active !== false)
+    if (!me) return []
+    // The same person can hold more than one team row (same email): return all of them for this portal.
+    const mine = store().admins.filter((admin) => admin.active !== false && (admin.id === me.id || (!!me.email && admin.email?.toLowerCase() === me.email.toLowerCase())))
+    return clone(mine.filter((admin) => portalRoles(portal).includes(admin.role)))
   },
 
-  async signOut() {},
+  async signOut() {
+    setSessionAdmin(undefined)
+    notifyLocal(["admins"])
+  },
 
   async getDocumentFileUrl() {
-    // The demo keeps no files; they are stored only with Supabase.
+    // Local data keeps no files; they are stored only with Supabase.
     return undefined
   },
 
@@ -610,7 +619,7 @@ export const mockSource: DataSource = {
     const trip = findTrip(tripId)
     move(trip, "completed")
     trip.completedAt = nowIso()
-    // Demo EBM receipt number. In production the firm's EBM system issues it.
+    // Made-up EBM receipt number for local data. In production the firm's EBM system issues it.
     trip.receiptNo = `EBM-${trip.completedAt.slice(0, 4)}-${String(Math.floor(10000 + Math.random() * 89999))}`
     release(trip)
     commit(["notifications", "trips", "drivers", "cars"])
@@ -1006,7 +1015,7 @@ export const mockSource: DataSource = {
 
   async getDriverPositions() {
     const s = store()
-    // No RLS in the sample store: screens pick what they may show (Ops by scope, riders only their trip's driver).
+    // No RLS in the local store: screens pick what they may show (Ops by scope, riders only their trip's driver).
     const online = new Set(s.drivers.filter((driver) => driver.status !== "offline").map((driver) => driver.id))
     return clone((s.positions ?? []).filter((item) => online.has(item.driverId)))
   },
@@ -1016,7 +1025,7 @@ export const mockSource: DataSource = {
     return clone(keepRecent(s.routePoints ?? [], Date.now()).filter((point) => point.tripId === tripId))
   },
 
-  // Phase 13: events. No RLS in the sample store: Ops shows a firm admin only their firm's rows.
+  // Phase 13: events. No RLS in the local store: Ops shows a firm admin only their firm's rows.
   async getEvents() {
     await delay()
     const s = store()
@@ -1438,19 +1447,26 @@ export const mockSource: DataSource = {
   async requestAdminCode(email) {
     await delay(200)
     if (!EMAIL.test(email.trim())) throw new Error("Enter a valid email address")
-    return { sent: false, note: "Sample data: no email is sent. Use the Viewing as switcher instead." }
+    // Local data: no email is sent. The codes for test accounts are in docs/TEST_ACCOUNTS.md.
+    return { sent: true }
   },
-  async verifyAdminCode() {
-    throw new Error("Sample data has no sign-in. Use the Viewing as switcher.")
+  async verifyAdminCode({ email, code, portal }) {
+    await delay(300)
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from the email")
+    const address = email.trim().toLowerCase()
+    const found = store().admins.filter((admin) => admin.email?.toLowerCase() === address && portalRoles(portal).includes(admin.role) && admin.active !== false)
+    if (!found.length) throw new Error("This email has no access here")
+    setSessionAdmin(found[0].id)
+    return { admins: clone(found), needsMfa: false, hasAuthenticator: false }
   },
-  async getAdminSession() {
-    return { admins: [], needsMfa: false, hasAuthenticator: false }
+  async getAdminSession(portal) {
+    return { admins: await this.getSignedInAdmins(portal), needsMfa: false, hasAuthenticator: false }
   },
   async enrolAuthenticator() {
-    throw new Error("Sample data has no sign-in.")
+    throw new Error("The authenticator app works only with Supabase.")
   },
   async verifyAuthenticator() {
-    throw new Error("Sample data has no sign-in.")
+    throw new Error("The authenticator app works only with Supabase.")
   },
 
   async updateFirm(firmId, update) {
@@ -1648,14 +1664,14 @@ export const mockSource: DataSource = {
     return {
       database: true,
       checkedAt: nowIso(),
-      migration: `sample data, version ${s.version}`,
+      migration: `local data, version ${s.version}`,
       cronJobs: [{ name: "flyt-reminders", schedule: "* * * * *", active: true, lastRun: nowIso(), lastStatus: "succeeded", lastMessage: "Runs in this browser while Flyt is open" }],
       push: { configured: !!s.pushSettings, subscriptions: s.pushSubscriptions.length },
       errors: [],
     }
   },
 
-  async resetDemo() {
+  async resetLocalData() {
     await delay()
     db = buildSeed()
     setPlaceData({ places: db.places, distances: db.distances })
@@ -1671,22 +1687,36 @@ const GPS_MIN_GAP_MS = 5_000
 const ROUTE_KEEP_MS = 30 * 86_400_000
 const keepRecent = (points: RoutePoint[], now: number) => points.filter((point) => now - Date.parse(point.at) <= ROUTE_KEEP_MS)
 
-// ── Audit log for the sample store (Postgres writes it with triggers; see supabase/migrations/20261120000500) ──
+// ── Audit log for the local store (Postgres writes it with triggers; see supabase/migrations/20261120000500) ──
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-/** The team member Ops is "viewing as" in this browser (the sample store has no sign-in). */
-function actingAdmin(byAdminId?: string) {
-  const s = store()
-  let id = byAdminId
-  if (!id && isBrowser) {
-    try {
-      id = window.localStorage.getItem("flyt-ops-admin") ?? undefined
-    } catch {
-      id = undefined
-    }
+/** Team roles each staff portal accepts. */
+function portalRoles(portal: AdminPortal): string[] {
+  return portal === "ops" ? ["platform_admin", "firm_admin"] : ["company_admin"]
+}
+
+/** Local data: the signed-in team member is kept in this browser only. */
+const SESSION_ADMIN_KEY = "flyt-local-staff"
+function sessionAdmin(): string | undefined {
+  try {
+    return localStorage.getItem(SESSION_ADMIN_KEY) ?? undefined
+  } catch {
+    return undefined
   }
-  // Nothing picked yet: Ops shows the first platform admin (admin-1), so the log names them too.
-  return s.admins.find((admin) => admin.id === id) ?? (isBrowser && !byAdminId ? s.admins.find((admin) => admin.id === "admin-1") : undefined)
+}
+function setSessionAdmin(id: string | undefined) {
+  try {
+    if (id) localStorage.setItem(SESSION_ADMIN_KEY, id)
+    else localStorage.removeItem(SESSION_ADMIN_KEY)
+  } catch {
+    // Private window: nothing stored.
+  }
+}
+
+/** The team member signed in to Ops or the company portal in this browser, for the audit log. */
+function actingAdmin(byAdminId?: string) {
+  const id = byAdminId ?? (isBrowser ? sessionAdmin() : undefined)
+  return id ? store().admins.find((admin) => admin.id === id) : undefined
 }
 
 function requirePlatform(byAdminId?: string) {
@@ -1703,7 +1733,7 @@ function checkAdminScope(role: AdminUser["role"], firmId?: string, companyId?: s
 function recordAudit(action: AuditEntry["action"], entity: string, entityId: string, changes: Record<string, unknown>, actorName?: string, actorRole?: string) {
   const s = store()
   const admin = actingAdmin()
-  s.audit.unshift({ id: `audit-${Date.now()}-${s.audit.length}`, at: nowIso(), actorName: actorName ?? admin?.name ?? "Sample user", actorRole: actorRole ?? admin?.role ?? "system", action, entity, entityId, changes })
+  s.audit.unshift({ id: `audit-${Date.now()}-${s.audit.length}`, at: nowIso(), actorName: actorName ?? admin?.name ?? "Someone", actorRole: actorRole ?? admin?.role ?? "system", action, entity, entityId, changes })
   if (s.audit.length > 1000) s.audit.length = 1000
 }
 
@@ -1755,7 +1785,7 @@ function auditDiff(before: Record<string, Rows>, after: Record<string, Rows>) {
   }
 }
 
-// ── Events for the sample store (Phase 13; Postgres writes them with triggers, see 20261120000800_events_ai_ready.sql) ──
+// ── Events for the local store (Phase 13; Postgres writes them with triggers, see 20261120000800_events_ai_ready.sql) ──
 // The same kinds and fields: no names, phone numbers, free text or GPS.
 type EventSnapshot = {
   trips: Record<string, Trip>
@@ -1799,7 +1829,7 @@ const tripData = (trip: Trip, from?: string): FlytEvent["data"] => ({
   scheduled: !!trip.scheduledFor,
 })
 
-/** The sample's first events: one booking per seeded trip, at its booking time (like the trips inserted by seed.sql). */
+/** The local store's first events: one booking per seeded trip, at its booking time (like the trips inserted by seed.sql). */
 function seedEvents(s: MockDb): FlytEvent[] {
   return s.trips
     .map((trip, index) => ({ id: `event-seed-${index}`, at: trip.createdAt, kind: "trip_status" as const, tripId: trip.id, firmId: trip.firmId, driverId: trip.driverId, riderId: trip.riderId, data: tripData(trip) }))
@@ -1849,7 +1879,7 @@ function pseudonym(kind: string, id: string | undefined) {
 }
 
 // Wrap every write so its changes are logged, like the Postgres triggers. Reads and sign-in are not wrapped.
-const notAudited = new Set(["subscribe", "resetDemo", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition"])
+const notAudited = new Set(["subscribe", "resetLocalData", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition"])
 for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
   const original = mockSource[name]
   if (typeof original !== "function" || name.startsWith("get") || notAudited.has(name)) continue

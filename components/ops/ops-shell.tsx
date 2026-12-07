@@ -5,8 +5,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { Logo } from "@/components/shared/logo"
-import { SampleBadge } from "@/components/shared/sample-badge"
 import { NotificationBell } from "@/components/shared/notification-center"
+import { SignOutButton } from "@/components/shared/sign-out-button"
 import { ThemeToggle } from "@/components/shared/theme"
 import { Toast } from "@/components/shared/toast"
 import { Select } from "@/components/ui/input"
@@ -41,7 +41,7 @@ function useNav() {
   return nav.filter((item) => isPlatform || !item.platform)
 }
 
-/** Flyt Operations layout: sidebar on desktop, scrolling tabs on small screens, and the demo role switcher. */
+/** Flyt Operations layout: sidebar on desktop, scrolling tabs on small screens, the signed-in person and sign out. */
 export function OpsShell({ children }: { children: ReactNode }) {
   const { message, toast, clear } = useToastMessage()
   return (
@@ -105,20 +105,26 @@ function TopBar() {
           <Logo small />
         </Link>
         <h1 className="hidden text-lg font-semibold lg:block">{t("ops.title")}</h1>
-        <SampleBadge />
         <div className="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
-          <label htmlFor="ops-role" className="shrink-0 text-xs font-medium text-muted-foreground">
-            {t("ops.role.label")}
-          </label>
-          <Select id="ops-role" value={admin?.id ?? ""} onChange={(event) => setAdminId(event.target.value)} className="min-w-0 flex-1 sm:w-auto sm:max-w-[17rem] sm:flex-none">
-            {admins.map((item) => (
-              <option key={item.id} value={item.id}>
-                {roleLabel(item.id)}
-              </option>
-            ))}
-          </Select>
+          {admins.length > 1 ? (
+            <>
+              <label htmlFor="ops-role" className="shrink-0 text-xs font-medium text-muted-foreground">
+                {t("ops.role.label")}
+              </label>
+              <Select id="ops-role" value={admin?.id ?? ""} onChange={(event) => setAdminId(event.target.value)} className="min-w-0 flex-1 sm:w-auto sm:max-w-[17rem] sm:flex-none">
+                {admins.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {roleLabel(item.id)}
+                  </option>
+                ))}
+              </Select>
+            </>
+          ) : (
+            admin && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground sm:flex-none">{roleLabel(admin.id)}</span>
+          )}
           {admin && <NotificationBell viewer={{ kind: "admin", id: admin.id }} />}
           <ThemeToggle />
+          <SignOutButton />
         </div>
       </div>
       <nav className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden" aria-label={t("ops.nav.label")}>

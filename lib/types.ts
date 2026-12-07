@@ -218,7 +218,7 @@ export interface AdminUser {
   deactivatedAt?: string
 }
 
-/** One audit log row: who changed what and when. Written by the database (or the sample store), never edited. */
+/** One audit log row: who changed what and when. Written by the database (or the local store), never edited. */
 export interface AuditEntry {
   id: string
   at: string
@@ -324,7 +324,7 @@ export interface AppSettings {
 export type EventKind = "trip_status" | "offer_expired" | "incident_reported" | "document_reviewed" | "driver_approval"
 
 /**
- * Phase 13: one thing that happened, for later AI features and reports. Written only by the database (or the sample
+ * Phase 13: one thing that happened, for later AI features and reports. Written only by the database (or the local
  * store). No names, phone numbers, free text or GPS: only ids, statuses, places and Rwf amounts.
  */
 export interface FlytEvent {

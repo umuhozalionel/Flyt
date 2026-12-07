@@ -129,10 +129,12 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
               </button>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{t("driver.sos.detail")}</p>
-            <a href={`tel:${emergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-xl border font-semibold">
-              <Phone className="size-4" /> {t("rider.sos.call", { number: emergencyNumber })}
-            </a>
-            <Button className="mt-2 min-h-14 w-full" disabled={busy} onClick={() => void onSos().then(() => setSos(false))}>
+            {emergencyNumber && (
+              <a href={`tel:${emergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-14 items-center justify-center gap-2 rounded-xl border font-semibold">
+                <Phone className="size-4" /> {t("rider.sos.call", { number: emergencyNumber })}
+              </a>
+            )}
+            <Button className={`${emergencyNumber ? "mt-2" : "mt-4"} min-h-14 w-full`} disabled={busy} onClick={() => void onSos().then(() => setSos(false))}>
               {t("rider.sos.notify")}
             </Button>
           </section>

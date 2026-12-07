@@ -123,7 +123,7 @@ const ops9 = {
   "health.database": "Database",
   "health.databaseDown": "Not reachable: {error}",
   "health.connected": "Connected",
-  "health.sample": "Sample data in this browser",
+  "health.local": "Local data in this browser",
   "health.migration": "Database version",
   "health.unknown": "Unknown",
   "health.push": "Notifications",
@@ -247,6 +247,15 @@ const ops9 = {
   "events.exportHint": "People and trips become codes. Firms keep their names. No names, phones or free text.",
   "events.exported": "{count} events exported",
   "events.none": "No events in these days",
+  "staff.signOut": "Sign out",
+  "health.emergency": "SOS phone number",
+  "health.emergencySet": "Customers can call {number}",
+  "health.emergencyMissing": "Not set. SOS only notifies Flyt operations. Set NEXT_PUBLIC_EMERGENCY_NUMBER.",
+  "settings.system": "System",
+  "settings.system.detail": "Local data only. Puts every trip, driver and setting in this browser back to the start data.",
+  "settings.resetData": "Reset data",
+  "settings.resetting": "Resetting…",
+  "settings.resetConfirm": "Reset all local data? Every change made in this browser is lost.",
 } as const
 
 export default ops9

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { ChatPanel } from "@/components/shared/chat-panel"
 import { Skeleton } from "@/components/shared/skeleton"
 import * as api from "@/lib/api"
-import { emergencyNumber, emergencyNumberIsPlaceholder } from "@/lib/config"
+import { emergencyNumber } from "@/lib/config"
 import { haptic } from "@/lib/haptics"
 import { formatMoney, initials } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
@@ -17,7 +17,6 @@ import { driverKmTo } from "@/lib/gps"
 import { useDriverPosition } from "@/lib/use-driver-position"
 import { placeName } from "@/lib/places"
 import { useNow } from "@/lib/use-now"
-import { useAutoDispatch } from "@/lib/use-demo"
 import { TripPinBar } from "./trip-pin-bar"
 import { TripSteps } from "./trip-steps"
 import type { TripAssignment } from "./types"
@@ -36,8 +35,6 @@ export function TripScreen(props: {
   const [showSos, setShowSos] = useState(false)
   const [chatting, setChatting] = useState(false)
   const [sharing, setSharing] = useState(false)
-  // Mock demo only: drive the trip from here when the Dispatch demo toggle is on. Normally the driver app does it.
-  const [demo] = useAutoDispatch()
   const { trip, driver, car, firm } = props.assignment
   const waitingForAccept = trip.status === "assigned"
   const canCancel = ["assigned", "driver_arriving", "driver_arrived"].includes(trip.status)
@@ -153,25 +150,6 @@ export function TripScreen(props: {
           <ShieldAlert className="size-4" /> {t("rider.trip.safety")}
         </Button>
       </div>
-      {demo && (
-        <div className="mt-5 flex flex-col gap-2">
-          {trip.status === "driver_arriving" && (
-            <Button onClick={props.onArrived} disabled={props.busy} className="min-h-14">
-              {t("rider.trip.demoArrived")}
-            </Button>
-          )}
-          {trip.status === "driver_arrived" && (
-            <Button onClick={props.onStart} disabled={props.busy} className="min-h-14">
-              {t("rider.trip.demoStart")}
-            </Button>
-          )}
-          {trip.status === "in_progress" && (
-            <Button onClick={props.onEnd} disabled={props.busy} className="min-h-14">
-              {t("rider.trip.demoEnd")}
-            </Button>
-          )}
-        </div>
-      )}
       {canCancel && (
         <button onClick={props.onCancel} className="mt-3 min-h-11 w-full rounded-xl text-sm font-semibold text-destructive">
           {t("rider.trip.cancelRide")}
@@ -195,11 +173,13 @@ export function TripScreen(props: {
               </button>
             </div>
             <p className="mt-2 text-sm text-muted-foreground">{t("rider.sos.detail")}</p>
-            <a href={`tel:${emergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl border font-semibold">
-              <Phone className="size-4" /> {t("rider.sos.call", { number: emergencyNumber })}
-            </a>
+            {emergencyNumber && (
+              <a href={`tel:${emergencyNumber.replace(/\s/g, "")}`} className="mt-4 flex min-h-12 items-center justify-center gap-2 rounded-xl border font-semibold">
+                <Phone className="size-4" /> {t("rider.sos.call", { number: emergencyNumber })}
+              </a>
+            )}
             <Button
-              className="mt-2 min-h-12 w-full"
+              className={`${emergencyNumber ? "mt-2" : "mt-4"} min-h-12 w-full`}
               disabled={props.busy}
               onClick={() => {
                 void props.onSos().then(() => setShowSos(false))
@@ -207,7 +187,6 @@ export function TripScreen(props: {
             >
               {t("rider.sos.notify")}
             </Button>
-            {emergencyNumberIsPlaceholder && <p className="mt-3 text-center text-xs text-muted-foreground">{t("rider.sos.demoNote")}</p>}
           </section>
         </div>,
           document.body,

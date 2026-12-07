@@ -2,6 +2,19 @@
 
 Newest first. Dates are in Kigali time.
 
+## Step 2: no more demo or sample (2026-12-07)
+
+- **Removed from screens**: the "Sample data" badge and its "Reset demo" panel (rider, driver, Ops, company, share, start page); "Demo: accept for the driver"; the demo auto-assign switch and its note in Dispatch; the driver's "Driver arrived / Start trip / End trip" demo buttons on the rider trip screen; the Ops "Viewing as" and company "Signed in as" pickers over every team member; "Any 6-digit code" hints; every demo or sample string.
+- **Files removed**: `components/shared/sample-badge.tsx`, `lib/use-demo.ts`. Removed from `lib/config.ts`: `demoRiderId`, `demoAutoDispatch`, `emergencyNumberIsPlaceholder`.
+- **Staff sign-in with local data**: Ops and the company portal show the normal sign-in screen (email or phone, test codes in `docs/TEST_ACCOUNTS.md`). A person with more than one role picks among their own roles only. New sign-out button in Ops and the company portal (Supabase too).
+- **Customers start signed out** with local data, as with Supabase.
+- **Reset data**: Ops > Settings > System, platform admins, local data only. `npm run cloud:check` refuses local data with a cloud project.
+- **SOS**: no made-up number. With no `NEXT_PUBLIC_EMERGENCY_NUMBER`, SOS offers only "Notify Flyt operations" (customer and driver), and Ops > Health shows a warning card.
+- **Receipt "Download"** opens the print dialog (save as PDF) instead of a demo message.
+- **Start page**: Book a ride, Drive with Flyt, How Flyt works, Install the app; Flyt Operations, Company portal and Contact in the footer.
+- **New**: `docs/TEST_ACCOUNTS.md`, `npm run start:local`, a test that fails if any English screen text says "demo" or "sample".
+- `netlify.toml` unchanged; NETLIFY.md now says not to deploy until the pilot site is set up.
+
 ## Part 1: the trip PIN never gets lost (2026-11-21)
 
 - **One PIN per trip**: made at booking and never re-made. The database refuses any change to it, and refuses to remove it while the trip exists. Decline, expiry, 3 tries to the queue, Ops assign, "Take over" and reassign all keep it.

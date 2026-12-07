@@ -3,13 +3,12 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react"
 import { AdminSignIn } from "@/components/shared/admin-sign-in"
 import * as api from "@/lib/api"
-import { dataSource } from "@/lib/config"
 import type { AdminUser } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
 import { useStored } from "@/lib/use-stored"
 
 interface CompanyContextValue {
-  /** Company admins the demo switcher offers. */
+  /** The signed-in person's own company admin rows. */
   admins: AdminUser[]
   admin?: AdminUser
   companyId?: string
@@ -21,15 +20,15 @@ const CompanyContext = createContext<CompanyContextValue>({ admins: [], setAdmin
 const ADMIN_KEY = "flyt-company-admin"
 
 export function CompanyProvider({ children, toast }: { children: ReactNode; toast: (message: string) => void }) {
-  // Mock: a demo switcher over every company admin. Supabase: only the signed-in person's own company roles.
-  const { data } = useLive(() => (dataSource === "supabase" ? api.getSignedInAdmins("company") : api.getAdmins().then((admins) => admins.filter((item) => item.active !== false))), ["admins"])
-  const [adminId, setAdminId] = useStored<string>(ADMIN_KEY, "admin-4")
+  // Only the signed-in person's own company roles, with local data and with Supabase alike.
+  const { data } = useLive(() => api.getSignedInAdmins("company"), ["admins"])
+  const [adminId, setAdminId] = useStored<string>(ADMIN_KEY, "")
   const value = useMemo(() => {
     const admins = (data ?? []).filter((item) => item.role === "company_admin")
     const admin = admins.find((item) => item.id === adminId) ?? admins[0]
     return { admins, admin, companyId: admin?.companyId, setAdminId, toast }
   }, [data, adminId, setAdminId, toast])
-  if (dataSource === "supabase" && data && !data.length) return <AdminSignIn portal="company" toast={toast} onSignedIn={() => window.location.reload()} />
+  if (data && !value.admins.length) return <AdminSignIn portal="company" toast={toast} onSignedIn={() => window.location.reload()} />
   return <CompanyContext.Provider value={value}>{children}</CompanyContext.Provider>
 }
 

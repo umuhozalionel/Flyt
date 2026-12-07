@@ -10,14 +10,12 @@ import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import * as api from "@/lib/api"
 import { AUTO_OFFER_TRIES, autoOfferState } from "@/lib/auto-offer"
-import { demoAutoDispatch } from "@/lib/config"
 import { formatDate, formatMoney, formatTime } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { suggestDrivers, type SuggestionExtras } from "@/lib/ops"
 import { placeName } from "@/lib/places"
 import { reassignableStatuses } from "@/lib/trip-rules"
 import type { AppSettings, Trip } from "@/lib/types"
-import { useAutoDispatch } from "@/lib/use-demo"
 import { useDriverPositions } from "@/lib/use-driver-position"
 import { useLive } from "@/lib/use-live"
 import { useNow } from "@/lib/use-now"
@@ -77,7 +75,6 @@ export function DispatchScreen() {
   const [busy, setBusy] = useState<string>()
   const [cancelling, setCancelling] = useState<string>()
   const [reassigning, setReassigning] = useState<string>()
-  const [auto, setAuto] = useAutoDispatch()
   const settings = useLive(() => api.getSettings(), ["extras"])
   const router = useRouter()
   const [help, setHelp] = useState(false)
@@ -130,12 +127,10 @@ export function DispatchScreen() {
           t(reassignableStatuses.includes(trip.status) ? "ops.dispatch.reassigned" : "ops.dispatch.assigned", { id: trip.id }),
         ).then((ok) => ok && setReassigning(undefined))
       }
-      onDemoAccept={(offerId) => void run(`${trip.id}-accept`, () => api.respondOffer(offerId, true), t("ops.dispatch.accepted", { id: trip.id }))}
       onCancel={() => setCancelling(trip.id)}
       scopeFirm={scope.firmId}
       canAssign={isPlatform}
       extras={{ preferences: preferences.data, favourites: favourites.data, positions: gps.positions, roadFactor: gps.roadFactor }}
-      demo={auto}
       settings={settings.data}
       onTakeOver={() => void run(`${trip.id}-takeover`, () => api.stopAutoOffer(trip.id), t("ops.autoOffer.tookOver", { id: trip.id }))}
     />
@@ -151,12 +146,6 @@ export function DispatchScreen() {
             <Button variant="outline" className="min-h-11" onClick={() => setHelp(true)} aria-keyshortcuts="?">
               <Keyboard className="size-4" aria-hidden /> {t("ops.shortcuts.title")}
             </Button>
-            {demoAutoDispatch && (
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border bg-card px-3 text-sm">
-                <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
-                {t("ops.dispatch.autoDemo")}
-              </label>
-            )}
           </div>
         }
       />
@@ -171,7 +160,6 @@ export function DispatchScreen() {
           )}
         </p>
       )}
-      {demoAutoDispatch && auto && <p className="-mt-2 mb-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{t("ops.dispatch.autoOnNote")}</p>}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Column title={t("ops.dispatch.waiting", { count: waiting.length })} empty={t("ops.dispatch.noneWaiting")}>
           {waiting.map(card)}
@@ -235,14 +223,11 @@ function DispatchCard(props: {
   /** Platform admins dispatch from the open queue; firm admins only reassign trips already given to their firm. */
   canAssign: boolean
   extras: SuggestionExtras
-  /** Mock demo toggle is on: show the button that accepts for the driver. */
-  demo: boolean
   settings?: AppSettings
   /** Platform admins: stop automatic offers for this trip. */
   onTakeOver: () => void
   onReassignToggle: () => void
   onAssign: (driverId: string) => void
-  onDemoAccept: (offerId: string) => void
   onCancel: () => void
 }) {
   const t = useT()
@@ -374,11 +359,6 @@ function DispatchCard(props: {
         {reassignableStatuses.includes(trip.status) && (props.canAssign || driver?.firmId === props.scopeFirm) && (
           <Button variant="outline" className="min-h-11" disabled={!!props.busy} onClick={props.onReassignToggle} aria-expanded={props.reassigning} data-reassign aria-keyshortcuts="r">
             {props.reassigning ? t("ops.dispatch.hideReassign") : t("ops.dispatch.reassign")}
-          </Button>
-        )}
-        {props.demo && offer && (
-          <Button variant="secondary" className="min-h-11" disabled={!!props.busy} onClick={() => props.onDemoAccept(offer.id)}>
-            {t("ops.dispatch.demoAccept")}
           </Button>
         )}
         <Button variant="ghost" className="ml-auto min-h-11 text-destructive" disabled={!!props.busy} onClick={props.onCancel} data-cancel aria-keyshortcuts="c">

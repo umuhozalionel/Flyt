@@ -66,7 +66,7 @@ export function DocumentsScreen({ driver, car, busy, onSubmit }: { driver: Drive
         </>
       )}
       {open && (
-        <Dialog title={t("driver.docs.uploadTitle", { doc: t(`doc.${open}` as TranslationKey) })} description={api.isDemoData ? t("driver.docs.mockNote") : t("driver.docs.privateNote")} onClose={() => setOpen(undefined)} closeLabel={t("common.close")}>
+        <Dialog title={t("driver.docs.uploadTitle", { doc: t(`doc.${open}` as TranslationKey) })} description={api.isLocalData ? t("driver.docs.mockNote") : t("driver.docs.privateNote")} onClose={() => setOpen(undefined)} closeLabel={t("common.close")}>
           <form
             className="flex flex-col gap-3"
             onSubmit={(event) => {

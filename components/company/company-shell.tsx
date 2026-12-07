@@ -5,8 +5,8 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { Logo } from "@/components/shared/logo"
-import { SampleBadge } from "@/components/shared/sample-badge"
 import { NotificationBell } from "@/components/shared/notification-center"
+import { SignOutButton } from "@/components/shared/sign-out-button"
 import { ThemeToggle } from "@/components/shared/theme"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import { Select } from "@/components/ui/input"
@@ -23,7 +23,7 @@ const nav: { href: string; label: TranslationKey; icon: typeof Users }[] = [
   { href: "/company/routes", label: "company.nav.routes", icon: Route },
 ]
 
-/** Company portal layout: top bar with the demo admin switcher, and tabs. Desktop-first, works on phones. */
+/** Company portal layout: top bar with the signed-in person and sign out, and tabs. Desktop-first, works on phones. */
 export function CompanyShell({ children }: { children: ReactNode }) {
   const t = useT()
   const { message, toast, clear } = useToastMessage()
@@ -54,20 +54,26 @@ function TopBar() {
           <Logo small />
         </Link>
         <span className="text-sm font-semibold text-muted-foreground">{t("company.title")}</span>
-        <SampleBadge />
         <div className="ml-auto flex w-full min-w-0 items-center gap-2 sm:w-auto">
-          <label htmlFor="company-admin" className="shrink-0 text-xs font-medium text-muted-foreground">
-            {t("company.signedInAs")}
-          </label>
-          <Select id="company-admin" value={admin?.id ?? ""} onChange={(event) => setAdminId(event.target.value)} className="min-w-0 flex-1 sm:w-auto sm:max-w-[18rem] sm:flex-none">
-            {admins.map((item) => (
-              <option key={item.id} value={item.id}>
-                {t("company.adminOption", { name: item.name, company: companies?.find((company) => company.id === item.companyId)?.name ?? "" })}
-              </option>
-            ))}
-          </Select>
+          {admins.length > 1 ? (
+            <>
+              <label htmlFor="company-admin" className="shrink-0 text-xs font-medium text-muted-foreground">
+                {t("company.signedInAs")}
+              </label>
+              <Select id="company-admin" value={admin?.id ?? ""} onChange={(event) => setAdminId(event.target.value)} className="min-w-0 flex-1 sm:w-auto sm:max-w-[18rem] sm:flex-none">
+                {admins.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {t("company.adminOption", { name: item.name, company: companies?.find((company) => company.id === item.companyId)?.name ?? "" })}
+                  </option>
+                ))}
+              </Select>
+            </>
+          ) : (
+            admin && <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground sm:flex-none">{t("company.adminOption", { name: admin.name, company: companies?.find((company) => company.id === admin.companyId)?.name ?? "" })}</span>
+          )}
           {admin && <NotificationBell viewer={{ kind: "admin", id: admin.id }} portalLink="/company" />}
           <ThemeToggle />
+          <SignOutButton />
         </div>
       </div>
       <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 pb-2 sm:px-5" aria-label={t("company.nav.label")}>

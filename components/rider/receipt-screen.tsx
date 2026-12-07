@@ -52,7 +52,7 @@ export function ReceiptScreen({ assignment, onDone, toast }: { assignment: TripA
       </div>
       <p className="mt-2 text-xs text-muted-foreground">{t("rider.receipt.taxNote")}</p>
       <div className="mt-6 grid grid-cols-2 gap-2">
-        <Button variant="outline" className="min-h-12" onClick={() => toast(t("rider.receipt.downloadDemo"))}>
+        <Button variant="outline" className="min-h-12" onClick={() => window.print()}>
           <ReceiptText className="size-4" /> {t("rider.receipt.download")}
         </Button>
         <Button variant="outline" className="min-h-12" onClick={() => toast(t("rider.receipt.shareCopied"))}>

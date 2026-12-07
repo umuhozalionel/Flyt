@@ -4,7 +4,6 @@ import { FileText, Home, ListChecks, UserRound, Wallet, WifiOff } from "lucide-r
 import Link from "next/link"
 import { useEffect, useState } from "react"
 import { Logo } from "@/components/shared/logo"
-import { SampleBadge } from "@/components/shared/sample-badge"
 import { MapSheet } from "@/components/shared/map-sheet"
 import { MapView } from "@/components/shared/map-view"
 import { NotificationBell } from "@/components/shared/notification-center"
@@ -116,7 +115,6 @@ export default function DriverApp() {
             <Link href="/" aria-label={t("common.homeLink")}>
               <Logo small />
             </Link>
-            <SampleBadge />
           </span>
           <span className="flex items-center gap-1">
             {driverId && driver && <NotificationBell viewer={{ kind: "driver", id: driverId }} />}

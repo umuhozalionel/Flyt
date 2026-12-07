@@ -9,7 +9,7 @@ export const featureFlags = {
   aiHelpAssistant: false,
 } as const
 
-/** "mock" (default) runs the demo in the browser with no backend. "supabase" uses the Supabase adapter. */
+/** "mock" (default) keeps local data in the browser with no backend. "supabase" uses the Supabase adapter. */
 export const dataSource: "mock" | "supabase" = process.env.NEXT_PUBLIC_DATA_SOURCE === "supabase" ? "supabase" : "mock"
 
 export const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321"
@@ -25,15 +25,11 @@ export const isLocalSupabase = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$
  */
 export const devSignIn = dataSource === "supabase" && process.env.NEXT_PUBLIC_DEV_SIGNIN === "true" && isLocalSupabase
 
-export const demoRiderId = "rider-1"
 /**
- * Demo helpers (auto-assign new bookings, accept or drive a trip for the driver) exist only with mock data.
- * They are off by default and switched on from Dispatch. They never run in Supabase mode.
+ * The number the SOS screen offers to call (NEXT_PUBLIC_EMERGENCY_NUMBER). Empty until it is set: SOS then offers only
+ * "Notify Flyt operations", and Ops > Health shows a warning.
  */
-export const demoAutoDispatch = dataSource === "mock"
-/** The number the SOS screen offers to call. Set NEXT_PUBLIC_EMERGENCY_NUMBER before the pilot; the sample number is a placeholder. */
-export const emergencyNumber = process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim() || "+250 788 000 000"
-export const emergencyNumberIsPlaceholder = !process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim()
+export const emergencyNumber = process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim() ?? ""
 /** The one support and contact email, used on the start page, in the rider and driver help links and as the push sender contact. */
 export const SUPPORT_EMAIL = "Muhozalionel@gmail.com"
 

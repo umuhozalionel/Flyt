@@ -381,6 +381,6 @@ export interface DataSource {
   markTipReceived(tipId: string): Promise<Tip>
   setTipSettings(driverId: string, input: TipSettingsInput): Promise<Driver>
 
-  /** Mock only: put the demo data back to its starting state. */
-  resetDemo?(): Promise<void>
+  /** Local data only: put every record back to the start data. */
+  resetLocalData?(): Promise<void>
 }

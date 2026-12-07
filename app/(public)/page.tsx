@@ -1,19 +1,59 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowUpRight, BadgeCheck, CarFront, ChartNoAxesCombined, Clock3, MapPin, ShieldCheck, Smartphone, Users } from "lucide-react"
+import { ArrowUpRight, BadgeCheck, CarFront, Clock3, Download, MapPin, ShieldCheck, Smartphone } from "lucide-react"
+import { useEffect, useState } from "react"
 import { Logo } from "@/components/shared/logo"
-import { SampleBadge } from "@/components/shared/sample-badge"
 import { ThemeToggle } from "@/components/shared/theme"
-import { dataSource, SUPPORT_EMAIL } from "@/lib/config"
+import { SUPPORT_EMAIL } from "@/lib/config"
+import { useMounted } from "@/lib/use-mounted"
 import { useT, type TranslationKey } from "@/lib/i18n"
 
-const demos: { title: TranslationKey; description: TranslationKey; href: string; icon: typeof MapPin; tint: string }[] = [
-  { title: "start.rider", description: "start.riderDetail", href: "/rider", icon: MapPin, tint: "bg-primary text-primary-foreground" },
-  { title: "start.driver", description: "start.driverDetail", href: "/driver", icon: CarFront, tint: "bg-secondary text-foreground" },
-  { title: "start.ops", description: "start.opsDetail", href: "/ops", icon: ChartNoAxesCombined, tint: "bg-secondary text-foreground" },
-  { title: "start.company", description: "start.companyDetail", href: "/company", icon: Users, tint: "bg-secondary text-foreground" },
+const apps: { title: TranslationKey; description: TranslationKey; href: string; icon: typeof MapPin; tint: string }[] = [
+  { title: "start.bookRide", description: "start.bookRideDetail", href: "/rider", icon: MapPin, tint: "bg-primary text-primary-foreground" },
+  { title: "start.drive", description: "start.driveDetail", href: "/driver", icon: CarFront, tint: "bg-secondary text-foreground" },
 ]
+
+const steps: TranslationKey[] = ["start.how1", "start.how2", "start.how3"]
+
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+}
+
+/** "Install the app": the browser's own install button where it offers one (Android, desktop Chrome), else the steps. */
+function InstallCard() {
+  const t = useT()
+  const [prompt, setPrompt] = useState<InstallPromptEvent>()
+  const mounted = useMounted()
+  const installed = mounted && window.matchMedia("(display-mode: standalone)").matches
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault()
+      setPrompt(event as InstallPromptEvent)
+    }
+    window.addEventListener("beforeinstallprompt", onPrompt)
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt)
+  }, [])
+  return (
+    <section id="install" className="rounded-3xl border bg-card p-6">
+      <h2 className="flex items-center gap-2 text-xl font-semibold">
+        <Smartphone className="size-5 text-primary" aria-hidden /> {t("start.installTitle")}
+      </h2>
+      <p className="mt-2 text-sm text-muted-foreground">{installed ? t("start.installed") : t("start.installDetail")}</p>
+      {!installed && prompt && (
+        <button type="button" onClick={() => void prompt.prompt()} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground">
+          <Download className="size-4" aria-hidden /> {t("install.button")}
+        </button>
+      )}
+      {!installed && !prompt && (
+        <ul className="mt-4 space-y-2 text-sm">
+          <li>{t("start.installAndroid")}</li>
+          <li>{t("start.installIos")}</li>
+        </ul>
+      )}
+    </section>
+  )
+}
 
 export default function Page() {
   const t = useT()
@@ -22,7 +62,6 @@ export default function Page() {
       <header className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
         <span className="flex items-center gap-2">
           <Logo />
-          <SampleBadge />
         </span>
         <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">
           <span className="size-2 rounded-full bg-emerald-500" /> {t("start.location")}
@@ -54,7 +93,7 @@ export default function Page() {
             </span>
           </div>
           <div className="mt-10 grid max-w-xl gap-3 sm:grid-cols-2">
-            {demos.map(({ title, description, href, icon: Icon, tint }) => (
+            {apps.map(({ title, description, href, icon: Icon, tint }) => (
               <Link key={title} href={href} className="group flex min-h-24 items-center gap-4 rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
                 <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${tint}`}>
                   <Icon className="size-5" />
@@ -67,7 +106,6 @@ export default function Page() {
               </Link>
             ))}
           </div>
-          {dataSource === "mock" && <p className="mt-6 text-xs text-muted-foreground">{t("start.demoNote")}</p>}
         </div>
         <div className="relative mx-auto w-full max-w-md">
           <div className="absolute -right-16 -top-12 size-60 rounded-full bg-primary/10 blur-3xl" />
@@ -125,10 +163,34 @@ export default function Page() {
           </div>
         </div>
       </section>
+      <section className="mx-auto grid max-w-7xl gap-4 px-5 pb-16 sm:px-8 lg:grid-cols-2">
+        <section className="rounded-3xl border bg-card p-6">
+          <h2 className="text-xl font-semibold">{t("start.howTitle")}</h2>
+          <ol className="mt-4 space-y-3 text-sm">
+            {steps.map((step, index) => (
+              <li key={step} className="flex gap-3">
+                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">{index + 1}</span>
+                <span className="pt-1">{t(step)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <InstallCard />
+      </section>
       <footer className="border-t">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <span>{t("common.copyright")}</span>
-          <div className="flex gap-5">
+          <div className="flex flex-wrap gap-x-5 gap-y-3">
+            <span className="font-semibold">{t("start.staff")}</span>
+            <Link href="/ops" className="py-3 -my-3 hover:text-foreground">
+              {t("start.opsLink")}
+            </Link>
+            <Link href="/company" className="py-3 -my-3 hover:text-foreground">
+              {t("start.companyLink")}
+            </Link>
+            <a href={`mailto:${SUPPORT_EMAIL}`} className="py-3 -my-3 hover:text-foreground">
+              {t("start.contact")}
+            </a>
             <a href="#terms" className="py-3 -my-3 hover:text-foreground">
               {t("common.terms")}
             </a>

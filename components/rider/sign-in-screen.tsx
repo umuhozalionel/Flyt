@@ -76,18 +76,17 @@ export function SignInScreen({ busy, onSubmit, toast }: { busy: boolean; onSubmi
       <Button onClick={submit} disabled={busy} className="mt-5 min-h-14 w-full">
         {t("rider.signin.continue")}
       </Button>
-      {api.isDemoData && <p className="mt-5 text-center text-xs text-muted-foreground">{t("rider.signin.demoNote")}</p>}
       <DevSignIn toast={toast} onSignedIn={() => onSubmit({ phone: "", code: "", name: "", consent: false })} />
     </div>
   )
 }
 
-/** Asks for an SMS code. With Supabase this sends it; the demo sends nothing and takes any 6 digits. */
+/** Asks for an SMS code. With Supabase this sends it; local data sends nothing (test codes are in docs/TEST_ACCOUNTS.md). */
 export async function sendCode(phone: string, toast: (message: string) => void, t: ReturnType<typeof useT>) {
   if (!normalizePhone(phone)) return toast(t("rider.signin.invalidPhone"))
   try {
     const result = await api.requestSignInCode(phone)
-    toast(result.note ?? t(api.isDemoData ? "rider.signin.codeSent" : "signin.codeSentSms"))
+    toast(result.note ?? t(api.isLocalData ? "rider.signin.codeSent" : "signin.codeSentSms"))
   } catch (error) {
     toast(error instanceof Error ? error.message : t("rider.signin.failed"))
   }

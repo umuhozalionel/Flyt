@@ -201,3 +201,15 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - While a new driver is being asked, the rider still sees that driver's card, with the heading "Finding another driver", so nothing jumps when they accept.
 - The PIN is also in the push text of "Driver on the way", as asked. It can show on a locked phone screen.
 - After a refresh or app restart, the rider app opens the trip that is still going, instead of the home screen.
+
+## 2026-12-07
+
+**Steps 2 to 10 (approved by Lionel 2026-12-07)**
+- Flyt is no longer a demo. Every demo helper and demo or sample word leaves the screens; features stay. Local data mode stays for running Flyt on a PC.
+- The 25 to 27 Nov edits on his PC are stashed ("edits 25-27 Nov, not kept"), not kept.
+
+**Choices (Claude, within that approval)**
+- With local data, a staff sign-in code is any 6 digits (as the customer and driver codes were) until Step 3b brings passwords. Platform admins have no authenticator step with local data, because it needs Supabase Auth.
+- Receipt "Download" opens the browser's print dialog, where the customer can save a PDF. No new service.
+- Unplayed sample drivers going offline, and start data for every test account, come with Steps 3b and 6, where sign-in and offers change.
+

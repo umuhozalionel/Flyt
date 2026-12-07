@@ -13,7 +13,7 @@ describe("test sign-in code stays local", () => {
     expect(cloudProblems(withoutTestCodes, {})).toEqual([])
   })
   it("blocks dev sign-in against a cloud URL, allows it locally", () => {
-    expect(cloudProblems(withoutTestCodes, { NEXT_PUBLIC_DEV_SIGNIN: "true", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" })).toHaveLength(1)
+    expect(cloudProblems(withoutTestCodes, { NEXT_PUBLIC_DATA_SOURCE: "supabase", NEXT_PUBLIC_DEV_SIGNIN: "true", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" })).toHaveLength(1)
     expect(cloudProblems(withoutTestCodes, { NEXT_PUBLIC_DEV_SIGNIN: "true", NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" })).toEqual([])
   })
 })
@@ -30,5 +30,12 @@ describe("the app settings check (npm run cloud:check)", () => {
   })
   it("reads .env.local lines, with or without quotes", () => {
     expect(readEnvFile('A=1\nB = "two"\n# C=3\n')).toEqual({ A: "1", B: "two" })
+  })
+
+  it("refuses local data (and its Reset data button) with a cloud project", () => {
+    expect(cloudProblems("", { NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" }, { config: false })).toHaveLength(1)
+    expect(cloudProblems("", { NEXT_PUBLIC_DATA_SOURCE: "mock", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" }, { config: false })).toHaveLength(1)
+    expect(cloudProblems("", { NEXT_PUBLIC_DATA_SOURCE: "supabase", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" }, { config: false })).toEqual([])
+    expect(cloudProblems("", { NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" }, { config: false })).toEqual([])
   })
 })

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
-import { dataSource } from "@/lib/config"
+import { dataSource, emergencyNumber } from "@/lib/config"
 import { formatDate } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { readMapStatus, type MapStatus } from "@/lib/map-status"
@@ -73,11 +73,12 @@ export function HealthScreen() {
   return (
     <>
       <PageHeader title={t("health.title")} detail={t("health.checkedAt", { time: when(health.checkedAt) })} action={refresh} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Status ok={health.database} label={t("health.database")} detail={dataSource === "mock" ? t("health.sample") : t("health.connected")} />
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <Status ok={health.database} label={t("health.database")} detail={dataSource === "mock" ? t("health.local") : t("health.connected")} />
         <Status ok={Boolean(health.migration)} label={t("health.migration")} detail={health.migration ?? t("health.unknown")} />
         <Status ok={health.push.configured} label={t("health.push")} detail={health.push.configured ? t("health.pushOn", { count: health.push.subscriptions }) : t("health.pushOff")} />
         <Status ok={map?.mode === "tiles"} label={t("health.mapTiles")} detail={map ? `${mapLabel} · ${when(map.at)}` : mapLabel} />
+        <Status ok={!!emergencyNumber} label={t("health.emergency")} detail={emergencyNumber ? t("health.emergencySet", { number: emergencyNumber }) : t("health.emergencyMissing")} />
       </div>
       <Card title={t("health.cron")} className="mt-4">
         <Table className="min-w-[620px]">

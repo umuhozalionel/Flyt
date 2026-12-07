@@ -8,7 +8,7 @@ Screens (components/rider, driver, ops, company, shared)
         ▼
 lib/api.ts  ── the only data door
         │  forwards to the source picked by NEXT_PUBLIC_DATA_SOURCE
-        ├──► lib/data/mock.ts      sample data in the browser (default)
+        ├──► lib/data/mock.ts      local data in the browser (default)
         └──► lib/data/supabase.ts  Supabase: Postgres, Auth, Realtime, Storage
 ```
 
@@ -24,12 +24,12 @@ lib/api.ts  ── the only data door
 
 Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never know which one is running.
 
-### Sample data (`mock`)
+### Local data (`mock`)
 
 - Built in the browser from `lib/mock-data.ts` with the same fare engine as real trips.
 - Saved to `localStorage` and announced to other open tabs with `BroadcastChannel`. A booking in the rider tab therefore shows at once in Ops and in the driver tab.
-- "Reset demo" puts everything back to the start.
-- Demo helpers exist only here: the role switcher ("Viewing as"), auto-assign, and "accept for the driver". (Automatic offers are not a demo helper: they run in both modes, `lib/auto-offer.ts` here and `app.auto_offer` in Postgres.) They are off by default. A test checks that they are off with Supabase.
+- **Ops > Settings > System > Reset data** (platform admins, local data only) puts everything back to the start. `npm run cloud:check` refuses local data with a cloud project.
+- There are no demo helpers (removed in Step 2, Dec 2026): staff sign in as with Supabase, and automatic offers run in both modes (`lib/auto-offer.ts` here and `app.auto_offer` in Postgres). The test accounts are in `docs/TEST_ACCOUNTS.md`.
 
 ### Supabase (`supabase`)
 
@@ -41,7 +41,7 @@ Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never
 
 ## How screens stay live
 
-`useLive(load, topics)` in `lib/use-live.ts` loads data through `lib/api.ts` and loads it again when one of its topics changes, such as `trips`, `offers` or `drivers`. In sample mode the change notice comes from the mock store. In Supabase mode it comes from Realtime.
+`useLive(load, topics)` in `lib/use-live.ts` loads data through `lib/api.ts` and loads it again when one of its topics changes, such as `trips`, `offers` or `drivers`. In local data mode the change notice comes from the mock store. In Supabase mode it comes from Realtime.
 
 ## Admin sign-in and the team
 
@@ -50,13 +50,13 @@ Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never
 - Platform admins must pass an authenticator app (TOTP) step. `app.is_platform()` is true only when the session's `aal` claim is `aal2`. Until then a platform admin sees only their own team row, and `my_admin_status()` tells the app to ask for the code.
 - Turning someone off (`set_admin_active`) sets `active = false` and deletes their sessions. Every role helper counts active rows only, so access ends at once.
 - The owner row (`admin-owner`, Muhozalionel@gmail.com) is added by migration, so a new cloud project has its first platform admin.
-- In sample mode the "Viewing as" switcher stays, and the sample store keeps the same rules.
+- With local data, staff sign in on the same screen (email or phone, test codes in `docs/TEST_ACCOUNTS.md`). The signed-in person is kept in this browser (`flyt-local-staff`); there is no authenticator step. The local store keeps the same rules.
 
 ## Audit log
 
 - `audit_log` is written by triggers (`app.audit`) on firms, drivers, cars, documents, admins, companies, commute routes, places, distances, pricing plans, airport zones, invoices, settings, bonus targets and trip money fields. Each row has who, their role, when, the record and the before and after values. Secrets are left out.
 - Triggers refuse every update, delete and truncate, so the log cannot be edited. Only platform admins can read it.
-- The sample store records the same changes by comparing each record before and after a write.
+- The local store records the same changes by comparing each record before and after a write.
 
 ## Places
 
