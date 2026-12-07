@@ -290,6 +290,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"driver_seen": {
+                  Row: {
+                    "at": string,"driver_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"driver_id": string
+                  }
+                  Update: {
+                    "at"?: string,"driver_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_seen_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: true
+      referencedRelation: "drivers"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"drivers": {
                   Row: {
                     "approval": Database["public"]['Enums']["driver_approval"],"auth_user_id": string | null,"car_id": string | null,"email": string | null,"firm_id": string,"id": string,"name": string,"phone": string,"phone_key": string | null,"rating": number,"status": Database["public"]['Enums']["driver_presence"],"suspend_after_trip": boolean,"tip_momo_number": string | null,"tips_opt_in": boolean,"zone": string
@@ -991,7 +1011,7 @@ isOneToOne: false
                            },
 "busy_areas":
 { Args: Record<PropertyKey, never>; Returns: {
-              "waiting": number,"zone": string
+              "not_for_you": number,"reason": string,"waiting": number,"zone": string
             }[]
                            },
 "cancel_trip":
@@ -1383,6 +1403,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"driver_heartbeat":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "driver_job":
 { Args: { "p_trip": string }; Returns: Json
                            },
@@ -1490,6 +1513,9 @@ isOneToOne: false
 "log_auth_event":
 { Args: { "p_agent"?: string,"p_email": string,"p_event": string,"p_portal": string }; Returns: undefined
                            },
+"log_company_view":
+{ Args: { "p_company": string }; Returns: undefined
+                           },
 "mark_no_driver_found":
 { Args: { "p_trip": string }; Returns: {
               "accepted_at": string | null,
@@ -1566,6 +1592,9 @@ isOneToOne: false
       } },
 "my_admin_status":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"offer_ends_at":
+{ Args: { "p_trip": string }; Returns: string
                            },
 "pickup_etas":
 { Args: { "p_pickup": string,"p_types": (Database["public"]['Enums']["trip_type"])[] }; Returns: Json

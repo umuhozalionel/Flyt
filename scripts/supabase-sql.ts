@@ -55,7 +55,8 @@ export function testOtpToml(seed: MockDb = buildSeed(SEED_REFERENCE)) {
   return phones.map((phone) => `${phone} = "${TEST_OTP}"`).join("\n")
 }
 
-export function seedSql(seed: MockDb = buildSeed(SEED_REFERENCE)) {
+// Step 6: the start data has every driver who is not on a trip offline (they go online by tapping).
+export function seedSql(seed: MockDb = buildSeed(SEED_REFERENCE, { driversOnline: false })) {
   const ref = SEED_REFERENCE
   const kigaliDay = new Date(ref.getTime() + 2 * 3_600_000).toISOString().slice(0, 10)
   const midnight = Date.parse(`${kigaliDay}T00:00:00Z`) - 2 * 3_600_000

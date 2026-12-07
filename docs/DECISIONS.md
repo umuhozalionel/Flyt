@@ -234,3 +234,11 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - If the address lookup fails, "Near <place>" uses our nearest place within 6 km, else the nearest district town.
 - The address text is stored as the customer saw it (English, up to 200 characters).
 
+**Step 6 choices (Claude, within the approved decisions)**
+- "Seen" means: the driver app's heartbeat every 30 seconds while online, a GPS point, or going (back) online. It lives in its own table `driver_seen`, so a heartbeat does not touch the driver record or its audit history.
+- A driver who has never been seen counts as unseen; going online counts as seen.
+- When the offline switch turns drivers offline, the audit log shows actor "System" and reason "Not seen for 2 minutes".
+- Busy-area reasons, in this order: Dispatch only (scheduled), firm off, hire firm, ride type, heading home, already offered.
+- An Ops cancel tells the customer the reason; the driver (if any) is told only that Ops cancelled.
+- Local data: one open Flyt tab runs the 5-second offer timer (a lock stops two tabs doing it twice). That is the most a browser-only mode can do.
+- Older tests that assumed 3 tries now set 3 tries themselves; the default is 5.

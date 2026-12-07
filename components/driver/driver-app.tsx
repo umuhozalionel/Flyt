@@ -11,6 +11,7 @@ import { NotificationBell } from "@/components/shared/notification-center"
 import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
+import { secondsUntil } from "@/lib/auto-offer"
 import { driverEarnings } from "@/lib/driver"
 import { featureFlags } from "@/lib/config"
 import { useT } from "@/lib/i18n"
@@ -65,15 +66,27 @@ export default function DriverApp() {
   const firm = firms.data?.find((item) => item.id === driver?.firmId)
   const car = cars.data?.find((item) => item.id === driver?.carId)
   const offer = offers.data?.find((item) => item.status === "pending")
-  const secondsLeft = offer ? Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now) / 1000)) : 0
+  const secondsLeft = offer ? secondsUntil(offer.expiresAt, now) : 0
+  const offerTotal = offer ? Math.round((Date.parse(offer.expiresAt) - Date.parse(offer.createdAt)) / 1000) : 0
   const liveTrip = trips.data?.find((trip) => liveStatuses.includes(trip.status))
   const gps = useGpsSharing(driver)
   const focusId = offer && secondsLeft > 0 ? offer.tripId : liveTrip?.id ?? afterTripId
   const job = useLive(() => (focusId && driverId ? api.getDriverJob(focusId, driverId) : Promise.resolve(undefined)), ["trips", "riders"], [focusId, driverId])
   const current = job.data?.trip.id === focusId ? job.data : undefined
 
-  // When the 20 seconds run out, a read expires the offer and sends the trip back to Dispatch.
+  // When the offer time runs out, the server's 5-second job ends it; a read here makes the screen catch up at once.
   const offerOverdue = !!offer && secondsLeft <= 0
+
+  // Step 6: while the driver is online, the open app says "I'm here" every 30 seconds. A driver not seen for 2 minutes
+  // gets no automatic offers (and goes offline if Ops switched that on), so offers only reach someone who is there.
+  const presence = driver?.status
+  useEffect(() => {
+    if (!driverId || !presence || presence === "offline") return
+    const beat = () => void api.driverSeen(driverId).catch(() => undefined)
+    beat()
+    const timer = setInterval(beat, 30_000)
+    return () => clearInterval(timer)
+  }, [driverId, presence])
   useEffect(() => {
     if (offerOverdue && driverId) void api.getOffers(driverId)
   }, [offerOverdue, driverId])
@@ -214,7 +227,7 @@ export default function DriverApp() {
           </>
         )}
 
-        {showOffer && current && <OfferScreen job={current} driver={driver} secondsLeft={secondsLeft} busy={busy} onAccept={() => void run(() => api.respondOffer(offer.id, true), () => toast(t("driver.offer.accepted")))} onDecline={() => void run(() => api.respondOffer(offer.id, false), () => toast(t("driver.offer.declined")))} />}
+        {showOffer && current && <OfferScreen job={current} driver={driver} secondsLeft={secondsLeft} totalSeconds={offerTotal} busy={busy} onAccept={() => void run(() => api.respondOffer(offer.id, true), () => toast(t("driver.offer.accepted")))} onDecline={() => void run(() => api.respondOffer(offer.id, false), () => toast(t("driver.offer.declined")))} />}
 
         {!signedOut && driver && !showTrip && !showAfter && (
           <nav className="fixed bottom-0 left-1/2 z-20 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-around border-t bg-background/95 px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur" aria-label={t("driver.nav.label")}>

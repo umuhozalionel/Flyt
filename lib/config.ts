@@ -30,8 +30,6 @@ export const emergencyNumber = process.env.NEXT_PUBLIC_EMERGENCY_NUMBER?.trim() 
 /** The one support and contact email, used on the start page, in the rider and driver help links and as the push sender contact. */
 export const SUPPORT_EMAIL = "Muhozalionel@gmail.com"
 
-/** Seconds a driver has to accept a job offer. */
-export const offerSeconds = 20
 /** Platform fee choices an operator can set per firm. */
 export const platformFeeChoices = [10, 12, 15] as const
 /** Fee for new firms unless the operator picks another. */

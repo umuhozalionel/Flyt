@@ -63,7 +63,7 @@ One plan is active at a time. Plans, the shared-seat share, airport zones and fe
 
 1. Sign-in by phone code; firm name shown after.
 2. Home: map with a big Go online button, today's fares and trips, busy areas, bonus progress, document warnings, and the note to keep Flyt open while online.
-3. Job offer: full-screen card with pickup, drop-off, distance, fare, ride type, rider rating; Accept or Decline with a 20-second countdown, sound and vibration.
+3. Job offer: full-screen card with pickup, drop-off, distance, fare, ride type, rider rating; Accept or Decline with a countdown set in Ops > Settings (2:40 by default, shown as m:ss), sound and vibration.
 4. Trip flow: navigate to pickup (Google Maps link), I've arrived, enter the rider's PIN to start, end trip; rider first name, Call (only while active), chat, SOS.
 5. After the trip: payment status and confirmation; rate the rider.
 6. Earnings: today, this week, this month, labelled "Fares", with the note that pay comes from the firm.

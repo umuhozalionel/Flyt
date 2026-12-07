@@ -137,8 +137,10 @@ async function loadDocuments() {
 }
 
 async function loadDrivers(): Promise<Driver[]> {
-  const [rows, docs] = await Promise.all([select<Driver>("drivers"), loadDocuments()])
-  return rows.map((driver) => ({ ...driver, suspendAfterTrip: driver.suspendAfterTrip || undefined, documents: docs.filter((doc) => doc.driverId === driver.id).map(toDoc) }))
+  const [rows, docs, seen] = await Promise.all([select<Driver>("drivers"), loadDocuments(), select<{ driverId: string; at: string }>("driver_seen")])
+  // Step 6: when each driver's app was last seen (kept in its own table, so the heartbeat does not touch drivers).
+  const seenAt = new Map(seen.map((row) => [row.driverId, row.at]))
+  return rows.map((driver) => ({ ...driver, suspendAfterTrip: driver.suspendAfterTrip || undefined, lastSeenAt: seenAt.get(driver.id), documents: docs.filter((doc) => doc.driverId === driver.id).map(toDoc) }))
 }
 
 async function loadCars(): Promise<Car[]> {
@@ -177,6 +179,9 @@ const settingKeys: Record<keyof AppSettings, string> = {
   scheduledReminderMinutes: "scheduled_reminder_minutes",
   gpsRoadFactor: "gps_road_factor",
   eventsKeepDays: "events_keep_days",
+  offerSeconds: "offer_seconds",
+  autoOfferMaxTries: "auto_offer_max_tries",
+  offlineWhenUnseen: "offline_when_unseen",
 }
 
 async function loadSettings(): Promise<AppSettings> {
@@ -723,7 +728,8 @@ export const supabaseSource: DataSource = {
   setDriverPreferences: (_driverId, preferences) =>
     write(["extras", "drivers"], async () => one<DriverPreferences>(await rpc("set_driver_preferences", { p_ride_types: preferences.rideTypes, p_heading_home_zone: preferences.headingHomeZone ?? null, p_heading_home_until: preferences.headingHomeZone ? (preferences.headingHomeUntil ?? null) : null }))),
 
-  getBusyAreas: async () => camelAll<BusyArea>(await rpc<Row[]>("busy_areas")),
+  // The database knows who is asking (app.driver_id()), so the driver id is not sent.
+  getBusyAreas: async () => camelAll<BusyArea>(await rpc<Row[]>("busy_areas")).map((area) => ({ zone: area.zone, waiting: area.waiting, notForYou: area.notForYou || undefined, reason: area.reason ?? undefined })),
   getFreeCars: async () => camelAll<FreeCar>(await rpc<Row[]>("free_cars")),
 
   createTripShare: (tripId) => write(["extras"], () => rpc<string>("create_trip_share", { p_trip: tripId })),
@@ -741,6 +747,8 @@ export const supabaseSource: DataSource = {
   // ── Phase 10: live GPS ──
   // Not announced to this tab: other screens get it through Realtime, and the driver's own map uses the phone's reading.
   reportPosition: async (_driverId, { lat, lng, accuracy, heading, speed }) => void (await rpc("report_position", { p_lat: lat, p_lng: lng, p_accuracy: accuracy ?? null, p_heading: heading ?? null, p_speed: speed ?? null })),
+  driverSeen: async () => void (await rpc("driver_heartbeat")),
+  getOfferEndsAt: async (tripId) => (await rpc<string | null>("offer_ends_at", { p_trip: tripId })) ?? undefined,
   async getDriverPositions() {
     const rows = await select<{ driverId: string; lat: number; lng: number; accuracyM: number | null; heading: number | null; speedMps: number | null; at: string }>("driver_positions")
     return rows.map((row) => ({ driverId: row.driverId, lat: row.lat, lng: row.lng, accuracyM: row.accuracyM ?? undefined, heading: row.heading ?? undefined, speedMps: row.speedMps ?? undefined, at: row.at }))

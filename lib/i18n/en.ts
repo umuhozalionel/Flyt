@@ -5,6 +5,7 @@ import drivers from "./en-drivers"
 import shipping from "./en-shipping"
 import auth from "./en-auth"
 import points from "./en-points"
+import offers from "./en-offers"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
@@ -16,6 +17,7 @@ const en = {
   ...shipping,
   ...auth,
   ...points,
+  ...offers,
   "brand.name": "Flyt",
   "meta.title": "Flyt App — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",
@@ -148,8 +150,7 @@ const en = {
   "rider.book.scheduled": "Ride scheduled. We’ll remind you before pickup.",
   "rider.book.failed": "We couldn’t create your booking. Please try again.",
 
-  "rider.finding.title": "Finding your ride",
-  "rider.finding.checking": "Checking available licensed partners nearby…",
+  "rider.finding.title": "Finding your driver",
   "rider.finding.noCarsTitle": "No cars available",
   "rider.finding.noCarsDetail": "No drivers are nearby right now. Try again in a few minutes.",
   "rider.finding.noDriversTitle": "No drivers available",
@@ -457,7 +458,6 @@ const en = {
   "ops.dispatch.reassignTo": "Move here",
   "ops.dispatch.hideReassign": "Keep this driver",
   "ops.dispatch.cancel": "Cancel trip",
-  "ops.dispatch.offerLeft": "Offer: {seconds}s left",
   "ops.dispatch.noOffer": "No open offer",
   "ops.dispatch.acceptedAt": "Accepted {time}",
   "ops.dispatch.assigned": "{id} sent to the driver.",
@@ -698,7 +698,6 @@ const en = {
   "driver.home.docsTitle": "Documents to update ({count})",
 
   "driver.offer.title": "New job",
-  "driver.offer.secondsLeft": "{seconds} seconds left",
   "driver.offer.pickup": "Pickup",
   "driver.offer.dropoff": "Drop-off",
   "driver.offer.toPickup": "{km} km away · about {min} min",

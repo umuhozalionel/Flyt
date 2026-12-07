@@ -81,15 +81,15 @@ insert into public.cars (id, firm_id, plate, make, model, colour, year, seats, p
 
 insert into public.drivers (id, firm_id, name, phone, email, rating, status, approval, zone, car_id, suspend_after_trip) values
   ('driver-1', 'firm-1', 'Emmanuel Karemera', '+250 788 330 110', 'driver-1@flyt.test', 4.9, 'on_trip', 'approved', 'city-centre', 'car-1', false),
-  ('driver-2', 'firm-1', 'Grace Uwamahoro', '+250 788 330 111', 'driver-2@flyt.test', 4.8, 'online', 'approved', 'remera', 'car-2', false),
+  ('driver-2', 'firm-1', 'Grace Uwamahoro', '+250 788 330 111', 'driver-2@flyt.test', 4.8, 'offline', 'approved', 'remera', 'car-2', false),
   ('driver-3', 'firm-1', 'David Nkurunziza', '+250 788 330 112', 'driver-3@flyt.test', 4.7, 'on_trip', 'approved', 'kimihurura', 'car-3', false),
-  ('driver-4', 'firm-1', 'Beatrice Mukamana', '+250 788 330 113', 'driver-4@flyt.test', 4.9, 'online', 'approved', 'kacyiru', 'car-4', false),
+  ('driver-4', 'firm-1', 'Beatrice Mukamana', '+250 788 330 113', 'driver-4@flyt.test', 4.9, 'offline', 'approved', 'kacyiru', 'car-4', false),
   ('driver-5', 'firm-1', 'Samuel Bizimana', '+250 788 330 114', 'driver-5@flyt.test', 4.6, 'on_trip', 'approved', 'kicukiro', 'car-5', false),
   ('driver-6', 'firm-1', 'Claudine Nyirahabimana', '+250 788 330 115', 'driver-6@flyt.test', 4.8, 'offline', 'pending', 'nyabugogo', 'car-6', false),
   ('driver-7', 'firm-2', 'Joseph Ntwari', '+250 788 330 116', 'driver-7@flyt.test', 4.8, 'on_trip', 'approved', 'kcc', 'car-7', false),
-  ('driver-8', 'firm-2', 'Florence Mukashyaka', '+250 788 330 117', 'driver-8@flyt.test', 4.9, 'online', 'approved', 'gisozi', 'car-8', false),
+  ('driver-8', 'firm-2', 'Florence Mukashyaka', '+250 788 330 117', 'driver-8@flyt.test', 4.9, 'offline', 'approved', 'gisozi', 'car-8', false),
   ('driver-9', 'firm-2', 'Theogene Sibomana', '+250 788 330 118', 'driver-9@flyt.test', 4.7, 'on_trip', 'approved', 'remera', 'car-9', false),
-  ('driver-10', 'firm-2', 'Agnes Uwizeye', '+250 788 330 119', 'driver-10@flyt.test', 4.8, 'online', 'approved', 'city-centre', 'car-10', false),
+  ('driver-10', 'firm-2', 'Agnes Uwizeye', '+250 788 330 119', 'driver-10@flyt.test', 4.8, 'offline', 'approved', 'city-centre', 'car-10', false),
   ('driver-11', 'firm-2', 'Robert Kayitare', '+250 788 330 120', 'driver-11@flyt.test', 4.6, 'offline', 'approved', 'nyamirambo', 'car-11', false),
   ('driver-12', 'firm-2', 'Marie Claire Umutesi', '+250 788 330 121', 'driver-12@flyt.test', 4.5, 'offline', 'suspended', 'kicukiro', 'car-12', false),
   ('driver-13', 'flyt-ltd', 'Innocent Habineza', '+250 788 330 122', 'driver-13@flyt.test', 5, 'offline', 'pending', 'gisozi', 'car-13', false);

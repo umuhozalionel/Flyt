@@ -2,6 +2,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(66);
+-- Step 6: seeded drivers start offline; these four go online (which also marks their app as seen).
+update drivers set status = 'online' where id in ('driver-2', 'driver-4', 'driver-8', 'driver-10');
 
 -- Act as a seeded person (rider-1, driver-3, admin-2...): their auth user from seed.sql.
 create function pg_temp.act_as(person text) returns void language plpgsql as $$

@@ -5,6 +5,7 @@ import type {
   BonusProgress,
   BonusTarget,
   BusyArea,
+  BusyReason,
   ChatChannel,
   ChatSender,
   Company,
@@ -25,7 +26,7 @@ import type {
 
 export const tripTypes: TripType[] = ["private", "shared_commute", "hourly", "daily", "airport"]
 
-export const defaultSettings: AppSettings = { bonusesEnabled: false, pointsPer1000Rwf: 1, pointsRedemptionEnabled: false, requestWaitingMinutes: 5, scheduledReminderMinutes: 30, gpsRoadFactor: 1.3, eventsKeepDays: 365, autoOfferEnabled: true }
+export const defaultSettings: AppSettings = { bonusesEnabled: false, pointsPer1000Rwf: 1, pointsRedemptionEnabled: false, requestWaitingMinutes: 5, scheduledReminderMinutes: 30, gpsRoadFactor: 1.3, eventsKeepDays: 365, autoOfferEnabled: true, offerSeconds: 160, autoOfferMaxTries: 5, offlineWhenUnseen: false }
 
 // ── Trip PIN ─────────────────────────────────────────────────────────────────────────────
 export const PIN_MAX_TRIES = 5
@@ -86,14 +87,52 @@ export function prefsAllow(trip: Pick<Trip, "type" | "dropoff">, prefs: DriverPr
 export const HEADING_HOME_MAX_HOURS = 12
 
 // ── Busy areas ───────────────────────────────────────────────────────────────────────────
-/** Waiting requests per pickup zone (and scheduled rides due within the hour). Counts only. */
-export function busyAreas(trips: Trip[], now: number = Date.now()): BusyArea[] {
-  const counts = new Map<PlaceId, number>()
+/** The driver asking, so busy areas can split their requests from the rest (Step 6). */
+export interface BusyViewer {
+  driver: Pick<Driver, "id" | "firmId">
+  firmAutoOffer: boolean
+  prefs: DriverPreferences
+  /** Trips this driver was already offered. */
+  offeredTripIds: Set<string>
+  autoOfferEnabled: boolean
+}
+
+/** Why a waiting request is not one this driver can be offered now; undefined when it is (same checks as automatic offers). */
+export function busyReason(trip: Trip, viewer: BusyViewer, now: number = Date.now()): BusyReason | undefined {
+  if (trip.status !== "requested" || trip.scheduledFor || trip.autoOfferEnded || !viewer.autoOfferEnabled) return "dispatch_only"
+  if (!viewer.firmAutoOffer) return "firm_off"
+  if ((trip.type === "hourly" || trip.type === "daily") && trip.firmId !== viewer.driver.firmId) return "hire_firm"
+  if (!viewer.prefs.rideTypes.includes(trip.type)) return "ride_type"
+  if (headingHome(viewer.prefs, now) && viewer.prefs.headingHomeZone !== trip.dropoff) return "heading_home"
+  if (viewer.offeredTripIds.has(trip.id)) return "already_offered"
+  return undefined
+}
+
+/**
+ * Waiting requests per pickup zone (and scheduled rides due within the hour). Counts only, no customer details.
+ * For a driver, "waiting" counts only requests they could be offered now; the rest are "not for you" with the most common reason.
+ */
+export function busyAreas(trips: Trip[], now: number = Date.now(), viewer?: BusyViewer): BusyArea[] {
+  const rows = new Map<PlaceId, { waiting: number; other: number; reasons: Map<BusyReason, number> }>()
   for (const trip of trips) {
     const soon = trip.status === "scheduled" && trip.scheduledFor && Date.parse(trip.scheduledFor) < now + 3_600_000
-    if (trip.status === "requested" || soon) counts.set(trip.pickup, (counts.get(trip.pickup) ?? 0) + 1)
+    if (trip.status !== "requested" && !soon) continue
+    const row = rows.get(trip.pickup) ?? { waiting: 0, other: 0, reasons: new Map() }
+    rows.set(trip.pickup, row)
+    const reason = viewer ? busyReason(trip, viewer, now) : undefined
+    if (!reason) row.waiting++
+    else {
+      row.other++
+      row.reasons.set(reason, (row.reasons.get(reason) ?? 0) + 1)
+    }
   }
-  return [...counts].map(([zone, waiting]) => ({ zone, waiting })).sort((a, b) => b.waiting - a.waiting || a.zone.localeCompare(b.zone))
+  return [...rows]
+    .map(([zone, row]): BusyArea => {
+      if (!row.other) return { zone, waiting: row.waiting }
+      const reason = [...row.reasons].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]
+      return { zone, waiting: row.waiting, notForYou: row.other, reason }
+    })
+    .sort((a, b) => b.waiting - a.waiting || (b.notForYou ?? 0) - (a.notForYou ?? 0) || a.zone.localeCompare(b.zone))
 }
 
 // ── Reward points (tracking only) ───────────────────────────────────────────────────────
@@ -152,8 +191,8 @@ export function isVerifiedRider(rider: Pick<Rider, "companyId"> | undefined, com
 // ── Notifications ────────────────────────────────────────────────────────────────────────
 /** The types each person can get, for the mute settings. */
 export const notificationTypesFor: Record<"rider" | "driver" | "admin", NotificationType[]> = {
-  driver: ["offer_new", "trip_cancelled_by_rider", "scheduled_reminder", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed", "chat_message"],
-  rider: ["driver_assigned", "driver_arriving", "driver_arrived", "trip_started", "receipt_ready", "scheduled_reminder", "chat_message"],
+  driver: ["offer_new", "trip_cancelled_by_rider", "trip_cancelled_by_ops", "scheduled_reminder", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed", "chat_message"],
+  rider: ["driver_assigned", "driver_arriving", "driver_arrived", "trip_started", "trip_cancelled_by_ops", "receipt_ready", "scheduled_reminder", "chat_message"],
   admin: ["invoice_sent", "incident_opened", "request_waiting", "chat_message"],
 }
 

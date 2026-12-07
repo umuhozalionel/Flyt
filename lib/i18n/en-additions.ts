@@ -22,6 +22,7 @@ const additions = {
   "notify.muteNote": "Untick a type to mute it. Muted alerts are not sent to you at all.",
   "notify.type.offer_new": "New trip offer",
   "notify.type.trip_cancelled_by_rider": "Customer cancelled",
+  "notify.type.trip_cancelled_by_ops": "Cancelled by Flyt Operations",
   "notify.type.scheduled_reminder": "Scheduled ride reminder",
   "notify.type.document_expiring_30": "Document expires in 30 days",
   "notify.type.document_expiring_7": "Document expires in 7 days",

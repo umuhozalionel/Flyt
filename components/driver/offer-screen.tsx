@@ -6,7 +6,7 @@ import { useEffect } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import type { DriverJob } from "@/lib/api"
-import { offerSeconds } from "@/lib/config"
+import { countdownText, OFFER_WARNING_SECONDS } from "@/lib/auto-offer"
 import { pickupMinutes } from "@/lib/eta"
 import { driverKmToPickup } from "@/lib/gps"
 import { formatMoney } from "@/lib/format"
@@ -16,8 +16,8 @@ import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripPlaceLabel } from "@/lib/places"
 import type { Driver } from "@/lib/types"
 
-/** Full-screen job offer with the 20-second countdown. */
-export function OfferScreen({ job, driver, secondsLeft, busy, onAccept, onDecline }: { job: DriverJob; driver: Driver; secondsLeft: number; busy: boolean; onAccept: () => void; onDecline: () => void }) {
+/** Full-screen job offer with its countdown (m:ss, from the end time the server holds; last 30 seconds in orange). */
+export function OfferScreen({ job, driver, secondsLeft, totalSeconds, busy, onAccept, onDecline }: { job: DriverJob; driver: Driver; secondsLeft: number; totalSeconds: number; busy: boolean; onAccept: () => void; onDecline: () => void }) {
   const t = useT()
   const { trip, rider } = job
   const km = driverKmToPickup(driver, trip).km
@@ -34,15 +34,19 @@ export function OfferScreen({ job, driver, secondsLeft, busy, onAccept, onDeclin
           <h1 id="offer-heading" className="text-2xl font-semibold">
             {t("driver.offer.title")}
           </h1>
-          <span className={`grid size-16 place-items-center rounded-full border-4 text-2xl font-bold tabular-nums ${secondsLeft <= 5 ? "border-destructive text-destructive" : "border-primary text-primary"}`} aria-label={t("driver.offer.secondsLeft", { seconds: secondsLeft })}>
-            {secondsLeft}
+          <span
+            data-testid="offer-countdown"
+            className={`grid size-20 place-items-center rounded-full border-4 text-xl font-bold tabular-nums ${secondsLeft <= OFFER_WARNING_SECONDS ? "border-orange-500 text-orange-600 dark:text-orange-400" : "border-primary text-primary"}`}
+            aria-label={t("driver.offer.timeLeft", { time: countdownText(secondsLeft) })}
+          >
+            {countdownText(secondsLeft)}
           </span>
         </div>
         <p className="mt-1 text-base font-semibold" data-testid="offer-trip">
           {t("driver.job.tripFor", { id: trip.id, name: rider.firstName })}
         </p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-          <div className="h-full bg-primary transition-all duration-1000" style={{ width: `${(secondsLeft / offerSeconds) * 100}%` }} />
+          <div className={`h-full transition-all duration-1000 ${secondsLeft <= OFFER_WARNING_SECONDS ? "bg-orange-500" : "bg-primary"}`} style={{ width: `${Math.min(100, (secondsLeft / Math.max(1, totalSeconds)) * 100)}%` }} />
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <Badge variant="outline">{t(`tripType.${trip.type}` as TranslationKey)}</Badge>

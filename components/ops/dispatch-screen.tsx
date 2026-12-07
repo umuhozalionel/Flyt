@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import * as api from "@/lib/api"
-import { AUTO_OFFER_TRIES, autoOfferState } from "@/lib/auto-offer"
+import { autoOfferState, countdownText, OFFER_WARNING_SECONDS, secondsUntil } from "@/lib/auto-offer"
+import { defaultSettings } from "@/lib/additions"
 import { formatDate, formatMoney, formatTime } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { suggestDrivers, type SuggestionExtras } from "@/lib/ops"
@@ -21,6 +22,7 @@ import { useLive } from "@/lib/use-live"
 import { useNow } from "@/lib/use-now"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
+import { NotSeen } from "./not-seen"
 import { CancelTripDialog, LoadError, Loading, PageHeader } from "./ops-ui"
 
 /** Phase 11: Dispatch keyboard shortcuts. They act on the focused trip card and never while typing or in a dialog. */
@@ -82,7 +84,7 @@ export function DispatchScreen() {
   const openTrip = useCallback((tripId: string) => router.push(`/ops/trips?id=${tripId}`), [router])
   useDispatchKeys(openHelp, openTrip)
 
-  // An offer past its 20 seconds is expired on the next read, which sends the trip back to the queue.
+  // An offer past its time ends on the server; a read here makes the screen catch up at once.
   const overdue = data?.offers.some((offer) => offer.status === "pending" && Date.parse(offer.expiresAt) <= now)
   useEffect(() => {
     if (overdue) void api.getOffers()
@@ -237,7 +239,8 @@ function DispatchCard(props: {
   const car = data.cars.find((item) => item.id === trip.carId)
   const firm = data.allFirms.find((item) => item.id === trip.firmId)
   const offer = data.offers.find((item) => item.tripId === trip.id && item.status === "pending" && item.driverId === trip.driverId)
-  const secondsLeft = offer ? Math.max(0, Math.ceil((Date.parse(offer.expiresAt) - now) / 1000)) : undefined
+  const secondsLeft = offer ? secondsUntil(offer.expiresAt, now) : undefined
+  const maxTries = props.settings?.autoOfferMaxTries ?? defaultSettings.autoOfferMaxTries
   const waitingMinutes = Math.max(0, Math.floor((now - Date.parse(trip.createdAt)) / 60_000))
   const needsDriver = trip.status === "requested" || trip.status === "scheduled"
   const showSuggestions = (needsDriver && props.canAssign) || props.reassigning
@@ -280,11 +283,11 @@ function DispatchCard(props: {
           <Zap className="size-4 shrink-0 text-primary" aria-hidden />
           <span className="min-w-0 flex-1">
             {autoState.kind === "trying"
-              ? t("ops.autoOffer.trying", { tries: autoState.tries, max: AUTO_OFFER_TRIES })
+              ? t("ops.autoOffer.trying", { tries: autoState.tries, max: maxTries })
               : autoState.kind === "waiting"
                 ? t("ops.autoOffer.waiting")
                 : autoState.kind === "no_takers"
-                  ? t("ops.autoOffer.noTakers", { max: AUTO_OFFER_TRIES })
+                  ? t("ops.autoOffer.noTakers", { max: maxTries })
                   : t("ops.autoOffer.byOps")}
           </span>
           {props.canAssign && (autoState.kind === "trying" || autoState.kind === "waiting") && (
@@ -299,8 +302,8 @@ function DispatchCard(props: {
           <span className="font-semibold">{driver.name}</span>
           <span className="text-muted-foreground">{car?.plate}</span>
           {trip.status === "assigned" && (
-            <span className={`ml-auto text-xs font-semibold ${secondsLeft != null && secondsLeft <= 5 ? "text-destructive" : ""}`}>
-              {secondsLeft != null ? t("ops.dispatch.offerLeft", { seconds: secondsLeft }) : t("ops.dispatch.noOffer")}
+            <span data-testid="dispatch-countdown" className={`ml-auto text-xs font-semibold tabular-nums ${secondsLeft != null && secondsLeft <= OFFER_WARNING_SECONDS ? "text-orange-600 dark:text-orange-400" : ""}`}>
+              {secondsLeft != null ? t("ops.dispatch.offerTime", { time: countdownText(secondsLeft) }) : t("ops.dispatch.noOffer")}
             </span>
           )}
           {trip.status === "driver_arriving" && trip.acceptedAt && <span className="ml-auto text-xs text-muted-foreground">{t("ops.dispatch.acceptedAt", { time: formatTime(trip.acceptedAt) })}</span>}
@@ -328,6 +331,7 @@ function DispatchCard(props: {
                       · {row.km === 0 ? t("ops.dispatch.atPickup") : t("ops.dispatch.kmAway", { km: row.km })}
                       {row.firm.id !== trip.firmId && <> · {row.firm.name}</>}
                     </span>
+                    <NotSeen driver={row.driver} now={now} />
                     {(row.favourite || row.headingHome) && (
                       <span className="mt-0.5 flex flex-wrap gap-2 text-xs">
                         {row.favourite && (

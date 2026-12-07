@@ -27,7 +27,7 @@ This works the same with **local data** (`npm run dev` or `npm run start:local` 
 
 Local data keeps everything in this browser. To start again: sign in to Ops as a platform admin, then **Settings > System > Reset data**. Local data saved before Step 3b is upgraded in place (nothing is lost; accounts are added).
 
-Local data has no server: offers that run out are only moved on while a Flyt tab is open (Step 6 adds a timer for that).
+Local data has no server: while any Flyt tab is open in this browser, one of them runs the offer timer every 5 seconds (offers that run out move on, unseen drivers are skipped). With every Flyt tab closed, nothing moves until one is opened again.
 
 Company start data (one pending and one approved company) comes with Step 10.
 
@@ -44,20 +44,20 @@ Company start data (one pending and one approved company) comes with Step 10.
 
 ## Drivers
 
-Status is how the start data begins (it follows the seeded trips).
+Status is how the start data begins. Drivers on a seeded trip start on_trip; every other driver starts offline, so tap **Go online** in the driver app to receive offers.
 
 | Name | Firm | Phone | Approval | Status at start | Id |
 | --- | --- | --- | --- | --- | --- |
 | Emmanuel Karemera | Kigali City Cabs Cooperative | +250 788 330 110 | approved | on_trip | driver-1 |
-| Grace Uwamahoro | Kigali City Cabs Cooperative | +250 788 330 111 | approved | online | driver-2 |
+| Grace Uwamahoro | Kigali City Cabs Cooperative | +250 788 330 111 | approved | offline | driver-2 |
 | David Nkurunziza | Kigali City Cabs Cooperative | +250 788 330 112 | approved | on_trip | driver-3 |
-| Beatrice Mukamana | Kigali City Cabs Cooperative | +250 788 330 113 | approved | online | driver-4 |
+| Beatrice Mukamana | Kigali City Cabs Cooperative | +250 788 330 113 | approved | offline | driver-4 |
 | Samuel Bizimana | Kigali City Cabs Cooperative | +250 788 330 114 | approved | on_trip | driver-5 |
 | Claudine Nyirahabimana | Kigali City Cabs Cooperative | +250 788 330 115 | pending | offline | driver-6 |
 | Joseph Ntwari | Imena Mobility Rentals | +250 788 330 116 | approved | on_trip | driver-7 |
-| Florence Mukashyaka | Imena Mobility Rentals | +250 788 330 117 | approved | online | driver-8 |
+| Florence Mukashyaka | Imena Mobility Rentals | +250 788 330 117 | approved | offline | driver-8 |
 | Theogene Sibomana | Imena Mobility Rentals | +250 788 330 118 | approved | on_trip | driver-9 |
-| Agnes Uwizeye | Imena Mobility Rentals | +250 788 330 119 | approved | online | driver-10 |
+| Agnes Uwizeye | Imena Mobility Rentals | +250 788 330 119 | approved | offline | driver-10 |
 | Robert Kayitare | Imena Mobility Rentals | +250 788 330 120 | approved | offline | driver-11 |
 | Marie Claire Umutesi | Imena Mobility Rentals | +250 788 330 121 | suspended | offline | driver-12 |
 | Innocent Habineza | Flyt Ltd (sole driver, own car RAF 512 N) | +250 788 330 122 | pending (owner's permission missing) | offline | driver-13 |

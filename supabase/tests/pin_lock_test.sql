@@ -3,6 +3,10 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(35);
+-- Step 6: seeded drivers start offline; these four go online (which also marks their app as seen).
+update drivers set status = 'online' where id in ('driver-2', 'driver-4', 'driver-8', 'driver-10');
+-- These checks were written for 3 tries; Step 6 makes it an Ops setting (default 5, tested in offer_timing_test.sql).
+update app_settings set value = '3' where key = 'auto_offer_max_tries';
 delete from driver_positions;
 update job_offers set expires_at = now() - interval '1 second' where status = 'pending';
 select public.expire_offers();

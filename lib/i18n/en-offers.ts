@@ -1,0 +1,30 @@
+// Step 6: offers with a countdown (Ops offer time, 160 s by default), tries, drivers not seen, busy areas. Merged into en.ts.
+const offers = {
+  "driver.offer.timeLeft": "{time} left to answer",
+  "rider.finding.countdown": "Finding your driver · {time}",
+  "rider.finding.countdownLabel": "{time} left for this driver to answer",
+  "rider.finding.asking": "Asking the nearest free driver. If they don't answer in time, the next one is asked.",
+  "rider.finding.waitingDriver": "Waiting for a free driver near you. Flyt Operations can see your request.",
+  "ops.dispatch.offerTime": "Offer: {time} left",
+  "ops.offerSettings.title": "Offer timing",
+  "ops.offerSettings.seconds": "Offer time (seconds)",
+  "ops.offerSettings.secondsHint": "How long a driver has to answer an offer, 20 to 600 seconds. 160 = 2:40.",
+  "ops.offerSettings.tries": "Most tries",
+  "ops.offerSettings.triesHint": "Drivers asked one after another (nearest first, each once) before the trip waits in the Dispatch queue. 1 to 20.",
+  "ops.offerSettings.saved": "Offer timing saved",
+  "ops.offerSettings.offline": "Set drivers offline when not seen for 2 minutes",
+  "ops.offerSettings.offlineHint": "Off: drivers stay online until they tap Go offline, but a driver whose app was not seen for 2 minutes gets no automatic offers. On: such drivers are set offline. Every change is in the audit log.",
+  "ops.offerSettings.offlineOn": "Unseen drivers will be set offline",
+  "ops.offerSettings.offlineOff": "Drivers go offline only by tapping",
+  "ops.drivers.notSeen": "Online · not seen for {minutes} min",
+  "ops.drivers.neverSeen": "Online · not seen yet",
+  "busy.notForYou": "{count} not for you · {reason}",
+  "busy.reason.dispatch_only": "Dispatch only",
+  "busy.reason.ride_type": "Not your ride type",
+  "busy.reason.hire_firm": "Another firm's hire",
+  "busy.reason.firm_off": "Your firm's automatic offers are off",
+  "busy.reason.heading_home": "Not on your way home",
+  "busy.reason.already_offered": "Already offered to you",
+} as const
+
+export default offers

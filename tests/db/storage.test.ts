@@ -26,6 +26,14 @@ function totp(secret: string) {
 }
 /** Since Phase 9 a platform admin sees nothing until they confirm with an authenticator app. */
 async function withAuthenticator(c: ReturnType<typeof client>) {
+  // A local database that was used by hand may already hold a verified authenticator for this admin (from signing in to
+  // Ops), which blocks a new one. With the service key (`npx supabase status -o env`), remove it first; test data only.
+  const service = process.env.SERVICE_ROLE_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY
+  const userId = (await c.auth.getUser()).data.user?.id
+  if (service && userId) {
+    const admin = createClient(url, service, { auth: { persistSession: false } }).auth.admin.mfa
+    for (const factor of (await admin.listFactors({ userId })).data?.factors ?? []) await admin.deleteFactor({ userId, id: factor.id })
+  }
   const { data, error } = await c.auth.mfa.enroll({ factorType: "totp", friendlyName: `storage-test-${new Date().toISOString()}` })
   if (error) throw error
   const verified = await c.auth.mfa.challengeAndVerify({ factorId: data.id, code: totp(data.totp.secret) })

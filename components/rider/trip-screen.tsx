@@ -17,6 +17,7 @@ import { driverKmToPickup } from "@/lib/gps"
 import { useDriverPosition } from "@/lib/use-driver-position"
 import { tripPlaceLabel } from "@/lib/places"
 import { useNow } from "@/lib/use-now"
+import { OfferCountdown, useOfferCountdown } from "./finding-screen"
 import { TripPinBar } from "./trip-pin-bar"
 import { TripSteps } from "./trip-steps"
 import type { TripAssignment } from "./types"
@@ -37,6 +38,7 @@ export function TripScreen(props: {
   const [sharing, setSharing] = useState(false)
   const { trip, driver, car, firm } = props.assignment
   const waitingForAccept = trip.status === "assigned"
+  const offer = useOfferCountdown(waitingForAccept ? trip.id : undefined, trip)
   const canCancel = ["assigned", "driver_arriving", "driver_arrived"].includes(trip.status)
   // A short buzz when the driver arrives and when the trip starts (phones that support it).
   useEffect(() => {
@@ -78,6 +80,7 @@ export function TripScreen(props: {
           <ShieldAlert className="size-5 text-destructive" />
         </button>
       </div>
+      {waitingForAccept && offer.counting && <OfferCountdown left={offer.left} testId="trip-offer-countdown" />}
       <TripSteps status={trip.status} />
       {driver && car && firm ? (
         <div className="mt-4 rounded-2xl border bg-card p-4">

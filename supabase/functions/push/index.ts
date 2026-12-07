@@ -12,7 +12,8 @@ const privateKey = Deno.env.get("VAPID_PRIVATE_KEY") ?? ""
 const subject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:Muhozalionel@gmail.com"
 
 /** Where a tap on the notification opens, by notification type. */
-function linkFor(type: string, tripId: string | null) {
+function linkFor(type: string, tripId: string | null, isDriver = false) {
+  if (type === "trip_cancelled_by_ops") return isDriver ? "/driver" : "/rider"
   if (["invoice_sent", "incident_opened", "request_waiting"].includes(type)) return tripId ? `/ops/trips?id=${tripId}` : "/ops"
   if (["offer_new", "trip_cancelled_by_rider", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed"].includes(type)) return "/driver"
   return "/rider"
@@ -33,11 +34,13 @@ Deno.serve(async (request) => {
   const { data: subscriptions } = await db.from("push_subscriptions").select("id, endpoint, p256dh, auth").eq("auth_user_id", note.auth_user_id)
 
   webpush.setVapidDetails(subject, publicKey, privateKey)
-  const payload = JSON.stringify({ title: note.title, body: note.body, type: note.type, tag: note.id, link: linkFor(note.type, note.trip_id) })
+  // Step 6: an Ops cancel goes to both the customer and the driver; each opens their own app.
+  const isDriver = note.type === "trip_cancelled_by_ops" && !!(await db.from("drivers").select("id").eq("auth_user_id", note.auth_user_id).maybeSingle()).data
+  const payload = JSON.stringify({ title: note.title, body: note.body, type: note.type, tag: note.id, link: linkFor(note.type, note.trip_id, isDriver) })
   let sent = 0
   for (const row of subscriptions ?? []) {
     try {
-      await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, { TTL: note.type === "offer_new" ? 20 : 3600, urgency: note.type === "offer_new" ? "high" : "normal" })
+      await webpush.sendNotification({ endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } }, payload, { TTL: note.type === "offer_new" ? 600 : 3600, urgency: note.type === "offer_new" ? "high" : "normal" })
       sent += 1
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode

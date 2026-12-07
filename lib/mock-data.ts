@@ -1,4 +1,3 @@
-import { offerSeconds } from "./config"
 import { companyInvoiceFor, feeInvoiceFor } from "./invoices"
 import { fareSplit, quoteFare } from "./pricing"
 import { addDays, kigaliDay, kigaliMonth, previousMonth } from "./time"
@@ -117,7 +116,11 @@ function dayOffset(day: string, days: number) {
   return kigaliDay(addDays(new Date(`${day}T12:00:00Z`), days))
 }
 
-export function buildSeed(now: Date = new Date()): MockDb {
+/**
+ * The local store's data. Step 6: the start data a person sees (`driversOnline: false`) has every driver who is not on a
+ * trip offline, so nobody is "online" without an open app. Tests keep four drivers online, seen just now.
+ */
+export function buildSeed(now: Date = new Date(), { driversOnline = true }: { driversOnline?: boolean } = {}): MockDb {
   const today = kigaliDay(now)
   const pilotStart = dayOffset(today, -PILOT_DAY)
   const inDays = (days: number) => dayOffset(today, days)
@@ -368,19 +371,20 @@ export function buildSeed(now: Date = new Date()): MockDb {
 
   // Driver presence and car availability follow the active trips.
   const busy = new Set(trips.filter((trip) => ["assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status)).map((trip) => trip.driverId))
-  const online = new Set(["driver-2", "driver-4", "driver-8", "driver-10"])
+  const online = new Set(driversOnline ? ["driver-2", "driver-4", "driver-8", "driver-10"] : [])
   for (const driver of drivers) {
     const presence: DriverPresence = busy.has(driver.id) ? "on_trip" : online.has(driver.id) ? "online" : "offline"
     driver.status = presence
+    if (presence !== "offline") driver.lastSeenAt = now.toISOString()
     const car = cars.find((item) => item.id === driver.carId)
     if (car && presence === "on_trip") car.availability = "in_use"
   }
 
-  // The assigned trip has its 20-second job offer open from the moment the demo data is built.
+  // The assigned trip has its job offer open (Ops offer time, 160 s by default) from the moment the data is built.
   // If nobody accepts it in time, it expires and the trip goes back to the Dispatch queue (rule a).
   const offers: JobOffer[] = trips
     .filter((trip) => trip.status === "assigned" && trip.driverId)
-    .map((trip) => ({ id: `offer-seed-${trip.id}`, tripId: trip.id, driverId: trip.driverId!, status: "pending", createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + offerSeconds * 1000).toISOString() }))
+    .map((trip) => ({ id: `offer-seed-${trip.id}`, tripId: trip.id, driverId: trip.driverId!, status: "pending", createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + defaultSettings.offerSeconds * 1000).toISOString() }))
 
   const lastMonth = previousMonth(kigaliMonth(now))
   const feeInvoices: FeeInvoice[] = firms

@@ -1,4 +1,3 @@
-import { offerSeconds } from "../config"
 import { documentBlocks } from "../documents"
 import { riderForDriver } from "../driver"
 import { pickupEtas, pickupMinutes } from "../eta"
@@ -9,17 +8,17 @@ import { kigaliDay } from "../time"
 import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
-import { AUTO_OFFER_TRIES, autoOfferApplies, pickAutoDriver } from "../auto-offer"
+import { autoOfferApplies, countdownText, pickAutoDriver, seenRecently } from "../auto-offer"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { addSignInData, newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
 import { FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
 import { inRwanda } from "../rwanda-border"
 import { assertMove, reassignableStatuses } from "../trip-rules"
-import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, HEADING_HOME_MAX_HOURS, isVerifiedRider, LOST_ITEM_CHAT_HOURS, LOST_ITEM_DAYS, newPin, PIN_MAX_TRIES, rewardPoints, tipOpen } from "../additions"
+import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, HEADING_HOME_MAX_HOURS, isVerifiedRider, LOST_ITEM_CHAT_HOURS, LOST_ITEM_DAYS, newPin, PIN_MAX_TRIES, preferencesOf, rewardPoints, tipOpen } from "../additions"
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
-import type { AdminUser, AppNotification, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, JobOffer, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
+import type { AdminUser, AppNotification, AppSettings, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, JobOffer, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { AdminPortal, AuthPortal, DataSource, QuoteInput, RideQuote, SignInEventType, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -75,12 +74,36 @@ function ensureChannel() {
   }
 }
 
+// Step 6: with no server, one open Flyt tab runs the 5-second job (offers that ran out go to the next driver; waiting
+// trips go to drivers who came online). Tabs take turns through a small lock so only one tab runs it at a time.
+const TICK_MS = 5000
+const TICK_KEY = "flyt-local-ticker"
+const tabId = Math.random().toString(36).slice(2)
+let ticker: ReturnType<typeof setInterval> | undefined
+
+function ensureTicker() {
+  if (!isBrowser || ticker) return
+  ticker = setInterval(() => {
+    const now = Date.now()
+    try {
+      const lock = JSON.parse(localStorage.getItem(TICK_KEY) ?? "null") as { id: string; at: number } | null
+      if (lock && lock.id !== tabId && now - lock.at < TICK_MS * 2) return
+      localStorage.setItem(TICK_KEY, JSON.stringify({ id: tabId, at: now }))
+    } catch {
+      // Storage blocked: this tab runs the job for itself.
+    }
+    db = readStorage() ?? db
+    if (db) expireOffers()
+  }, TICK_MS)
+}
+
 function store(): MockDb {
   ensureChannel()
+  ensureTicker()
   if (!db) {
     db = readStorage()
     if (!db) {
-      db = buildSeed()
+      db = buildSeed(new Date(), { driversOnline: false })
       writeStorage(db)
     }
     setPlaceData({ places: db.places, distances: db.distances })
@@ -142,7 +165,11 @@ function tripEvent(trip: Trip, to: TripStatus) {
   if (to === "driver_arrived") notify(riderKey(trip), "driver_arrived", "Your driver is here", `${name} has arrived at the pickup.`, `trip:${trip.id}:arrived`, trip.id)
   if (to === "in_progress") notify(riderKey(trip), "trip_started", "Trip started", "Have a good ride.", `trip:${trip.id}:started`, trip.id)
   if (to === "completed") notify(riderKey(trip), "receipt_ready", "Receipt ready", `Your receipt for trip ${trip.id} is ready.`, `trip:${trip.id}:receipt`, trip.id)
-  if (to === "cancelled_by_rider") notify(driverKey(trip.driverId), "trip_cancelled_by_rider", "Trip cancelled", `The customer cancelled trip ${trip.id}.`, `trip:${trip.id}:cancelled`, trip.id)
+  if (to === "cancelled_by_rider" && trip.cancelledBy === "ops") {
+    // Step 6: Flyt Operations cancelled it. The customer is told why; the driver (if any) is told it was Ops.
+    notify(riderKey(trip), "trip_cancelled_by_ops", "Trip cancelled", `Flyt Operations cancelled trip ${trip.id}: ${trip.cancelReason ?? ""}`.trim(), `trip:${trip.id}:cancelled`, trip.id)
+    notify(driverKey(trip.driverId), "trip_cancelled_by_ops", "Trip cancelled", `Flyt Operations cancelled trip ${trip.id}.`, `trip:${trip.id}:cancelled`, trip.id)
+  } else if (to === "cancelled_by_rider") notify(driverKey(trip.driverId), "trip_cancelled_by_rider", "Trip cancelled", `The customer cancelled trip ${trip.id}.`, `trip:${trip.id}:cancelled`, trip.id)
   // Trip ended: sharing links stop working.
   if (endedStatuses.includes(to)) for (const share of store().shares) if (share.tripId === trip.id && !share.revokedAt) share.revokedAt = nowIso()
 }
@@ -224,7 +251,11 @@ function move(trip: Trip, to: TripStatus) {
 function release(trip: Trip) {
   if (!trip.driverId) return
   const driver = store().drivers.find((item) => item.id === trip.driverId)
-  if (driver && driver.status === "on_trip") driver.status = "online"
+  if (driver && driver.status === "on_trip") {
+    // Back online after a trip or an offer counts as seen (as the Postgres trigger does).
+    driver.status = "online"
+    driver.lastSeenAt = nowIso()
+  }
   if (driver?.suspendAfterTrip) {
     driver.approval = "suspended"
     driver.status = "offline"
@@ -235,10 +266,29 @@ function release(trip: Trip) {
   if (car && car.availability === "in_use") car.availability = "available"
 }
 
-/** Expire pending offers whose 20 seconds have passed; the trip goes back to the Dispatch queue. */
+const settingsNow = (): AppSettings => ({ ...defaultSettings, ...store().settings })
+
+/**
+ * Step 6, Ops switch "Set drivers offline when not seen for 2 minutes" (off by default): online drivers whose app was not
+ * seen for 2 minutes go offline. Each one is written to the audit log. Drivers on a trip are never touched.
+ */
+function offlineUnseenDrivers(now: number) {
+  if (!settingsNow().offlineWhenUnseen) return false
+  let changed = false
+  for (const driver of store().drivers) {
+    if (driver.status !== "online" || seenRecently(driver, now)) continue
+    driver.status = "offline"
+    store().positions = (store().positions ?? []).filter((item) => item.driverId !== driver.id)
+    recordAudit("changed", "drivers", driver.id, { status: { from: "online", to: "offline" }, reason: "Not seen for 2 minutes" }, "System", "system")
+    changed = true
+  }
+  return changed
+}
+
+/** Expire pending offers whose time has passed (Ops setting, 160 s by default); the next driver gets the trip. */
 function expireOffers() {
   const now = Date.now()
-  let changed = false
+  let changed = offlineUnseenDrivers(now)
   const before = eventSnapshot()
   for (const offer of store().offers) {
     if (offer.status === "pending" && Date.parse(offer.expiresAt) <= now) {
@@ -255,26 +305,28 @@ function expireOffers() {
   for (const trip of store().trips) if (trip.status === "requested" && autoOffer(trip)) changed = true
   if (changed) {
     logEventChanges(before, eventSnapshot())
-    commit(["notifications", "offers", "trips", "drivers", "cars", "events"])
+    commit(["notifications", "offers", "trips", "drivers", "cars", "events", "audit", "positions"])
   }
 }
 
 /**
- * Automatic offers (same rules as app.auto_offer): a waiting "now" trip goes to the best driver for 20 seconds.
- * After 3 tries it stays in the Ops queue and platform admins get a notice. Returns true when something changed.
+ * Automatic offers (same rules as app.auto_offer): a waiting "now" trip goes to the best driver whose app was seen in the
+ * last 2 minutes, for the offer time (Ops setting). After the most tries (Ops setting) it stays in the Ops queue and
+ * platform admins get a notice. Returns true when something changed.
  */
 function autoOffer(trip: Trip): boolean {
   const s = store()
-  if (!autoOfferApplies(trip, { ...defaultSettings, ...s.settings })) return false
-  if ((trip.autoOfferTries ?? 0) >= AUTO_OFFER_TRIES) {
+  const settings = settingsNow()
+  if (!autoOfferApplies(trip, settings)) return false
+  if ((trip.autoOfferTries ?? 0) >= settings.autoOfferMaxTries) {
     trip.autoOfferEnded = "tries"
     for (const admin of s.admins.filter((item) => item.role === "platform_admin" && item.active !== false)) {
-      notify(`admin:${admin.id}`, "request_waiting", "Needs a driver", `No driver took trip ${trip.id} after 3 automatic offers. It is in the Dispatch queue.`, `trip:${trip.id}:auto-ended`, trip.id)
+      notify(`admin:${admin.id}`, "request_waiting", "Needs a driver", `No driver took trip ${trip.id} after ${settings.autoOfferMaxTries} automatic offers. It is in the Dispatch queue.`, `trip:${trip.id}:auto-ended`, trip.id)
     }
     return true
   }
-  const rows = suggestDrivers(trip, s.drivers, s.cars, s.firms, {}, Infinity, { preferences: s.preferences, favourites: s.favourites, positions: s.positions, roadFactor: s.settings.gpsRoadFactor ?? defaultSettings.gpsRoadFactor })
-  const best = pickAutoDriver(rows, s.offers, trip.id)
+  const rows = suggestDrivers(trip, s.drivers, s.cars, s.firms, {}, Infinity, { preferences: s.preferences, favourites: s.favourites, positions: s.positions, roadFactor: settings.gpsRoadFactor })
+  const best = pickAutoDriver(rows, s.offers, trip.id, Date.now())
   if (!best) return false
   attach(trip, best.driver)
   s.offers[s.offers.length - 1].auto = true
@@ -318,8 +370,9 @@ function attach(trip: Trip, driver: Driver) {
   car.availability = "in_use"
   const now = Date.now()
   const offerId = `offer-${now}-${driver.id}`
-  store().offers.push({ id: offerId, tripId: trip.id, driverId: driver.id, status: "pending", createdAt: new Date(now).toISOString(), expiresAt: new Date(now + offerSeconds * 1000).toISOString() })
-  notify(`driver:${driver.id}`, "offer_new", "New trip offer", `You have ${offerSeconds} seconds to accept.`, `offer:${offerId}`, trip.id)
+  const seconds = settingsNow().offerSeconds
+  store().offers.push({ id: offerId, tripId: trip.id, driverId: driver.id, status: "pending", createdAt: new Date(now).toISOString(), expiresAt: new Date(now + seconds * 1000).toISOString() })
+  notify(`driver:${driver.id}`, "offer_new", "New trip offer", `You have ${countdownText(seconds)} to accept.`, `offer:${offerId}`, trip.id)
 }
 
 /** Pick the firm for a new booking: an active firm that offers the ride type, preferring one with a free driver. */
@@ -859,6 +912,9 @@ export const mockSource: DataSource = {
     const trip = findTrip(tripId)
     // Ops cancels on the rider's behalf, so it uses the rider-cancel status; cancelledBy records who did it.
     const status: TripStatus = by === "driver" ? "cancelled_by_driver" : "cancelled_by_rider"
+    // Who and why are set first, so the notices can say it (Step 6: Ops cancels tell the customer the reason).
+    trip.cancelledBy = by
+    trip.cancelReason = reason.trim()
     move(trip, status)
     for (const offer of store().offers) if (offer.tripId === trip.id && offer.status === "pending") offer.status = "expired"
     release(trip)
@@ -1229,6 +1285,7 @@ export const mockSource: DataSource = {
     if (presence === "online" && driver.approval !== "approved") throw new Error("Your account is not approved yet")
     if (presence === "online" && driver.documents.some((doc) => documentBlocks(doc))) throw new Error("A document is expired, missing or rejected. Send a new one before going online")
     driver.status = presence
+    if (presence === "online") driver.lastSeenAt = nowIso()
     // Going offline forgets the last position at once (as the Postgres trigger does).
     const s = store()
     if (presence === "offline") s.positions = (s.positions ?? []).filter((item) => item.driverId !== driverId)
@@ -1248,11 +1305,25 @@ export const mockSource: DataSource = {
     if (last && now - Date.parse(last.at) < GPS_MIN_GAP_MS) return
     const row: DriverPosition = { driverId, lat, lng, accuracyM: position.accuracy, heading: position.heading, speedMps: position.speed, at: new Date(now).toISOString() }
     s.positions = [...positions.filter((item) => item.driverId !== driverId), row]
+    driver.lastSeenAt = row.at
     if (driver.status === "on_trip") {
       const trip = s.trips.find((item) => item.driverId === driverId && ["driver_arriving", "driver_arrived", "in_progress"].includes(item.status))
       if (trip) s.routePoints = [...keepRecent(s.routePoints ?? [], now), { tripId: trip.id, lat, lng, at: row.at }]
     }
     commit(["positions"])
+  },
+
+  async driverSeen(driverId) {
+    const driver = store().drivers.find((item) => item.id === driverId)
+    if (!driver) return
+    driver.lastSeenAt = nowIso()
+    // Saved for the other tabs, without waking every screen: nothing on screen changes.
+    commit([])
+  },
+
+  async getOfferEndsAt(tripId) {
+    expireOffers()
+    return store().offers.find((offer) => offer.tripId === tripId && offer.status === "pending")?.expiresAt
   },
 
   async getDriverPositions() {
@@ -1464,9 +1535,18 @@ export const mockSource: DataSource = {
     return clone(row)
   },
 
-  async getBusyAreas() {
+  async getBusyAreas(driverId) {
     await delay(60)
-    return busyAreas(store().trips)
+    const s = store()
+    const driver = driverId ? s.drivers.find((item) => item.id === driverId) : undefined
+    if (!driver) return busyAreas(s.trips)
+    return busyAreas(s.trips, Date.now(), {
+      driver,
+      firmAutoOffer: s.firms.find((firm) => firm.id === driver.firmId)?.autoOffer !== false,
+      prefs: preferencesOf(driver.id, s.preferences),
+      offeredTripIds: new Set(s.offers.filter((offer) => offer.driverId === driver.id).map((offer) => offer.tripId)),
+      autoOfferEnabled: settingsNow().autoOfferEnabled,
+    })
   },
 
   async getFreeCars() {
@@ -1555,6 +1635,10 @@ export const mockSource: DataSource = {
     const s = store()
     if (key === "gpsRoadFactor" && (typeof value !== "number" || !(value >= 1 && value <= 2))) throw new Error("The road factor must be between 1.0 and 2.0")
     if (key === "eventsKeepDays" && (typeof value !== "number" || !Number.isInteger(value) || value < 30 || value > 730)) throw new Error("Keep events between 30 and 730 days")
+    if (key === "offerSeconds" && (typeof value !== "number" || !Number.isInteger(value) || value < 20 || value > 600)) throw new Error("Offer time is 20 to 600 seconds")
+    if (key === "autoOfferMaxTries" && (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 20)) throw new Error("Tries are 1 to 20")
+    if (key === "autoOfferEnabled" && typeof value !== "boolean") throw new Error("Automatic offers are on or off")
+    if (key === "offlineWhenUnseen" && typeof value !== "boolean") throw new Error("This switch is on or off")
     s.settings = { ...defaultSettings, ...s.settings, [key]: value }
     commit(["extras"])
     return clone(s.settings)
@@ -1934,7 +2018,7 @@ export const mockSource: DataSource = {
 
   async resetLocalData() {
     await delay()
-    db = buildSeed()
+    db = buildSeed(new Date(), { driversOnline: false })
     setPlaceData({ places: db.places, distances: db.distances })
     commit(["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit"])
   },
@@ -2140,7 +2224,7 @@ function pseudonym(kind: string, id: string | undefined) {
 }
 
 // Wrap every write so its changes are logged, like the Postgres triggers. Reads and sign-in are not wrapped.
-const notAudited = new Set(["subscribe", "resetLocalData", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition", "signInCustomer", "signInDriverByEmail", "signInStaff", "requestPasswordCode", "setPasswordWithCode"])
+const notAudited = new Set(["subscribe", "resetLocalData", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition", "driverSeen", "signInCustomer", "signInDriverByEmail", "signInStaff", "requestPasswordCode", "setPasswordWithCode"])
 for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
   const original = mockSource[name]
   if (typeof original !== "function" || name.startsWith("get") || notAudited.has(name)) continue

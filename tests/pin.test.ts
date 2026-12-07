@@ -47,6 +47,7 @@ describe("trip PIN", () => {
   })
 
   test("unchanged through decline, expiry, 3 tries to the queue, Ops assign, take-over and reassign", async () => {
+    await api.setSetting("autoOfferMaxTries", 3) // Step 6 made it an Ops setting (default 5)
     const { id } = await book()
     const first = peek(id)
     await api.respondOffer((await pending(id)).id, false) // decline: driver-4 is asked
@@ -55,7 +56,10 @@ describe("trip PIN", () => {
     expect(await pin(id)).toBeUndefined()
 
     vi.useFakeTimers({ toFake: ["Date"] })
-    vi.setSystemTime(Date.parse((await pending(id)).expiresAt) + 1000) // expiry: driver-1 is asked
+    const ends = Date.parse((await pending(id)).expiresAt)
+    vi.setSystemTime(ends - 30_000)
+    await api.driverSeen("driver-1") // driver-1's app is open (Step 6: only seen drivers get offers)
+    vi.setSystemTime(ends + 1000) // expiry: driver-1 is asked
     expect(await trip(id)).toMatchObject({ driverId: "driver-1", autoOfferTries: 3 })
     vi.useRealTimers()
     expect(peek(id)).toBe(first)

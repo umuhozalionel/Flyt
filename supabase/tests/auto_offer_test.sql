@@ -4,9 +4,13 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(43);
+-- Step 6: seeded drivers start offline; these four go online (which also marks their app as seen).
+update drivers set status = 'online' where id in ('driver-2', 'driver-4', 'driver-8', 'driver-10');
+-- These checks were written for 3 tries; Step 6 makes it an Ops setting (default 5, tested in offer_timing_test.sql).
+update app_settings set value = '3' where key = 'auto_offer_max_tries';
 -- Zone km only (seeded GPS positions are fresh for 2 minutes after a reset), so the order below is fixed.
 delete from driver_positions;
--- The seeded offer (FLT-2435) runs out, as it does 20 seconds after a reset, so its driver is free.
+-- The seeded offer (FLT-2435) runs out, as it does 2:40 after a reset, so its driver is free.
 update job_offers set expires_at = now() - interval '1 second' where status = 'pending';
 select public.expire_offers();
 
@@ -45,7 +49,7 @@ insert into t select 'a', pg_temp.book('rider-20');
 select is((select status::text from trips where id = (select id from t where name = 'a')), 'assigned', 'a "now" booking is offered straight away');
 select is((select driver_id from trips where id = (select id from t where name = 'a')), 'driver-2', '... to the nearest driver (0 km)');
 select is((select auto_offer_tries from trips where id = (select id from t where name = 'a')), 1, '... as try 1');
-select ok((select auto and expires_at between now() + interval '19 seconds' and now() + interval '21 seconds' from job_offers where id = pg_temp.offer((select id from t where name = 'a'))), '... a 20-second automatic offer');
+select ok((select auto and expires_at = now() + interval '160 seconds' from job_offers where id = pg_temp.offer((select id from t where name = 'a'))), '... a 160-second automatic offer (Step 6 default)');
 select ok(exists (select 1 from notifications where type = 'offer_new' and trip_id = (select id from t where name = 'a') and auth_user_id = (select auth_user_id from drivers where id = 'driver-2')), '... and the driver is notified');
 
 -- ── Declined: the next driver ──

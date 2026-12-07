@@ -2,6 +2,17 @@
 
 Newest first. Dates are in Kigali time.
 
+## Step 6: 160-second offers with a countdown (2026-12-07)
+
+- **Offer time** is an Ops setting (Settings > Offers), 160 seconds by default (20 to 600). Offers run out on the server, every 5 seconds, whether or not anyone has the app open.
+- **Countdown** in m:ss for the customer ("Finding your driver · 2:31"), the driver (ring on the offer card) and Ops Dispatch. The last 30 seconds show in orange.
+- **Tries**: each eligible driver is asked once, nearest first, up to 5 (Ops setting, 1 to 20), then the trip goes to the Dispatch queue.
+- **Platform admins** can Assign or Cancel any searching trip in Dispatch. Cancel needs a reason; the customer gets "Flyt Operations cancelled trip X: <reason>", the driver is told too; both go into events and the audit log.
+- **Online and offline only by tapping.** New Ops switch "Set drivers offline when not seen for 2 minutes", off by default, platform admins only, audited. While off, drivers not seen for 2 minutes are skipped for automatic offers, and Ops shows "Online · not seen for X min". Seen = the app's heartbeat every 30 seconds while online, a GPS point, or going online (new table `driver_seen`).
+- **Busy areas** count only requests this driver could be offered now; the rest show "N not for you" with the reason (Dispatch only, firm off, hire firm, ride type, heading home, already offered).
+- **Start data**: drivers who are not on a seeded trip start offline.
+- Migration `20261207000600_offer_timing.sql`. Tests: `tests/auto-offer.test.ts` (incl. the two-tab case where the offer reaches Beatrice), `supabase/tests/offer_timing_test.sql`; older tests set 3 tries and put their drivers online.
+
 ## Fix: staff sign-in loop (2026-12-07)
 
 - **The bug**: after signing out of Ops, the page reloaded at /ops, the gate sent to `/staff/sign-in?next=/ops`, and a company admin who then signed in was sent to /ops, bounced back to sign-in, and looped.

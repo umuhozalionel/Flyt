@@ -23,7 +23,7 @@ const drivers = {
   "driver.tips.markedToast": "Tip marked as received",
 
   "ops.autoOffer.title": "Automatic offers",
-  "ops.autoOffer.rule": "Rides booked for now are offered to the best free driver: nearest by GPS (zone when there is no GPS), ride types and heading home respected, and a customer's favourite first when no more than 2 km farther. Each offer lasts 20 seconds; then the next driver gets it. After 3 tries the trip waits in the Dispatch queue. Scheduled rides always go through Dispatch.",
+  "ops.autoOffer.rule": "Rides booked for now are offered to the best free driver: nearest by GPS (zone when there is no GPS), ride types and heading home respected, and a customer's favourite first when no more than 2 km farther. Each offer lasts the offer time below (2:40 by default) and ends on the server; then the next driver gets it. Each driver is asked once, and only drivers whose app was seen in the last 2 minutes. After the most tries below, the trip waits in the Dispatch queue. Scheduled rides always go through Dispatch.",
   "ops.autoOffer.byFirm": "Per firm",
   "ops.autoOffer.firmSwitch": "Automatic offers for {firm}",
   "ops.autoOffer.turnedOn": "Automatic offers are on",

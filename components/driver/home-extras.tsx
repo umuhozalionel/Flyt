@@ -12,12 +12,13 @@ import { useLive } from "@/lib/use-live"
 /** Driver home additions: busy areas (waiting requests per zone), heading home, and bonus progress (tracking only). */
 export function DriverHomeExtras({ driver }: { driver: Driver }) {
   const t = useT()
-  const busy = useLive(() => api.getBusyAreas(), ["trips"])
+  // Step 6: only requests this driver could be offered now count as waiting; the rest say why they are not for them.
+  const busy = useLive(() => api.getBusyAreas(driver.id), ["trips", "offers", "extras"], [driver.id])
   const prefs = useLive(() => api.getDriverPreferences(), ["extras"])
   const bonuses = useLive(() => api.getBonusProgress(driver.id), ["extras", "trips"], [driver.id])
   const mine = preferencesOf(driver.id, prefs.data ?? [])
   const areas = (busy.data ?? []).slice(0, 4)
-  const top = areas[0]?.waiting ?? 0
+  const top = Math.max(1, ...areas.map((area) => area.waiting))
 
   return (
     <>
@@ -33,12 +34,19 @@ export function DriverHomeExtras({ driver }: { driver: Driver }) {
         {areas.length ? (
           <ul className="mt-3 flex flex-col gap-2">
             {areas.map((area) => (
-              <li key={area.zone} className="flex items-center gap-3 text-sm">
-                <span className="w-28 shrink-0 truncate font-medium">{placeName(area.zone)}</span>
-                <span className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                  <span className="block h-full rounded-full bg-orange-500" style={{ width: `${Math.max(12, (area.waiting / top) * 100)}%` }} />
+              <li key={area.zone} className="text-sm" data-busy-zone={area.zone}>
+                <span className="flex items-center gap-3">
+                  <span className="w-28 shrink-0 truncate font-medium">{placeName(area.zone)}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+                    {area.waiting > 0 && <span className="block h-full rounded-full bg-orange-500" style={{ width: `${Math.max(12, (area.waiting / top) * 100)}%` }} />}
+                  </span>
+                  <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">{t("busy.waiting", { count: area.waiting })}</span>
                 </span>
-                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">{t("busy.waiting", { count: area.waiting })}</span>
+                {!!area.notForYou && area.reason && (
+                  <span className="mt-0.5 block pl-[7.75rem] text-xs text-muted-foreground">
+                    {t("busy.notForYou", { count: area.notForYou, reason: t(`busy.reason.${area.reason}` as TranslationKey) })}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

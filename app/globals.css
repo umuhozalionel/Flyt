@@ -32,7 +32,4 @@
 @keyframes flyt-pulse { from { transform: scale(1); opacity: .9; } to { transform: scale(9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .flyt-pulse span { animation: none; transform: scale(4); opacity: .35; } }
 .maplibregl-ctrl-attrib { font-size: 10px; }
-.flyt-search-bar { animation: flyt-search 1.4s ease-in-out infinite; }
-@keyframes flyt-search { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-@media (prefers-reduced-motion: reduce) { .flyt-search-bar { animation: none; width: 66%; } }
 

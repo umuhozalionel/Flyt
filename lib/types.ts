@@ -120,6 +120,8 @@ export interface Driver {
   tipsOptIn?: boolean
   /** The driver's own MoMo number for tips. Shown to a rider only on the tip screen, for 24 hours after a trip. */
   tipMomoNumber?: string
+  /** Step 6: when the driver's app was last seen (heartbeat, GPS or going online). Unseen for 2 minutes = no automatic offers. */
+  lastSeenAt?: string
 }
 
 export interface Car {
@@ -265,6 +267,7 @@ export interface PushSettings { functionUrl?: string; secretSet: boolean; subscr
 export type NotificationType =
   | "offer_new"
   | "trip_cancelled_by_rider"
+  | "trip_cancelled_by_ops"
   | "scheduled_reminder"
   | "document_expiring_30"
   | "document_expiring_7"
@@ -294,7 +297,13 @@ export interface ChatMessage { id: string; tripId: string; channel: ChatChannel;
 
 export interface DriverPreferences { driverId: string; rideTypes: TripType[]; headingHomeZone?: PlaceId; headingHomeUntil?: string }
 export interface FavouriteDriver { riderId: string; driverId: string; createdAt: string }
-export interface BusyArea { zone: PlaceId; waiting: number }
+/** Why a waiting request is not one this driver can be offered now (Step 6). */
+export type BusyReason = "dispatch_only" | "ride_type" | "hire_firm" | "firm_off" | "heading_home" | "already_offered"
+/**
+ * Waiting requests per pickup zone. waiting = requests this driver could be offered now (the same checks as automatic
+ * offers); notForYou = the others, with the most common reason. Ops and firm admins see every request as waiting.
+ */
+export interface BusyArea { zone: PlaceId; waiting: number; notForYou?: number; reason?: BusyReason }
 
 /** A free car for the map: an opaque key and its zone. No driver, car or firm details. */
 export interface FreeCar { key: string; zone: PlaceId }
@@ -334,6 +343,12 @@ export interface AppSettings {
   eventsKeepDays: number
   /** "Now" bookings are offered to the best driver automatically. Each firm can also be switched off. */
   autoOfferEnabled: boolean
+  /** Step 6: how long a driver has to answer an offer, 20 to 600 seconds (default 160). */
+  offerSeconds: number
+  /** Step 6: drivers the system tries before the trip waits in the Dispatch queue, 1 to 20 (default 5). */
+  autoOfferMaxTries: number
+  /** Step 6: set drivers offline when their app has not been seen for 2 minutes. Platform admins only; default off. */
+  offlineWhenUnseen: boolean
 }
 
 /** Phase 13: what kind of thing happened. */

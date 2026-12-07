@@ -22,6 +22,7 @@ import { placeName, places } from "@/lib/places"
 import type { DocumentType, Driver, DriverApproval, PlaceId } from "@/lib/types"
 import { DocumentInputs, DocumentList } from "./document-list"
 import { DriverTipsCard } from "./driver-tips"
+import { Presence } from "./not-seen"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
@@ -167,7 +168,9 @@ export function DriversScreen() {
               </Td>
               <Td>{data.allFirms.find((firm) => firm.id === driver.firmId)?.name}</Td>
               <Td>{data.cars.find((car) => car.id === driver.carId)?.plate ?? "—"}</Td>
-              <Td>{t(`ops.presence.${driver.status}` as TranslationKey)}</Td>
+              <Td>
+                <Presence driver={driver} />
+              </Td>
               <Td>
                 <ApprovalBadge approval={driver.approval} />
                 {driver.suspendAfterTrip && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">{t("ops.drivers.suspendAfterTripShort")}</span>}
@@ -287,7 +290,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
               [t("driver.email"), driver.email ?? "—"],
               [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline py-3 -my-3">{firm.name}</Link> : "—"],
               [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline py-3 -my-3">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],
-              [t("ops.drivers.presence"), t(`ops.presence.${driver.status}` as TranslationKey)],
+              [t("ops.drivers.presence"), <Presence key="p" driver={driver} />],
               [t("ops.drivers.zone"), placeName(driver.zone)],
               [
                 t("ops.drivers.rating"),

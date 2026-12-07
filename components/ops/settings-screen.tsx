@@ -114,6 +114,7 @@ export function SettingsScreen() {
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <PushSettingsCard />
+        <OfferTimingCard />
         <RoadFactorCard />
         <EventsCard />
         {api.isLocalData && <SystemCard />}
@@ -331,6 +332,80 @@ function FeatureFlagsCard() {
         ))}
       </ul>
       <p className="mt-2 text-xs text-muted-foreground">{t("flags.note")}</p>
+    </Card>
+  )
+}
+
+/**
+ * Step 6: how long an offer lasts and how many drivers are tried, and the switch that sets unseen drivers offline.
+ * Platform admins only (this page, and the database checks it). Every change is in the audit log.
+ */
+function OfferTimingCard() {
+  const t = useT()
+  const { toast } = useOps()
+  const settings = useLive(() => api.getSettings(), ["extras"])
+  const [seconds, setSeconds] = useState<string>()
+  const [tries, setTries] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const current = settings.data
+  const shownSeconds = seconds ?? (current ? String(current.offerSeconds) : "")
+  const shownTries = tries ?? (current ? String(current.autoOfferMaxTries) : "")
+  const s = Number(shownSeconds)
+  const n = Number(shownTries)
+  const secondsOk = /^\d+$/.test(shownSeconds) && s >= 20 && s <= 600
+  const triesOk = /^\d+$/.test(shownTries) && n >= 1 && n <= 20
+  const changed = !!current && (s !== current.offerSeconds || n !== current.autoOfferMaxTries)
+  async function run(action: () => Promise<unknown>, done: string) {
+    setBusy(true)
+    try {
+      await action()
+      toast(done)
+    } catch (caught) {
+      toast(errorText(caught, t("ops.actionFailed")))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card title={t("ops.offerSettings.title")}>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!secondsOk || !triesOk || !current) return
+          void run(async () => {
+            if (s !== current.offerSeconds) await api.setSetting("offerSeconds", s)
+            if (n !== current.autoOfferMaxTries) await api.setSetting("autoOfferMaxTries", n)
+            setSeconds(undefined)
+            setTries(undefined)
+          }, t("ops.offerSettings.saved"))
+        }}
+      >
+        <Field id="offer-seconds" label={t("ops.offerSettings.seconds")} className="w-40">
+          <Input id="offer-seconds" inputMode="numeric" value={shownSeconds} disabled={!current} onChange={(event) => setSeconds(event.target.value)} aria-invalid={!secondsOk} />
+        </Field>
+        <Field id="offer-tries" label={t("ops.offerSettings.tries")} className="w-28">
+          <Input id="offer-tries" inputMode="numeric" value={shownTries} disabled={!current} onChange={(event) => setTries(event.target.value)} aria-invalid={!triesOk} />
+        </Field>
+        <Button type="submit" className="min-h-11" disabled={busy || !secondsOk || !triesOk || !changed}>
+          {busy ? t("common.saving") : t("pushSettings.save")}
+        </Button>
+      </form>
+      <p className="mt-2 text-xs text-muted-foreground">{t("ops.offerSettings.secondsHint")}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("ops.offerSettings.triesHint")}</p>
+      <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm">
+        <input
+          type="checkbox"
+          role="switch"
+          className="size-4 accent-[var(--primary)]"
+          checked={!!current?.offlineWhenUnseen}
+          disabled={busy || !current}
+          onChange={(event) => void run(() => api.setSetting("offlineWhenUnseen", event.target.checked), t(event.target.checked ? "ops.offerSettings.offlineOn" : "ops.offerSettings.offlineOff"))}
+        />
+        <span className="font-medium">{t("ops.offerSettings.offline")}</span>
+        <span className="ml-auto text-muted-foreground">{t(current?.offlineWhenUnseen ? "ops.bonus.on" : "ops.bonus.off")}</span>
+      </label>
+      <p className="mt-2 text-xs text-muted-foreground">{t("ops.offerSettings.offlineHint")}</p>
     </Card>
   )
 }

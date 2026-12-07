@@ -343,6 +343,10 @@ export interface DataSource {
   setDriverPresence(driverId: string, presence: Exclude<DriverPresence, "on_trip">): Promise<Driver>
   /** Phase 10: the driver's phone sends its position about every 10 seconds while online or on a trip. */
   reportPosition(driverId: string, position: PositionInput): Promise<void>
+  /** Step 6: the driver's app is open. Sent every 30 seconds; unseen for 2 minutes = no automatic offers. */
+  driverSeen(driverId: string): Promise<void>
+  /** Step 6: when the open offer on a waiting trip runs out (the server's time), for the customer's countdown. */
+  getOfferEndsAt(tripId: string): Promise<string | undefined>
   /** Positions this person may see (see the RLS rules in the GPS migration). Offline drivers never appear. */
   getDriverPositions(): Promise<DriverPosition[]>
   /** A trip's route points, for incidents. Ops only; kept 30 days. */
@@ -391,7 +395,7 @@ export interface DataSource {
   setDriverPreferences(driverId: string, preferences: Omit<DriverPreferences, "driverId">): Promise<DriverPreferences>
 
   // 7. Busy areas for the driver home screen
-  getBusyAreas(): Promise<BusyArea[]>
+  getBusyAreas(driverId?: string): Promise<BusyArea[]>
   /** Free cars for the map. Works signed out. */
   getFreeCars(): Promise<FreeCar[]>
 
