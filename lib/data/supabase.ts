@@ -294,10 +294,10 @@ export const supabaseSource: DataSource = {
   driverArrived: (tripId) => write(["trips"], async () => one<Trip>(await rpc("driver_arrived", { p_trip: tripId }))),
   startTrip: (tripId, pin) =>
     write(["trips"], async () => {
-      if (!pin || !/^\d{4}$/.test(pin)) throw new Error("Enter the rider's 4-digit trip PIN")
+      if (!pin || !/^\d{4}$/.test(pin)) throw new Error("Enter the customer's 4-digit trip PIN")
       const row = await rpc<Row | null>("start_trip", { p_trip: tripId, p_pin: pin })
       // A wrong PIN is counted in Postgres and returns no trip.
-      if (!row || !row.id) throw new Error("That PIN is not right. Ask the rider for the PIN in their app")
+      if (!row || !row.id) throw new Error("That PIN is not right. Ask the customer for the PIN in their app")
       return one<Trip>(row)
     }),
   endTrip: (tripId) => write(["trips", "drivers", "cars"], async () => one<Trip>(await rpc("end_trip", { p_trip: tripId }))),

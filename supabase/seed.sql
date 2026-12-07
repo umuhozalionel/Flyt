@@ -229,8 +229,8 @@ insert into public.job_offers (id, trip_id, driver_id, status, created_at, expir
   ('offer-seed-FLT-2435', 'FLT-2435', 'driver-1', 'pending', now(), now() + interval '20 seconds');
 
 insert into public.incidents (id, trip_id, type, description, status, notes, reported_by, created_at) values
-  ('INC-301', 'FLT-2407', 'complaint', 'Rider says the MoMo payment failed twice at drop-off.', 'investigating', array['Called the firm; checking the merchant account.']::text[], 'rider', pg_temp.at(-36322)),
-  ('INC-302', 'FLT-2431', 'safety', 'Rider pressed SOS and asked for an operations check-in.', 'open', '{}', 'rider', pg_temp.at(499)),
+  ('INC-301', 'FLT-2407', 'complaint', 'Customer says the MoMo payment failed twice at drop-off.', 'investigating', array['Called the firm; checking the merchant account.']::text[], 'rider', pg_temp.at(-36322)),
+  ('INC-302', 'FLT-2431', 'safety', 'Customer pressed SOS and asked for an operations check-in.', 'open', '{}', 'rider', pg_temp.at(499)),
   ('INC-303', null, 'damage', 'Minor door mark noted after inspection of RAC 157 C.', 'closed', array['Firm confirmed it was there before the pilot.']::text[], 'ops', pg_temp.at(-16380));
 
 insert into public.admins (id, name, phone, email, role, firm_id, company_id) values

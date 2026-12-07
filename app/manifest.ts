@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next"
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/rider",
-    name: "Flyt",
-    short_name: "Flyt",
+    name: "Flyt App",
+    short_name: "Flyt App",
     description: "Book a car with a licensed driver in Kigali.",
     start_url: "/rider",
     scope: "/",

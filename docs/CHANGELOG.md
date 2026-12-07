@@ -2,6 +2,14 @@
 
 Newest first. Dates are in Kigali time.
 
+## Step 3: "Customer" and "Flyt App" on screen (2026-12-07)
+
+- Every English screen text says **customer** instead of rider (46 strings), for example Ops menu "Customers", "Customer's trip PIN", "Wait for the customer", "Customer says paid", "Driver rated customer".
+- Also changed: error messages from the local store and Supabase, CSV export headings, incident "reported by customer", the two seeded incident texts, and the driver's "The customer cancelled trip" notice (new migration `20261207000100_customer_wording.sql`, function bodies copied with the text changed only).
+- **Flyt App**: page title, installed app name (manifest `name` and `short_name`), iPhone home-screen title.
+- Not renamed: code, types, tables, columns, enum values, ids and URLs (`/rider`, `rider_id`). Docs keep "rider" until a full rename step. Kinyarwanda and French have no text yet.
+- Test: no English screen string says "rider"; the app name is Flyt App.
+
 ## Step 2: no more demo or sample (2026-12-07)
 
 - **Removed from screens**: the "Sample data" badge and its "Reset demo" panel (rider, driver, Ops, company, share, start page); "Demo: accept for the driver"; the demo auto-assign switch and its note in Dispatch; the driver's "Driver arrived / Start trip / End trip" demo buttons on the rider trip screen; the Ops "Viewing as" and company "Signed in as" pickers over every team member; "Any 6-digit code" hints; every demo or sample string.

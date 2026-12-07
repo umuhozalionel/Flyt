@@ -2,7 +2,7 @@
 // and the start page. Merged into en.ts.
 const shipping = {
   "start.bookRide": "Book a ride",
-  "start.bookRideDetail": "Sign in or create your account, see the price, then book.",
+  "start.bookRideDetail": "Open the Flyt App: sign in or create your account, see the price, then book.",
   "start.drive": "Drive with Flyt",
   "start.driveDetail": "Sign in to the driver app to take trips.",
   "start.howTitle": "How Flyt works",
@@ -17,6 +17,9 @@ const shipping = {
   "start.staff": "For staff",
   "start.opsLink": "Flyt Operations",
   "start.companyLink": "Company portal",
+  "ops.incidents.by.rider": "customer",
+  "ops.incidents.by.driver": "driver",
+  "ops.incidents.by.ops": "Flyt Operations",
 } as const
 
 export default shipping

@@ -82,7 +82,7 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
       <p className="text-sm">{incident.description}</p>
       <p className="mt-2 text-xs text-muted-foreground">
         {formatDate(incident.createdAt)}
-        {incident.reportedBy && ` · ${t("ops.incidents.reportedBy", { by: incident.reportedBy })}`}
+        {incident.reportedBy && ` · ${t("ops.incidents.reportedBy", { by: reporterLabel(incident.reportedBy, t) })}`}
         {trip && (
           <>
             {" · "}
@@ -176,4 +176,12 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
       </form>
     </Card>
   )
+}
+
+/** Who reported an incident, in screen words. The stored value stays a code (rider, driver, ops). */
+function reporterLabel(by: string, t: ReturnType<typeof useT>) {
+  if (by === "rider") return t("ops.incidents.by.rider")
+  if (by === "driver") return t("ops.incidents.by.driver")
+  if (by === "ops") return t("ops.incidents.by.ops")
+  return by
 }

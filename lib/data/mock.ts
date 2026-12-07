@@ -134,7 +134,7 @@ function tripEvent(trip: Trip, to: TripStatus) {
   if (to === "driver_arrived") notify(riderKey(trip), "driver_arrived", "Your driver is here", `${name} has arrived at the pickup.`, `trip:${trip.id}:arrived`, trip.id)
   if (to === "in_progress") notify(riderKey(trip), "trip_started", "Trip started", "Have a good ride.", `trip:${trip.id}:started`, trip.id)
   if (to === "completed") notify(riderKey(trip), "receipt_ready", "Receipt ready", `Your receipt for trip ${trip.id} is ready.`, `trip:${trip.id}:receipt`, trip.id)
-  if (to === "cancelled_by_rider") notify(driverKey(trip.driverId), "trip_cancelled_by_rider", "Trip cancelled", `The rider cancelled trip ${trip.id}.`, `trip:${trip.id}:cancelled`, trip.id)
+  if (to === "cancelled_by_rider") notify(driverKey(trip.driverId), "trip_cancelled_by_rider", "Trip cancelled", `The customer cancelled trip ${trip.id}.`, `trip:${trip.id}:cancelled`, trip.id)
   // Trip ended: sharing links stop working.
   if (endedStatuses.includes(to)) for (const share of store().shares) if (share.tripId === trip.id && !share.revokedAt) share.revokedAt = nowIso()
 }
@@ -446,7 +446,7 @@ export const mockSource: DataSource = {
   async updateRider(riderId, update) {
     await delay()
     const rider = store().riders.find((item) => item.id === riderId)
-    if (!rider) throw new Error("Rider not found")
+    if (!rider) throw new Error("Customer not found")
     Object.assign(rider, update)
     commit(["riders"])
     return clone(rider)
@@ -468,7 +468,7 @@ export const mockSource: DataSource = {
     await delay(400)
     const s = store()
     const rider = s.riders.find((item) => item.id === input.riderId)
-    if (!rider) throw new Error("Rider not found")
+    if (!rider) throw new Error("Customer not found")
     if (input.pickup === input.dropoff && input.type !== "hourly" && input.type !== "daily") throw new FareError("Choose different pickup and drop-off places")
     if ((input.type === "shared_commute" || input.paymentMethod === "company_account") && !rider.companyId) throw new Error("Only company staff can book this")
     const paymentMethod = input.type === "shared_commute" ? "company_account" : input.paymentMethod
@@ -599,14 +599,14 @@ export const mockSource: DataSource = {
   async startTrip(tripId, pin) {
     await delay()
     const trip = findTrip(tripId)
-    if (!pin || !/^\d{4}$/.test(pin)) throw new Error("Enter the rider's 4-digit trip PIN")
+    if (!pin || !/^\d{4}$/.test(pin)) throw new Error("Enter the customer's 4-digit trip PIN")
     const s = store()
     const entry = (s.pins[trip.id] ??= { pin: seedPin(trip.id), wrongTries: 0 })
     if (entry.wrongTries >= PIN_MAX_TRIES) throw new Error("Too many wrong PINs. Call Flyt Operations to start this trip")
     if (entry.pin !== pin) {
       entry.wrongTries += 1
       commit(["notifications", "trips"])
-      throw new Error("That PIN is not right. Ask the rider for the PIN in their app")
+      throw new Error("That PIN is not right. Ask the customer for the PIN in their app")
     }
     move(trip, "in_progress")
     trip.startedAt = nowIso()
@@ -1583,7 +1583,7 @@ export const mockSource: DataSource = {
     if (!input.departureTimes.length) throw new Error("Add at least one departure time")
     for (const time of input.departureTimes) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Times must look like 07:30")
     if (!Number.isInteger(input.seatsPerCar) || input.seatsPerCar < 1 || input.seatsPerCar > 8) throw new Error("Seats per car must be 1 to 8")
-    if (input.riderIds.some((id) => !s.riders.some((rider) => rider.id === id && rider.companyId === input.companyId))) throw new Error("Riders on a route must be staff of that company")
+    if (input.riderIds.some((id) => !s.riders.some((rider) => rider.id === id && rider.companyId === input.companyId))) throw new Error("Customers on a route must be staff of that company")
     const route = { ...input, name: input.name.trim(), id: input.id || `route-${Date.now()}` }
     const index = s.commuteRoutes.findIndex((item) => item.id === route.id)
     if (input.id && index < 0) throw new Error("Route not found")

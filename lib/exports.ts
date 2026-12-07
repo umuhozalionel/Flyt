@@ -82,8 +82,8 @@ export function pilotReportCsv(report: ReturnType<typeof pilotReport>): CsvTable
       row("Trips per car per day", (plan) => plan.tripsPerCarPerDay),
       row("Fares per car per day (Rwf)", (plan) => plan.faresPerCarPerDay),
       row("Riders", (plan) => plan.riders),
-      row("Repeat riders", (plan) => plan.repeatRiders),
-      row("Repeat riders (%)", (plan) => plan.repeatPercent),
+      row("Repeat customers", (plan) => plan.repeatRiders),
+      row("Repeat customers (%)", (plan) => plan.repeatPercent),
       row("Shared commute runs", (plan) => plan.sharedRuns),
       row("Seats filled per shared run", (plan) => plan.seatsPerSharedTrip),
       row("Average wait (minutes)", (plan) => plan.avgWaitMinutes),
@@ -139,7 +139,7 @@ export function companiesCsv(companies: Company[]): CsvTable {
 /** Riders: no names or phone numbers, only what Ops needs to count. */
 export function ridersCsv(riders: Rider[], ref: { companies: Company[]; trips: Trip[] }): CsvTable {
   return {
-    header: ["Rider", "Company", "Language", "Joined (Kigali)", "Trips"],
+    header: ["Customer", "Company", "Language", "Joined (Kigali)", "Trips"],
     rows: riders.map((rider) => [rider.id, nameOf(ref.companies, rider.companyId), rider.language, kigaliStamp(rider.createdAt), ref.trips.filter((trip) => trip.riderId === rider.id).length]),
   }
 }
@@ -147,7 +147,7 @@ export function ridersCsv(riders: Rider[], ref: { companies: Company[]; trips: T
 /** Phase 13: the anonymised events export. People and trips are codes; the event's details are one JSON column. */
 export function eventsCsv(rows: EventExportRow[]): CsvTable {
   return {
-    header: ["Time (Kigali)", "Kind", "Trip code", "Firm", "Driver code", "Rider code", "Details"],
+    header: ["Time (Kigali)", "Kind", "Trip code", "Firm", "Driver code", "Customer code", "Details"],
     rows: rows.map((row) => [kigaliStamp(row.at), row.kind, row.trip ?? "", row.firm ?? "", row.driver ?? "", row.rider ?? "", JSON.stringify(row.data)]),
   }
 }

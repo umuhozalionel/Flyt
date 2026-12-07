@@ -388,8 +388,8 @@ export function buildSeed(now: Date = new Date()): MockDb {
   const companyInvoices: CompanyInvoice[] = companies.map((company, i) => ({ id: `CI-${lastMonth}-${i + 1}`, ...companyInvoiceFor(company.id, trips, lastMonth), status: i === 0 ? "paid" : "sent" }))
 
   const incidents: Incident[] = [
-    { id: "INC-301", tripId: trips[7].id, type: "complaint", description: "Rider says the MoMo payment failed twice at drop-off.", status: "investigating", notes: ["Called the firm; checking the merchant account."], reportedBy: "rider", createdAt: trips[7].completedAt ?? trips[7].createdAt },
-    { id: "INC-302", tripId: trips[31].id, type: "safety", description: "Rider pressed SOS and asked for an operations check-in.", status: "open", notes: [], reportedBy: "rider", createdAt: trips[31].startedAt ?? trips[31].createdAt },
+    { id: "INC-301", tripId: trips[7].id, type: "complaint", description: "Customer says the MoMo payment failed twice at drop-off.", status: "investigating", notes: ["Called the firm; checking the merchant account."], reportedBy: "rider", createdAt: trips[7].completedAt ?? trips[7].createdAt },
+    { id: "INC-302", tripId: trips[31].id, type: "safety", description: "Customer pressed SOS and asked for an operations check-in.", status: "open", notes: [], reportedBy: "rider", createdAt: trips[31].startedAt ?? trips[31].createdAt },
     { id: "INC-303", type: "damage", description: "Minor door mark noted after inspection of RAC 157 C.", status: "closed", notes: ["Firm confirmed it was there before the pilot."], reportedBy: "ops", createdAt: kigaliAt(inDays(-12), 15).toISOString() },
   ]
 

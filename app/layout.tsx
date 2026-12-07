@@ -18,8 +18,8 @@ export const metadata: Metadata = {
     apple: "/apple-icon.png",
   },
   // Installed on a phone's home screen: full screen, with the Flyt name.
-  appleWebApp: { capable: true, title: "Flyt", statusBarStyle: "default" },
-  applicationName: "Flyt",
+  appleWebApp: { capable: true, title: "Flyt App", statusBarStyle: "default" },
+  applicationName: "Flyt App",
 }
 
 export const viewport: Viewport = {
