@@ -32,7 +32,9 @@ describe("overview figures", () => {
 
   test("document alerts: expired first, then missing, then soonest", () => {
     const db = seed()
-    const alerts = documentAlerts(db.drivers, db.cars, db.firms, TODAY)
+    // As Ops gets them through lib/api.ts: Flyt Ltd (sole drivers) is hidden while privateOwnerCars is off.
+    const visible = <T extends { firmId: string }>(rows: T[]) => rows.filter((row) => row.firmId !== "flyt-ltd")
+    const alerts = documentAlerts(visible(db.drivers), visible(db.cars), db.firms.filter((firm) => firm.type !== "flyt_direct"), TODAY)
     expect(alerts.map((alert) => `${alert.ownerId}:${alert.docType}:${alert.status}:${alert.daysLeft ?? "-"}`)).toEqual([
       "driver-12:driving_licence:expired:-6",
       "car-12:inspection:expired:-3",

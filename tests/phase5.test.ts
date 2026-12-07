@@ -85,7 +85,8 @@ describe("invoices", () => {
 describe("pilot report", () => {
   test("seed figures, Baseline against Test, checked with a plain loop", () => {
     const db = seed()
-    const report = pilotReport({ trips: db.trips, carIds: db.cars.map((car) => car.id), routes: db.commuteRoutes, incidents: db.incidents, today: "2026-11-19" })
+    const report = pilotReport({ trips: db.trips, // Screens get cars through lib/api.ts, which hides the sole driver's car while privateOwnerCars is off.
+      carIds: db.cars.filter((car) => car.firmId !== "flyt-ltd").map((car) => car.id), routes: db.commuteRoutes, incidents: db.incidents, today: "2026-11-19" })
     expect(report.periods).toEqual([
       { plan: "Baseline", from: "2026-10-17", to: "2026-11-13", days: 28 },
       { plan: "Test", from: "2026-11-14", to: "2026-11-19", days: 6 },

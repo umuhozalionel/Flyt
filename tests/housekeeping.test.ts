@@ -49,12 +49,9 @@ describe("demo code only in sample mode", () => {
     expect(api.isLocalData).toBe(false)
   })
 
-  it("never allows dev sign-in against a cloud project", async () => {
-    vi.stubEnv("NEXT_PUBLIC_DATA_SOURCE", "supabase")
-    vi.stubEnv("NEXT_PUBLIC_DEV_SIGNIN", "true")
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://abc.supabase.co")
+  it("keeps phone sign-in off (no SMS on screen)", async () => {
     vi.resetModules()
-    expect((await import("../lib/config")).devSignIn).toBe(false)
+    expect((await import("../lib/config")).featureFlags.phoneSignIn).toBe(false)
   })
 
   it("keeps the hosted sample on sample data", () => {

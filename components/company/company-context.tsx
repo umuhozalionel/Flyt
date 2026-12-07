@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useMemo, type ReactNode } from "react"
-import { AdminSignIn } from "@/components/shared/admin-sign-in"
+import { StaffGate } from "@/components/auth/staff-gate"
 import * as api from "@/lib/api"
 import type { AdminUser } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
@@ -28,7 +28,7 @@ export function CompanyProvider({ children, toast }: { children: ReactNode; toas
     const admin = admins.find((item) => item.id === adminId) ?? admins[0]
     return { admins, admin, companyId: admin?.companyId, setAdminId, toast }
   }, [data, adminId, setAdminId, toast])
-  if (data && !value.admins.length) return <AdminSignIn portal="company" toast={toast} onSignedIn={() => window.location.reload()} />
+  if (data && !value.admins.length) return <StaffGate />
   return <CompanyContext.Provider value={value}>{children}</CompanyContext.Provider>
 }
 

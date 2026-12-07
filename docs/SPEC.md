@@ -49,7 +49,7 @@ One plan is active at a time. Plans, the shared-seat share, airport zones and fe
 ## Rider app (/rider)
 
 1. Map-first home: full-screen live map of Kigali (MapLibre + OpenFreeMap), the rider's location if shared, free cars nearby, and a "Where to?" bottom sheet. Signed-out riders can browse cars and prices; sign-in is asked only at booking.
-2. Sign-in: phone, 6-digit SMS code, name, terms consent, optional company join code.
+2. Sign-in (Step 3b): email and password on /rider/sign-in; sign-up asks name, email, phone (not verified), password and consent. No SMS.
 3. Book: pickup and drop-off from our places, ride types with the upfront fixed price and ETA (Private, Airport, Hourly, Daily, and Shared commute for company riders), Now or Schedule, payment (MoMo, Airtel Money, Company account).
 4. Finding a car, then the driver card: name, rating, car, plate, firm name and RURA licence, ETA, Call, Cancel with a reason.
 5. Live trip: status steps, map, trip PIN, share-trip link, chat, SOS (emergency number and "Notify Flyt operations").

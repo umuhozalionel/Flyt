@@ -1,15 +1,6 @@
 // English strings for Phase 9 (admin sign-in, team, managing Flyt from Ops, audit log, health, exports). Merged into en.ts.
 const ops9 = {
-  "admin.signin.emailDetail": "Enter your work email. We send you a 6-digit code.",
-  "admin.signin.codeDetail": "Enter the 6-digit code we sent to {email}.",
   "admin.signin.email": "Work email",
-  "admin.signin.sendCode": "Send code",
-  "admin.signin.sending": "Sending…",
-  "admin.signin.codeSent": "Code sent. Check your email.",
-  "admin.signin.code": "6-digit code",
-  "admin.signin.otherEmail": "Use another email",
-  "admin.signin.usePhone": "Sign in with phone instead",
-  "admin.signin.useEmail": "Sign in with email instead",
   "admin.mfa.why": "Platform admins also confirm with an authenticator app (for example Google Authenticator or Microsoft Authenticator).",
   "admin.mfa.code": "Code from your authenticator app",
   "admin.mfa.verify": "Confirm",

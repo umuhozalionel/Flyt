@@ -43,14 +43,17 @@ Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never
 
 `useLive(load, topics)` in `lib/use-live.ts` loads data through `lib/api.ts` and loads it again when one of its topics changes, such as `trips`, `offers` or `drivers`. In local data mode the change notice comes from the mock store. In Supabase mode it comes from Realtime.
 
-## Admin sign-in and the team
+## Sign-in (Step 3b) and the team
 
-- Ops and the company portal sign in with an email 6-digit code (Supabase Auth `signInWithOtp` and `verifyOtp`, template `supabase/templates/sign-in-code.html`). Older team rows can still use phone and SMS.
-- `claim_admin(portal)` links the signed-in person to their `admins` row by confirmed email (or phone). Anyone not on the team is refused, so open sign-up gives no access.
+- Everyone signs in with email and password (Supabase Auth `signUp` and `signInWithPassword`): customers on `/rider/sign-in`, drivers on `/driver/sign-in`, staff on `/staff/sign-in` (components in `components/auth/`). No SMS: phone sign-in is behind `featureFlags.phoneSignIn` (off).
+- "First time or forgot password?" sends a 6-digit email code (`signInWithOtp`, template `supabase/templates/sign-in-code.html`), then `verifyOtp` and `updateUser({ password })`.
+- **Proof of email**: while "confirm your email" is off, a sign-up proves nothing. `app.email_proven()` is true only for a session opened by a code, link, reset or confirmed sign-up (JWT `amr`). Only then do `claim_admin(portal)` and `claim_driver()` link a staff invite or a driver a firm added, and linking ends that login's other sessions. Role helpers also need a live session (`app.session_live()`), so ending sessions ends rights at once.
+- `register_rider(name, phone, consent)` makes the customer account for the login (from the sign-up details if none are given). `register_driver(firm, name, phone, consent)` makes a pending driver under an active firm (Flyt Ltd for sole drivers, who also need `owner_permission`). `signup_firms()` lists active firms for the sign-up page.
 - Platform admins must pass an authenticator app (TOTP) step. `app.is_platform()` is true only when the session's `aal` claim is `aal2`. Until then a platform admin sees only their own team row, and `my_admin_status()` tells the app to ask for the code.
 - Turning someone off (`set_admin_active`) sets `active = false` and deletes their sessions. Every role helper counts active rows only, so access ends at once.
 - The owner row (`admin-owner`, Muhozalionel@gmail.com) is added by migration, so a new cloud project has its first platform admin.
-- With local data, staff sign in on the same screen (email or phone, test codes in `docs/TEST_ACCOUNTS.md`). The signed-in person is kept in this browser (`flyt-local-staff`); there is no authenticator step. The local store keeps the same rules.
+- `sign_in_history` (platform admins read all, each person their own) is written through `log_auth_event`, limited to 20 events per email in 10 minutes, kept 180 days.
+- With local data, accounts live in the browser (`lib/local-accounts.ts`, simple hash, never the password). The local store keeps the same rules; the 6-digit code shows on screen because no email is sent. The signed-in staff member is kept in `flyt-local-staff`; there is no authenticator step.
 
 ## Audit log
 
@@ -170,4 +173,4 @@ The in-app notification centre reads the same rows, and each type can be muted.
 | --- | --- |
 | `npm test` | Fare engine, seed data, the mock store, driver and Ops rules, the map helpers, the cloud guard, housekeeping |
 | `npm run test:db` | The local Supabase: fare parity with Postgres, storage rules, then pgTAP tests for RLS and the full trip flow |
-| `npm run cloud:check` | Refuses settings that must never reach a cloud project (the test SMS code, dev sign-in) |
+| `npm run cloud:check` | Refuses settings that must never reach a cloud project (the test SMS codes, local data with a cloud URL) |

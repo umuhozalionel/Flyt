@@ -2,6 +2,24 @@
 
 Newest first. Dates are in Kigali time.
 
+## Step 3b: email and password sign-in, no SMS (2026-12-07)
+
+- **Everyone signs in with email and password** (Supabase Auth; local data keeps accounts in the browser). Show/hide password, at least 8 characters, "First time or forgot password?" with a 6-digit email code.
+- **New pages**: `/rider/sign-in`, `/rider/sign-up`, `/driver/sign-in`, `/driver/sign-up`, `/staff/sign-in` (one page for Ops and the company portal, invite only; platform admins still need the authenticator app). Signed out, `/ops` and `/company` go to the staff page. Booking while signed out goes to sign-in and comes back to the booking with the same choices.
+- **Customer sign-up**: name, email, phone (not verified, one account per phone), password, consent. No company field.
+- **Driver sign-up**: "How do you drive?" lists active firms; "On my own with Flyt" (Flyt Ltd, sole drivers) appears only when `privateOwnerCars` is on and Flyt Ltd is active. New drivers are pending, offline, every document missing, and see "Waiting for approval". This replaces the old phone match (`claim_driver`).
+- **Approval**: a firm admin now approves their own firm's drivers (documents must be valid); sole drivers need a platform admin, a car with valid documents and the owner's written permission (new document type).
+- **Flyt Ltd firm record** (`flyt_direct`, pending its RURA licence) and one sole driver (driver-13, own car car-13) in the start data. Hidden in Ops while `privateOwnerCars` is off.
+- **Drivers a firm adds** can have a sign-in email (Add/Edit driver). They set their password with an email code, which links them.
+- **Sign-in history**: Ops > Audit log > Sign-in history (platform admins): sign-ins, failed sign-ins, codes asked for, passwords set, sign-outs. Kept 180 days.
+- **Phone sign-in** is kept in the code behind the new `phoneSignIn` flag (off); nothing on screen offers it. Dev sign-in (`NEXT_PUBLIC_DEV_SIGNIN`) is removed: test accounts now use the normal pages.
+- **Security fixes found while building**:
+  - With "confirm your email" off, anyone can sign up with any email. A plain password sign-up now never links a staff invite or a firm-made driver: only a session opened with an email code does (`app.email_proven`). Linking ends any other session of that login, and rights stop at once when a session ends.
+  - Three access checks let any signed-in person through because of a null in the check (`require_firm_access`, `require_company_access`, `confirm_payment`): for example a customer login could suspend a driver. Fixed and tested.
+  - `add_driver` failed in Supabase mode (ambiguous column); fixed.
+- **Migrations**: `20261207000150_sole_driver_types.sql`, `20261207000200_email_sign_in.sql`. `supabase/config.toml`: minimum password 8; "confirm your email" stays a setting (off now, on once Brevo SMTP is set).
+- **Tests**: new `tests/sign-in.test.ts`, `tests/db/sign-in.test.ts`, `supabase/tests/sign_in_test.sql` (35 checks); seed and report tests updated for Flyt Ltd and driver-13.
+
 ## Step 3: "Customer" and "Flyt App" on screen (2026-12-07)
 
 - Every English screen text says **customer** instead of rider (46 strings), for example Ops menu "Customers", "Customer's trip PIN", "Wait for the customer", "Customer says paid", "Driver rated customer".

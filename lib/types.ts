@@ -9,7 +9,8 @@ export type PlaceId = string
 export interface Place { id: PlaceId; name: string; lat?: number; lng?: number }
 export interface PlaceDistance { from: PlaceId; to: PlaceId; km: number }
 
-export type FirmType = "taxi" | "rental"
+/** flyt_direct: Flyt Ltd's own firm record, for sole drivers (behind the privateOwnerCars flag). */
+export type FirmType = "taxi" | "rental" | "flyt_direct"
 export type FirmStatus = "active" | "pending_licence" | "suspended"
 export type PlatformFeePercent = 10 | 12 | 15
 export type CompanyStatus = "active" | "pending"
@@ -39,6 +40,8 @@ export type DocumentType =
   | "registration"
   | "inspection"
   | "insurance"
+  /** Sole drivers: the car owner's written permission. */
+  | "owner_permission"
 /** Stored review state. The status shown to people is worked out from this and the expiry date. */
 export type DocumentReview = "on_file" | "missing" | "pending_review" | "rejected"
 /** Status shown in the UI (see documentStatus in lib/documents.ts). */
@@ -68,6 +71,8 @@ export interface Rider {
   name: string
   phone: string
   language: Language
+  /** Sign-in email (Step 3b). Older accounts may have none. */
+  email?: string
   companyId?: string
   savedPlaces: SavedPlace[]
   emergencyContacts: EmergencyContact[]
@@ -101,6 +106,8 @@ export interface Driver {
   firmId: string
   name: string
   phone: string
+  /** Sign-in email. A firm can record it so the driver can sign in; the driver sets their password with an email code. */
+  email?: string
   rating: number
   status: DriverPresence
   approval: DriverApproval

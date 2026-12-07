@@ -13,11 +13,14 @@ const configFor = (name: PlanName) => ({ ...seed.pricing, plans: seed.pricing.pl
 
 describe("seed counts match the spec", () => {
   test("counts", () => {
-    expect(seed.firms).toHaveLength(3)
-    expect(seed.firms.filter((firm) => firm.status === "pending_licence")).toHaveLength(1)
-    expect(seed.cars).toHaveLength(12)
+    // 3 partner firms plus Flyt Ltd's own record (sole drivers, pending its RURA licence, hidden behind privateOwnerCars).
+    expect(seed.firms).toHaveLength(4)
+    expect(seed.firms.filter((firm) => firm.status === "pending_licence").map((firm) => firm.id)).toEqual(["firm-3", "flyt-ltd"])
+    // 12 firm cars, plus the sole driver's own car.
+    expect(seed.cars).toHaveLength(13)
     expect(seed.cars.some((car) => car.power === "electric") && seed.cars.some((car) => car.power === "fuel")).toBe(true)
-    expect(seed.drivers).toHaveLength(12)
+    expect(seed.drivers).toHaveLength(13)
+    expect(seed.drivers.filter((driver) => driver.firmId === "flyt-ltd").map((driver) => `${driver.id}:${driver.approval}:${driver.status}`)).toEqual(["driver-13:pending:offline"])
     expect(seed.trips).toHaveLength(40)
     expect(seed.companies).toHaveLength(4)
     expect(seed.commuteRoutes).toHaveLength(2)
@@ -119,7 +122,11 @@ describe("documents use their expiry date (audit item 8)", () => {
     for (const status of ["valid", "expiring_soon", "expired", "missing", "pending_review"] as const) expect(statuses).toContain(status)
   })
   test("each driver has all four driver documents including criminal record", () => {
-    for (const driver of seed.drivers) expect(driver.documents.map((doc) => doc.type).sort()).toEqual(["criminal_record", "driving_licence", "national_id", "professional_certificate"])
+    for (const driver of seed.drivers) {
+      // Sole drivers (Flyt Ltd) also need the car owner's written permission.
+      const extra = driver.firmId === "flyt-ltd" ? ["owner_permission"] : []
+      expect(driver.documents.map((doc) => doc.type).sort()).toEqual(["criminal_record", "driving_licence", "national_id", ...extra, "professional_certificate"].sort())
+    }
   })
   test("thresholds", () => {
     expect(documentStatus({ review: "on_file", expiryDate: "2026-12-19" }, today)).toBe("expiring_soon") // 30 days left

@@ -3,6 +3,7 @@ import polish from "./en-polish"
 import ops9 from "./en-ops9"
 import drivers from "./en-drivers"
 import shipping from "./en-shipping"
+import auth from "./en-auth"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
@@ -12,6 +13,7 @@ const en = {
   ...ops9,
   ...drivers,
   ...shipping,
+  ...auth,
   "brand.name": "Flyt",
   "meta.title": "Flyt App — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",
@@ -244,14 +246,6 @@ const en = {
   "ops.docs.viewFile": "View file",
   "ops.docs.noFile": "No file was sent with this document.",
   "signin.codeSentSms": "Code sent by SMS.",
-  "signin.dev.title": "Dev sign-in (local Supabase only)",
-  "signin.dev.email": "Email",
-  "signin.dev.password": "Password",
-  "signin.dev.submit": "Sign in with email",
-  "signin.admin.opsTitle": "Sign in to Flyt Operations",
-  "signin.admin.companyTitle": "Sign in to the company portal",
-  "signin.admin.detail": "Use the phone number on your team record. We send you a 6-digit code.",
-  "signin.admin.noAccess": "This account has no access here",
   "rider.signin.code": "6-digit SMS code",
   "rider.signin.name": "Your name",
   "rider.signin.newRiders": "(new customers)",
@@ -628,7 +622,7 @@ const en = {
   "ops.drivers.suspend": "Suspend",
   "ops.drivers.approved": "{name} approved.",
   "ops.drivers.suspended": "{name} suspended and set offline.",
-  "ops.drivers.platformApproves": "Only Flyt platform admins approve drivers. You can suspend your own drivers.",
+  "ops.drivers.platformApproves": "Approve this driver once every document is valid. Your firm is responsible for the drivers it approves.",
   "ops.drivers.suspendQueued": "{name} is on a trip. The suspension starts when the trip ends.",
   "ops.drivers.suspendPending": "Suspension pending: it takes effect when the current trip ends.",
   "ops.drivers.suspendAfterTripShort": "Suspended after this trip",

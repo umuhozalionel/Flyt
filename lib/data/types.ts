@@ -5,6 +5,7 @@ import type {
   PositionInput,
   RoutePoint,
   AdminUser,
+  FirmType,
   AirportZone,
   Car,
   CancelledBy,
@@ -112,7 +113,8 @@ export type NewFirmInput = Pick<Firm, "name" | "type" | "ruraLicenceNo" | "licen
 /** Expiry dates ("YYYY-MM-DD") by document type. A type left out is recorded as missing. */
 export type DocumentExpiries = Partial<Record<DocumentType, string>>
 
-export interface NewDriverInput { firmId: string; name: string; phone: string; zone: PlaceId; carId?: string; documents: DocumentExpiries }
+/** email: so the driver can sign in (they set their password with a code sent there). */
+export interface NewDriverInput { firmId: string; name: string; phone: string; email?: string; zone: PlaceId; carId?: string; documents: DocumentExpiries }
 export interface NewCarInput {
   firmId: string
   plate: string
@@ -140,7 +142,8 @@ export interface MfaEnrolment { factorId: string; qrCode: string; secret: string
 
 /** null clears an optional rate. */
 export type FirmUpdate = Partial<Omit<NewFirmInput, "hourlyRate" | "dailyRate">> & { hourlyRate?: number | null; dailyRate?: number | null }
-export type DriverUpdate = Partial<{ name: string; phone: string; zone: PlaceId; carId: string | null }>
+/** email: only while the driver has not signed in yet; after that they change it themselves. */
+export type DriverUpdate = Partial<{ name: string; phone: string; email: string; zone: PlaceId; carId: string | null }>
 export type CarUpdate = Partial<Pick<Car, "plate" | "make" | "model" | "colour" | "year" | "seats" | "power" | "zone" | "availability">>
 export type CompanyUpdate = Partial<Pick<Company, "name" | "contactName" | "phone" | "staffCount" | "status" | "joinCode">>
 export type CommuteRouteInput = Omit<CommuteRoute, "id"> & { id?: string }
@@ -156,6 +159,21 @@ export type FirmRates = Pick<Firm, "hourlyRate" | "dailyRate">
 
 export type AdminPortal = "ops" | "company"
 export interface SignInCodeResult { sent: boolean; note?: string }
+
+// ── Step 3b: email and password sign-in ──
+/** Which sign-in page someone used. */
+export type AuthPortal = "customer" | "driver" | "staff"
+export interface CustomerSignUpInput { name: string; email: string; phone: string; password: string; consent: boolean }
+/** firmId: the firm the driver drives for, or Flyt Ltd ("On my own with Flyt", only while privateOwnerCars is on). */
+export interface DriverSignUpInput extends CustomerSignUpInput { firmId: string }
+/** "check_email": the account is made, but "confirm your email" is on: they open the email, then sign in. */
+export type SignUpResult<T> = { status: "signed_in"; account: T } | { status: "check_email" }
+/** The signed-in person's staff roles in each portal, and whether the authenticator step is still needed. */
+export interface StaffSignIn { ops: AdminUser[]; company: AdminUser[]; needsMfa: boolean }
+export interface SignupFirm { id: string; name: string; type: FirmType }
+export interface PasswordCodeInput { email: string; code: string; password: string; portal: AuthPortal }
+export type SignInEventType = "sign_in" | "failed_sign_in" | "reset_requested" | "password_reset" | "sign_out"
+export interface SignInEvent { id: string; at: string; email: string; event: SignInEventType; portal: AuthPortal; userAgent?: string }
 
 export interface InvoiceRun { period: string; created: number; refreshed: number }
 
@@ -193,15 +211,30 @@ export interface DataSource {
   getPricing(): Promise<PricingConfig>
   getAdmins(): Promise<AdminUser[]>
 
-  // Sign-in. With Supabase: an SMS code (local Supabase uses test codes; real SMS needs a provider, not set up).
-  // The mock accepts any 6-digit code.
+  // Sign-in with email and password (Step 3b). Staff are invite only; their first sign-in and every password
+  // reset use a 6-digit email code, which proves the email is theirs.
+  signUpCustomer(input: CustomerSignUpInput): Promise<SignUpResult<Rider>>
+  signInCustomer(email: string, password: string): Promise<Rider>
+  signUpDriver(input: DriverSignUpInput): Promise<SignUpResult<Driver>>
+  signInDriverByEmail(email: string, password: string): Promise<Driver>
+  signInStaff(email: string, password: string): Promise<StaffSignIn>
+  /** The current session's staff roles (after the authenticator step, or when a staff page opens). */
+  getStaffSignIn(): Promise<StaffSignIn>
+  /** "First time or forgot password": a 6-digit code by email. */
+  requestPasswordCode(email: string, portal: AuthPortal): Promise<SignInCodeResult>
+  /** Checks the code, sets the new password and links the account (staff invite, firm-made driver). */
+  setPasswordWithCode(input: PasswordCodeInput): Promise<void>
+  /** Firms a new driver can pick: active firms only. */
+  getSignupFirms(): Promise<SignupFirm[]>
+  /** Sign-ins, failed sign-ins and password resets: all for platform admins, otherwise the person's own. */
+  getSignInHistory(): Promise<SignInEvent[]>
+
+  // Phone sign-in: kept for later behind featureFlags.phoneSignIn (off). Nothing on screen uses it while it is off.
   requestSignInCode(phone: string): Promise<SignInCodeResult>
   /** Ops (platform and firm admins) or the company portal: the signed-in person's team roles there. */
   signInAdmin(input: { phone: string; code?: string; portal: AdminPortal }): Promise<AdminUser[]>
   /** The signed-in team roles for a portal, or [] when nobody is signed in. The mock has no sessions and returns []. */
   getSignedInAdmins(portal: AdminPortal): Promise<AdminUser[]>
-  /** Local development only: email and password sign-in for seeded people (NEXT_PUBLIC_DEV_SIGNIN=true and a local Supabase). */
-  devSignIn?(email: string, password: string): Promise<void>
   signOut(): Promise<void>
 
   // Riders

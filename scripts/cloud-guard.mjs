@@ -1,5 +1,5 @@
 // Cloud safety check. Run before anything goes to a cloud Supabase project.
-// - `npm run cloud:check` checks the app settings (process env and .env.local): Supabase data (not local data), no dev sign-in and no
+// - `npm run cloud:check` checks the app settings (process env and .env.local): Supabase data (not local data) and no
 //   service_role key in a NEXT_PUBLIC_ setting. Run it before `supabase db push` and before deploying.
 // - `npm run cloud:config-push` also refuses while supabase/config.toml has test sign-in codes
 //   ([auth.sms.test_otp]): they work on local Supabase only, and `supabase config push` would copy them to the cloud.
@@ -39,7 +39,6 @@ export function cloudProblems(configToml, env = {}, { config = true } = {}) {
   const url = env.NEXT_PUBLIC_SUPABASE_URL ?? ""
   const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(url)
   if (url && !local && env.NEXT_PUBLIC_DATA_SOURCE !== "supabase") problems.push("NEXT_PUBLIC_DATA_SOURCE is not \"supabase\" for a cloud project. Local data (and its Reset data button) is for this computer only.")
-  if (env.NEXT_PUBLIC_DEV_SIGNIN === "true" && !local) problems.push("NEXT_PUBLIC_DEV_SIGNIN=true is set for a cloud project. Dev sign-in is local only.")
   for (const [name, value] of Object.entries(env)) {
     if (name.startsWith("NEXT_PUBLIC_") && (keyRole(value) === "service_role" || String(value).startsWith("sb_secret_"))) {
       problems.push(`${name} holds a service_role (secret) key. Only the anon public key may be in the app.`)

@@ -11,6 +11,7 @@ import { normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
 import { AUTO_OFFER_TRIES, autoOfferApplies, pickAutoDriver } from "../auto-offer"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
+import { addSignInData, newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
 import { FareError, fareSplit, firmsOffering, quoteFare } from "../pricing"
 import { assertMove, reassignableStatuses } from "../trip-rules"
 import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, HEADING_HOME_MAX_HOURS, isVerifiedRider, LOST_ITEM_CHAT_HOURS, LOST_ITEM_DAYS, newPin, PIN_MAX_TRIES, rewardPoints, tipOpen } from "../additions"
@@ -18,7 +19,7 @@ import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
 import type { AdminUser, AppNotification, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, JobOffer, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
-import type { AdminPortal, DataSource, QuoteInput, RideQuote, Topic } from "./types"
+import type { AdminPortal, AuthPortal, DataSource, QuoteInput, RideQuote, SignInEventType, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
 // It is saved to localStorage and every change is broadcast, so the rider app, driver app,
@@ -38,6 +39,12 @@ function readStorage(): MockDb | undefined {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return undefined
     const parsed = JSON.parse(raw) as MockDb
+    // Data saved before Step 3b (version 7) is upgraded in place: nothing anyone did is lost.
+    if (parsed.version === 7) {
+      addSignInData(parsed, kigaliDay(), nowIso())
+      parsed.version = SEED_VERSION
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
+    }
     return parsed.version === SEED_VERSION ? parsed : undefined
   } catch {
     return undefined
@@ -333,6 +340,75 @@ function newRider(phone: string, name: string, companyId?: string): Rider {
   return { id: `rider-${Date.now()}`, name, phone, language: "en", companyId, savedPlaces: [], emergencyContacts: [], consentAt: now, createdAt: now }
 }
 
+// ── Step 3b: email and password sign-in on local data ─────────────────────────────────────────
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+function emailOf(email: string) {
+  const address = email.trim().toLowerCase()
+  if (!EMAIL_RE.test(address)) throw new Error("Enter a valid email address")
+  return address
+}
+function checkLocalPassword(password: string) {
+  if (password.length < 8) throw new Error("Use at least 8 characters for your password")
+}
+const accounts = () => (store().accounts ??= [])
+const accountFor = (email: string) => accounts().find((account) => account.email === email)
+function logSignIn(event: SignInEventType, email: string, portal: AuthPortal) {
+  const s = store()
+  const history = (s.signInHistory ??= [])
+  // Same limit as Postgres: 20 events per email in 10 minutes.
+  if (history.filter((item) => item.email === email && Date.now() - Date.parse(item.at) < 600_000).length >= 20) return
+  history.unshift({ id: `signin-${Date.now()}-${history.length}`, at: nowIso(), email, event, portal, userAgent: isBrowser ? navigator.userAgent.slice(0, 300) : undefined })
+  s.signInHistory = history.slice(0, 500)
+  commit(["audit"])
+}
+function checkPassword(email: string, password: string, portal: AuthPortal): LocalAccount {
+  const address = emailOf(email)
+  if (!password) throw new Error("Enter your password")
+  const account = accountFor(address)
+  if (!account || !passwordMatches(account, password)) {
+    logSignIn("failed_sign_in", address, portal)
+    throw new Error("Wrong email or password")
+  }
+  return account
+}
+/** A new login, or (same email, right password) the existing one. */
+function signUpLogin(email: string, password: string): LocalAccount {
+  const address = emailOf(email)
+  checkLocalPassword(password)
+  const existing = accountFor(address)
+  if (existing) {
+    if (!passwordMatches(existing, password)) throw new Error("An account with this email already exists. Sign in instead")
+    return existing
+  }
+  const account = newAccount(address, password, nowIso())
+  accounts().push(account)
+  return account
+}
+function checkSignUpDetails(input: { name: string; phone: string; consent: boolean }) {
+  if (!input.name.trim()) throw new Error("Enter your name")
+  const phone = normalizePhone(input.phone)
+  if (!phone) throw new Error("Enter a valid Rwandan mobile number")
+  if (!input.consent) throw new Error("Accept the Terms and Privacy Policy to continue")
+  return phone
+}
+/** Team rows a login may use: same email, and only once the email was proven with a code (as in Postgres). */
+function staffRowsFor(account: LocalAccount) {
+  if (!account.proven) return []
+  return store().admins.filter((admin) => admin.active !== false && admin.email?.toLowerCase() === account.email)
+}
+function staffSplit(rows: AdminUser[]) {
+  return { ops: clone(rows.filter((admin) => admin.role !== "company_admin")), company: clone(rows.filter((admin) => admin.role === "company_admin")), needsMfa: false }
+}
+/** Link a login to its driver: its own, or one a firm added with this email (proven logins only). */
+function driverFor(account: LocalAccount) {
+  const s = store()
+  if (account.driverId) return s.drivers.find((driver) => driver.id === account.driverId)
+  if (!account.proven) return undefined
+  const added = s.drivers.find((driver) => driver.email?.toLowerCase() === account.email && !accounts().some((other) => other.driverId === driver.id))
+  if (added) account.driverId = added.id
+  return added
+}
+
 export const mockSource: DataSource = {
   subscribe(topics, callback) {
     ensureChannel()
@@ -404,6 +480,8 @@ export const mockSource: DataSource = {
   },
 
   async signOut() {
+    const me = store().admins.find((admin) => admin.id === sessionAdmin())
+    if (me?.email) logSignIn("sign_out", me.email.toLowerCase(), "staff")
     setSessionAdmin(undefined)
     notifyLocal(["admins"])
   },
@@ -411,6 +489,130 @@ export const mockSource: DataSource = {
   async getDocumentFileUrl() {
     // Local data keeps no files; they are stored only with Supabase.
     return undefined
+  },
+
+  // ── Step 3b: email and password ──
+  async signUpCustomer(input) {
+    await delay(300)
+    const phone = checkSignUpDetails(input)
+    const s = store()
+    const account = signUpLogin(input.email, input.password)
+    let rider = s.riders.find((item) => item.id === account.riderId)
+    if (!rider) {
+      if (s.riders.some((item) => normalizePhone(item.phone) === phone)) throw new Error("This phone number is already on another account. Use another number, or write to Flyt support.")
+      rider = { ...newRider(phone, input.name.trim()), email: account.email }
+      s.riders.push(rider)
+      account.riderId = rider.id
+    }
+    logSignIn("sign_in", account.email, "customer")
+    commit(["riders"])
+    return { status: "signed_in", account: clone(rider) }
+  },
+  async signInCustomer(email, password) {
+    await delay(300)
+    const account = checkPassword(email, password, "customer")
+    const rider = store().riders.find((item) => item.id === account.riderId)
+    if (!rider) throw new Error("No customer account for this email yet. Sign up first.")
+    logSignIn("sign_in", account.email, "customer")
+    return clone(rider)
+  },
+  async signUpDriver(input) {
+    await delay(300)
+    const phone = checkSignUpDetails(input)
+    const s = store()
+    const firm = s.firms.find((item) => item.id === input.firmId)
+    if (!firm || firm.status !== "active") throw new Error("Pick a firm from the list")
+    const address = emailOf(input.email)
+    if (s.drivers.some((driver) => driver.email?.toLowerCase() === address && !accounts().some((account) => account.driverId === driver.id)))
+      throw new Error('Your firm already added you. Choose "First time or forgot password" on the sign-in page to get a code by email.')
+    const account = signUpLogin(address, input.password)
+    let driver = s.drivers.find((item) => item.id === account.driverId)
+    if (!driver) {
+      if (s.drivers.some((item) => normalizePhone(item.phone) === phone)) throw new Error("This phone number is already on another driver account. Ask your firm, or write to Flyt support.")
+      const id = `driver-${Date.now()}`
+      const documents = buildDocuments(id, "driver", {})
+      // Sole drivers also need the car owner's written permission.
+      if (firm.type === "flyt_direct") documents.push({ id: `${id}-owner_permission`, type: "owner_permission", review: "missing" })
+      driver = { id, firmId: firm.id, name: input.name.trim(), phone, email: account.email, rating: 5, status: "offline", approval: "pending", zone: "city-centre", documents }
+      s.drivers.push(driver)
+      account.driverId = id
+    }
+    logSignIn("sign_in", account.email, "driver")
+    commit(["drivers"])
+    return { status: "signed_in", account: clone(driver) }
+  },
+  async signInDriverByEmail(email, password) {
+    await delay(300)
+    const account = checkPassword(email, password, "driver")
+    const driver = driverFor(account)
+    if (!driver) {
+      if (store().drivers.some((item) => item.email?.toLowerCase() === account.email)) throw new Error('First time here? Choose "First time or forgot password" to get a code by email.')
+      throw new Error("No driver account for this email yet. Sign up as a driver first.")
+    }
+    logSignIn("sign_in", account.email, "driver")
+    commit(["drivers"])
+    return clone(driver)
+  },
+  async signInStaff(email, password) {
+    await delay(300)
+    const account = checkPassword(email, password, "staff")
+    const rows = staffRowsFor(account)
+    if (!rows.length) {
+      logSignIn("failed_sign_in", account.email, "staff")
+      if (!account.proven && store().admins.some((admin) => admin.email?.toLowerCase() === account.email)) throw new Error('First time here? Choose "First time or forgot password" to get a code by email.')
+      throw new Error("This email has no access here. Ask a Flyt platform admin to add you.")
+    }
+    setSessionAdmin(rows[0].id)
+    logSignIn("sign_in", account.email, "staff")
+    return staffSplit(rows)
+  },
+  async getStaffSignIn() {
+    const me = store().admins.find((admin) => admin.id === sessionAdmin() && admin.active !== false)
+    const account = me?.email ? accountFor(me.email.toLowerCase()) : undefined
+    return staffSplit(account ? staffRowsFor(account) : me ? [me] : [])
+  },
+  async requestPasswordCode(email, portal) {
+    await delay(200)
+    const address = emailOf(email)
+    if (portal === "customer" && !accountFor(address)) throw new Error("No account with this email. Sign up first")
+    const code = String(Math.floor(100000 + Math.random() * 900000))
+    const s = store()
+    s.codes = [{ email: address, code, at: nowIso() }, ...(s.codes ?? []).filter((item) => item.email !== address)].slice(0, 50)
+    logSignIn("reset_requested", address, portal)
+    // Local data sends no email: the code is shown here instead. With Supabase it goes by email.
+    return { sent: true, note: `Local data: no email is sent. Your code is ${code}` }
+  },
+  async setPasswordWithCode({ email, code, password, portal }) {
+    await delay(300)
+    const address = emailOf(email)
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from the email")
+    checkLocalPassword(password)
+    const s = store()
+    const sent = (s.codes ?? []).find((item) => item.email === address && !item.used)
+    if (!sent || sent.code !== code || Date.now() - Date.parse(sent.at) > 3_600_000) throw new Error("That code is wrong or has expired")
+    sent.used = true
+    let account = accountFor(address)
+    if (!account) {
+      account = newAccount(address, password, nowIso())
+      accounts().push(account)
+    } else {
+      const fresh = newAccount(address, password, nowIso())
+      account.salt = fresh.salt
+      account.hash = fresh.hash
+    }
+    // The code proves the email: a staff invite or a driver a firm added is linked now.
+    account.proven = true
+    if (portal === "driver") driverFor(account)
+    logSignIn("password_reset", address, portal)
+    commit(["admins", "drivers", "riders"])
+  },
+  async getSignupFirms() {
+    await delay()
+    return clone(store().firms.filter((firm) => firm.status === "active").map(({ id, name, type }) => ({ id, name, type })).sort((a, b) => Number(a.type === "flyt_direct") - Number(b.type === "flyt_direct") || a.name.localeCompare(b.name)))
+  },
+  async getSignInHistory() {
+    await delay()
+    return clone(store().signInHistory ?? [])
   },
 
   async signInRider({ phone, name, consent, joinCode }) {
@@ -726,6 +928,9 @@ export const mockSource: DataSource = {
     const phone = normalizePhone(input.phone)
     if (!phone) throw new Error("Enter a valid Rwandan mobile number")
     if (s.drivers.some((driver) => normalizePhone(driver.phone) === phone)) throw new Error("A driver with this phone number already exists")
+    const email = input.email?.trim().toLowerCase() || undefined
+    if (email && !EMAIL_RE.test(email)) throw new Error("Enter a valid email address")
+    if (email && s.drivers.some((driver) => driver.email?.toLowerCase() === email)) throw new Error("A driver with this email already exists")
     findFirm(input.firmId)
     if (input.carId) {
       const car = s.cars.find((item) => item.id === input.carId)
@@ -734,7 +939,7 @@ export const mockSource: DataSource = {
     }
     const id = `driver-${Date.now()}`
     // New drivers start pending until Flyt Operations checks their documents.
-    const driver: Driver = { id, firmId: input.firmId, name, phone, rating: 5, status: "offline", approval: "pending", zone: input.zone, carId: input.carId, documents: buildDocuments(id, "driver", input.documents) }
+    const driver: Driver = { id, firmId: input.firmId, name, phone, email, rating: 5, status: "offline", approval: "pending", zone: input.zone, carId: input.carId, documents: buildDocuments(id, "driver", input.documents) }
     s.drivers.push(driver)
     commit(["drivers"])
     return clone(driver)
@@ -761,6 +966,18 @@ export const mockSource: DataSource = {
   async setDriverApproval(driverId, approval) {
     await delay()
     const driver = findDriver(driverId)
+    // Same rules as Postgres: a firm admin approves or suspends their own firm's drivers; sole drivers (Flyt Ltd)
+    // need a platform admin, a car and the car's documents in order.
+    const by = isBrowser ? actingAdmin() : undefined
+    const sole = store().firms.find((firm) => firm.id === driver.firmId)?.type === "flyt_direct"
+    if (by && by.role !== "platform_admin" && (by.role !== "firm_admin" || by.firmId !== driver.firmId || (sole && approval === "approved")))
+      throw new Error(sole ? "Only platform admins can do this" : "You can only manage your own firm")
+    if (approval === "approved" && sole) {
+      const car = store().cars.find((item) => item.id === driver.carId)
+      if (!car) throw new Error("Add the driver's car before approval")
+      if (driver.documents.some((doc) => documentBlocks(doc))) throw new Error("Expired, missing or rejected documents must be fixed before approval")
+      if (car.documents.some((doc) => documentBlocks(doc))) throw new Error("The car's documents must be in order before approval")
+    }
     if (approval === "suspended" && driver.status === "on_trip") {
       // Never stop a trip midway: the suspension takes effect when the current trip ends.
       driver.suspendAfterTrip = true
@@ -1501,6 +1718,12 @@ export const mockSource: DataSource = {
       if (!phone) throw new Error("Enter a valid Rwandan mobile number")
       if (s.drivers.some((item) => item.id !== driverId && normalizePhone(item.phone) === phone)) throw new Error("A driver with this phone number already exists")
     }
+    const email = update.email !== undefined ? update.email.trim().toLowerCase() || undefined : driver.email
+    if (update.email !== undefined) {
+      if (accounts().some((account) => account.driverId === driverId) && email !== driver.email?.toLowerCase()) throw new Error("The driver changes their own sign-in email")
+      if (email && !EMAIL_RE.test(email)) throw new Error("Enter a valid email address")
+      if (email && s.drivers.some((item) => item.id !== driverId && item.email?.toLowerCase() === email)) throw new Error("A driver with this email already exists")
+    }
     if (update.zone !== undefined && !s.places.some((place) => place.id === update.zone)) throw new Error("Pick a place")
     if (update.carId) {
       const car = s.cars.find((item) => item.id === update.carId)
@@ -1510,6 +1733,7 @@ export const mockSource: DataSource = {
     if ("carId" in update && driver.status === "on_trip" && (update.carId ?? undefined) !== driver.carId) throw new Error("Change the car after the current trip")
     if (update.name !== undefined) driver.name = update.name.trim()
     if (phone) driver.phone = phone
+    driver.email = email
     if (update.zone !== undefined) driver.zone = update.zone
     if ("carId" in update) driver.carId = update.carId ?? undefined
     commit(["drivers", "cars", "audit"])
@@ -1879,7 +2103,7 @@ function pseudonym(kind: string, id: string | undefined) {
 }
 
 // Wrap every write so its changes are logged, like the Postgres triggers. Reads and sign-in are not wrapped.
-const notAudited = new Set(["subscribe", "resetLocalData", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition"])
+const notAudited = new Set(["subscribe", "resetLocalData", "setPushSettings", "requestSignInCode", "requestAdminCode", "verifyAdminCode", "enrolAuthenticator", "verifyAuthenticator", "signOut", "reportPosition", "signInCustomer", "signInDriverByEmail", "signInStaff", "requestPasswordCode", "setPasswordWithCode"])
 for (const name of Object.keys(mockSource) as (keyof DataSource)[]) {
   const original = mockSource[name]
   if (typeof original !== "function" || name.startsWith("get") || notAudited.has(name)) continue

@@ -4,6 +4,7 @@ import { fareSplit, quoteFare } from "./pricing"
 import { addDays, kigaliDay, kigaliMonth, previousMonth } from "./time"
 import { defaultSettings } from "./additions"
 import { defaultPlaceData } from "./places"
+import { addSignInData, type SignInData } from "./local-accounts"
 import type {
   DriverPosition,
   FlytEvent,
@@ -48,7 +49,7 @@ import type {
 // Dates are relative to the moment the seed is built, so the demo always looks current.
 // Every fare comes from the fare engine; tests/seed.test.ts checks this.
 
-export interface MockDb {
+export interface MockDb extends SignInData {
   version: number
   seededAt: string
   pilotStart: string
@@ -100,7 +101,7 @@ export function seedPin(tripId: string) {
   return String(hash).padStart(4, "0")
 }
 
-export const SEED_VERSION = 7
+export const SEED_VERSION = 8
 /** Days since the pilot started when the seed is built. Weeks 1 to 4 use Baseline, weeks 5 to 8 use Test. */
 export const PILOT_DAY = 33
 export const TEST_PLAN_FROM_DAY = 28
@@ -406,7 +407,7 @@ export function buildSeed(now: Date = new Date()): MockDb {
     { id: "admin-owner", name: "Lionel Umuhoza", email: "Muhozalionel@gmail.com", role: "platform_admin", active: true },
   ]
 
-  return {
+  const seed: MockDb = {
     version: SEED_VERSION,
     seededAt: now.toISOString(),
     pilotStart,
@@ -439,6 +440,8 @@ export function buildSeed(now: Date = new Date()): MockDb {
     ...defaultPlaceData(),
     audit: [],
   }
+  // Step 3b: Flyt Ltd, one sole driver, and an email and password for every test person.
+  return addSignInData(seed, today, now.toISOString())
 }
 
 function seededAt(now: Date) {

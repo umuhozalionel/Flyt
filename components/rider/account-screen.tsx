@@ -1,6 +1,7 @@
 "use client"
 
 import { ArrowRight, BadgeCheck, FileCheck2, Gift, Globe2, Headphones, LogOut, MapPin, Phone, ShieldCheck, WalletCards } from "lucide-react"
+import { useState } from "react"
 import { ThemeToggle } from "@/components/shared/theme"
 import * as api from "@/lib/api"
 import { SUPPORT_EMAIL } from "@/lib/config"
@@ -12,7 +13,8 @@ import type { Company, Language, Rider } from "@/lib/types"
 export function AccountScreen(props: {
   rider: Rider
   company?: Company
-  onEdit: () => void
+  /** Change the name on the account. */
+  onSaveName: (name: string) => Promise<unknown> | void
   onPlaces: () => void
   onContacts: () => void
   onLanguage: (language: Language) => void
@@ -21,6 +23,8 @@ export function AccountScreen(props: {
 }) {
   const t = useT()
   const { rider, company, toast } = props
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(rider.name)
   const points = useLive(() => api.getRewardPoints(rider.id), ["trips", "extras"], [rider.id])
   const settings = useLive(() => api.getSettings(), ["extras"])
   const rows = [
@@ -46,11 +50,36 @@ export function AccountScreen(props: {
             )}
           </span>
           <span className="text-sm text-muted-foreground">{formatPhone(rider.phone)}</span>
+          {rider.email && <span className="block text-sm text-muted-foreground">{rider.email}</span>}
         </span>
-        <button onClick={props.onEdit} className="ml-auto min-h-11 rounded-lg px-3 py-2 text-sm text-primary">
+        <button
+          onClick={() => {
+            setName(rider.name)
+            setEditing((value) => !value)
+          }}
+          className="ml-auto min-h-11 rounded-lg px-3 py-2 text-sm text-primary"
+        >
           {t("common.edit")}
         </button>
       </div>
+      {editing && (
+        <form
+          className="mt-3 flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!name.trim()) return
+            void Promise.resolve(props.onSaveName(name.trim())).then(() => setEditing(false))
+          }}
+        >
+          <label htmlFor="account-name" className="sr-only">
+            {t("auth.name")}
+          </label>
+          <input id="account-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} className="min-h-11 flex-1 rounded-xl border bg-card px-3 text-sm outline-none" />
+          <button type="submit" className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+            {t("common.save")}
+          </button>
+        </form>
+      )}
       {company && (
         <div className="mt-4 rounded-2xl border bg-card p-4">
           <p className="text-xs uppercase text-muted-foreground">{t("rider.account.companyAccount")}</p>

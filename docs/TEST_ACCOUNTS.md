@@ -1,20 +1,35 @@
 # Test accounts
 
-For testing on your own computer only. These accounts and codes never appear in the app, and none of them exist in a cloud project (the seed is never pushed).
+For testing on your own computer only. These accounts never appear in the app, and none of them exist in a cloud project (the seed is never pushed).
 
-Step 3b (sign-in without SMS) will give every account an email and a password, and add a sole driver, a pending company and an approved company. This page will change then.
+## How to sign in (Step 3b)
 
-## How to sign in
+Everyone signs in with **email and password**. No SMS.
 
-| Where you run Flyt | Customers and drivers | Staff (Ops, company portal) |
-| --- | --- | --- |
-| **Local data** (`npm run dev` or `npm run start:local` with no `.env.local`) | Phone number below, then **any 6 digits** as the code. A customer phone that is not on the list makes a new customer. | Email (or phone) below, then **any 6 digits**. No authenticator step. |
-| **Local Supabase** (`npx supabase start`, `.env.local` from `.env.example`) | Phone number below, then **123456** (from `supabase/config.toml`, local only). | Email below. The code arrives in the local inbox at http://127.0.0.1:54324. Platform admins then link an authenticator app. |
-| **Local Supabase with dev sign-in** (`NEXT_PUBLIC_DEV_SIGNIN=true`) | Email `<id>@flyt.test` (for example `rider-1@flyt.test`, `driver-4@flyt.test`), password `flyt-dev-only` | Same, for example `admin-1@flyt.test` |
+- **Email**: `<id>@flyt.test`, using the Id column below. For example `rider-1@flyt.test`, `driver-4@flyt.test`, `admin-2@flyt.test`.
+- **Password**: `flyt-dev-only` for every test account.
 
-Local data keeps everything in this browser. To start again: sign in to Ops as a platform admin, then **Settings > System > Reset data**.
+| Who | Page |
+| --- | --- |
+| Customers | `/rider/sign-in` (new customers: `/rider/sign-up`) |
+| Drivers | `/driver/sign-in` (new drivers: `/driver/sign-up`) |
+| Staff (Ops and company portal) | `/staff/sign-in` (opening `/ops` or `/company` signed out goes there) |
+
+This works the same with **local data** (`npm run dev` or `npm run start:local` with no `.env.local`) and with **local Supabase** (`npx supabase start`, `.env.local` from `.env.example`).
+
+**First time or forgot password?** gives a 6-digit code by email, then you choose a password. It is how invited staff and drivers a firm added sign in the first time (the code proves the email is theirs).
+- Local data sends no email: the code is shown in the message on screen.
+- Local Supabase: the code is in the local inbox at http://127.0.0.1:54324.
+
+**Platform admins** (admin-1, admin-owner) also need an authenticator app with Supabase: after the password, scan the QR code once, then type its code. Local data has no authenticator step.
+
+**Lionel's own row** (admin-owner, Muhozalionel@gmail.com) has no password in the start data: use **First time or forgot password?** with that email.
+
+Local data keeps everything in this browser. To start again: sign in to Ops as a platform admin, then **Settings > System > Reset data**. Local data saved before Step 3b is upgraded in place (nothing is lost; accounts are added).
 
 Local data has no server: offers that run out are only moved on while a Flyt tab is open (Step 6 adds a timer for that).
+
+Company start data (one pending and one approved company) comes with Step 10.
 
 ## Staff
 
@@ -45,6 +60,9 @@ Status is how the start data begins (it follows the seeded trips).
 | Agnes Uwizeye | Imena Mobility Rentals | +250 788 330 119 | approved | online | driver-10 |
 | Robert Kayitare | Imena Mobility Rentals | +250 788 330 120 | approved | offline | driver-11 |
 | Marie Claire Umutesi | Imena Mobility Rentals | +250 788 330 121 | suspended | offline | driver-12 |
+| Innocent Habineza | Flyt Ltd (sole driver, own car RAF 512 N) | +250 788 330 122 | pending (owner's permission missing) | offline | driver-13 |
+
+Sole drivers work under **Flyt Ltd**'s own firm record, which stays pending until Flyt Ltd has its RURA licence. While the `privateOwnerCars` flag is off, Flyt Ltd, driver-13 and car-13 are hidden in Ops and on the driver sign-up page. driver-13 can still sign in and sees "Waiting for approval".
 
 ## Customers
 

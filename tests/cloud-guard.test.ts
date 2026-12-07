@@ -12,10 +12,6 @@ describe("test sign-in code stays local", () => {
   it("passes once the test codes are taken out", () => {
     expect(cloudProblems(withoutTestCodes, {})).toEqual([])
   })
-  it("blocks dev sign-in against a cloud URL, allows it locally", () => {
-    expect(cloudProblems(withoutTestCodes, { NEXT_PUBLIC_DATA_SOURCE: "supabase", NEXT_PUBLIC_DEV_SIGNIN: "true", NEXT_PUBLIC_SUPABASE_URL: "https://abc.supabase.co" })).toHaveLength(1)
-    expect(cloudProblems(withoutTestCodes, { NEXT_PUBLIC_DEV_SIGNIN: "true", NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321" })).toEqual([])
-  })
 })
 
 describe("the app settings check (npm run cloud:check)", () => {

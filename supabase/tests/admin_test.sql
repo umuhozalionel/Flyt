@@ -1,7 +1,7 @@
 -- Phase 9: admin sign-in, authenticator step, team, audit log and Ops management. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(41);
 
 -- Act as a seeded person. aal2 means they passed the authenticator-app step.
 create function pg_temp.act_as(person text, aal text default 'aal2') returns void language plpgsql as $$
@@ -10,10 +10,12 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = person || '@flyt.test'), 'role', 'authenticated', 'aal', aal)::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
-create function pg_temp.act_as_user(uid uuid, aal text default 'aal1') returns void language plpgsql as $$
+-- method: how the session was opened. 'otp' (an email code) proves the email; 'password' alone does not.
+create function pg_temp.act_as_user(uid uuid, aal text default 'aal1', method text default 'otp') returns void language plpgsql as $$
 begin
   perform set_config('role', 'postgres', true);
-  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', aal)::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated', 'aal', aal,
+    'amr', json_build_array(json_build_object('method', method, 'timestamp', 0)))::text, true);
   perform set_config('role', 'authenticated', true);
 end $$;
 create function pg_temp.as_runner() returns void language plpgsql as $$
@@ -46,6 +48,9 @@ select throws_ok($$select invite_admin('X', 'x@example.com', 'platform_admin')$$
 select pg_temp.as_runner();
 insert into auth.users (instance_id, id, aud, role, email, email_confirmed_at, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', 'aaaaaaaa-0000-4000-8000-00000000aaaa', 'authenticated', 'authenticated', 'grace.test@example.com', now(), now(), now());
+select pg_temp.act_as_user('aaaaaaaa-0000-4000-8000-00000000aaaa', 'aal1', 'password');
+select throws_ok($$select * from claim_admin('ops')$$, '42501', 'First time here? Choose "First time or forgot password" to get a code by email.',
+  'a password alone (anyone can sign up with any email) never links an invite');
 select pg_temp.act_as_user('aaaaaaaa-0000-4000-8000-00000000aaaa');
 select is((select array_agg(role::text) from claim_admin('ops')), array['firm_admin'], 'first sign-in with the email code links the invited row');
 select is((select count(*)::int from drivers where firm_id <> 'firm-2'), 0, 'the new firm admin sees only their firm');

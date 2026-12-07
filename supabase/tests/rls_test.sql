@@ -1,7 +1,7 @@
 -- Row level security: each role sees only its own rows. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(66);
 
 -- Act as a seeded person (rider-1, driver-3, admin-2...): their auth user from seed.sql.
 create function pg_temp.act_as(person text) returns void language plpgsql as $$
@@ -60,7 +60,8 @@ select is((select count(*)::int from company_invoices), 0, 'firm admin sees no c
 select is((select count(*)::int from admins), 1, 'firm admin sees only themself on the team');
 select lives_ok($$select set_driver_approval('driver-2', 'suspended')$$, 'firm admin can suspend their own driver');
 select is((select approval::text from drivers where id = 'driver-2'), 'suspended', 'the suspension took effect');
-select throws_ok($$select set_driver_approval('driver-2', 'approved')$$, '42501', null, 'firm admin cannot approve a driver');
+select lives_ok($$select set_driver_approval('driver-2', 'approved')$$, 'firm admin can approve their own driver (Step 3b)');
+select throws_ok($$select set_driver_approval('driver-8', 'approved')$$, '42501', null, 'firm admin cannot approve another firm''s driver');
 select throws_ok($$select set_driver_approval('driver-8', 'suspended')$$, '42501', null, 'firm admin cannot suspend another firm''s driver');
 select lives_ok($$select set_driver_approval('driver-5', 'suspended')$$, 'suspending a driver on a trip is accepted');
 select is((select approval::text || '/' || suspend_after_trip from drivers where id = 'driver-5'), 'approved/true', 'a driver on a trip is suspended when the trip ends');

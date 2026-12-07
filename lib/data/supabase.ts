@@ -1,5 +1,5 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js"
-import { devSignIn as devSignInEnabled, isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
+import { isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
 import type { Database } from "../database.types"
 import { normalizePhone } from "../format"
 import { defaultSettings } from "../additions"
@@ -40,7 +40,7 @@ import type {
   TipDetails,
   Trip,
 } from "../types"
-import type { DataSource, Topic } from "./types"
+import type { AuthPortal, DataSource, SignInEvent, SignInEventType, SignupFirm, StaffSignIn, Topic } from "./types"
 
 // Supabase data source. Every write is an RPC function in Postgres (supabase/migrations), which checks who is
 // calling, works out fares, fees and invoice totals, and allows only the agreed status moves. RLS limits every read.
@@ -180,6 +180,69 @@ async function loadSettings(): Promise<AppSettings> {
   return settings
 }
 
+// ── Step 3b: email and password sign-in ───────────────────────────────────────────────────────
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+const cleanEmail = (email: string) => {
+  const address = email.trim().toLowerCase()
+  if (!EMAIL.test(address)) throw new Error("Enter a valid email address")
+  return address
+}
+function checkPassword(password: string) {
+  if (password.length < 8) throw new Error("Use at least 8 characters for your password")
+}
+/** Supabase Auth messages, in Flyt's plain words. */
+function authMessage(message: string) {
+  if (/invalid login credentials/i.test(message)) return "Wrong email or password"
+  if (/email not confirmed/i.test(message)) return "Confirm your email first: open the email we sent you, then sign in"
+  if (/already registered|already been registered|already exists/i.test(message)) return "An account with this email already exists. Sign in instead"
+  if (/password should be|password is too short|weak password/i.test(message)) return "Use at least 8 characters for your password"
+  if (/rate limit|too many|security purposes/i.test(message)) return "Too many tries. Wait a few minutes and try again"
+  if (/expired|invalid/i.test(message) && /token|otp|code/i.test(message)) return "That code is wrong or has expired"
+  if (/signups not allowed/i.test(message)) return "No account with this email. Sign up first"
+  return message
+}
+/** Sign-in history (Postgres limits and cleans it). Never blocks signing in. */
+async function logAuth(event: SignInEventType, email: string, portal: AuthPortal) {
+  const agent = typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300)
+  await rpc("log_auth_event", { p_event: event, p_email: email, p_portal: portal, p_agent: agent }).catch(() => undefined)
+}
+async function passwordSignIn(email: string, password: string, portal: AuthPortal) {
+  const address = cleanEmail(email)
+  if (!password) throw new Error("Enter your password")
+  const { error } = await db().auth.signInWithPassword({ email: address, password })
+  if (error) {
+    await logAuth("failed_sign_in", address, portal)
+    throw new Error(authMessage(error.message))
+  }
+  return address
+}
+/** Make the login, or (an existing login with the right password) sign in to it. False: "confirm your email" is on. */
+async function signUpOrIn(email: string, password: string, portal: AuthPortal, data: Record<string, unknown>) {
+  const address = cleanEmail(email)
+  checkPassword(password)
+  const { data: made, error } = await db().auth.signUp({ email: address, password, options: { data } })
+  if (error) {
+    if (!/already registered|already been registered|already exists/i.test(error.message)) throw new Error(authMessage(error.message))
+    await passwordSignIn(address, password, portal)
+    return true
+  }
+  // With "confirm your email" on, Supabase makes the login but gives no session until the email link is opened.
+  return !!made.session
+}
+async function staffRoles(): Promise<StaffSignIn> {
+  const [status, mine] = await Promise.all([rpc<{ needsMfa: boolean }>("my_admin_status"), db().auth.getSession()])
+  const id = mine.data.session?.user.id
+  const rows = id ? await select<AdminUser & { authUserId?: string }>("admins", { auth_user_id: id }) : []
+  const active = rows.filter((admin) => admin.active !== false).map((admin) => ({ id: admin.id, name: admin.name, phone: admin.phone, email: admin.email, role: admin.role, firmId: admin.firmId, companyId: admin.companyId, active: admin.active }))
+  return { ops: active.filter((admin) => admin.role !== "company_admin"), company: active.filter((admin) => admin.role === "company_admin"), needsMfa: !!status?.needsMfa }
+}
+async function claimStaff() {
+  for (const portal of ["ops", "company"]) await rpc("claim_admin", { p_portal: portal }).catch(() => undefined)
+}
+async function loadDriver(id: string, fallback: Driver): Promise<Driver> {
+  return (await loadDrivers()).find((driver) => driver.id === id) ?? { ...fallback, documents: [] }
+}
+
 export const supabaseSource: DataSource = {
   subscribe(topics, callback) {
     ensureRealtime()
@@ -262,20 +325,120 @@ export const supabaseSource: DataSource = {
     const mine = await select<AdminUser & { authUserId?: string }>("admins", { auth_user_id: data.session!.user.id })
     return mine.filter((admin) => roles.includes(admin.role) && admin.active !== false).map((admin) => ({ id: admin.id, name: admin.name, phone: admin.phone, email: admin.email, role: admin.role, firmId: admin.firmId, companyId: admin.companyId, active: admin.active }))
   },
-  async devSignIn(email, password) {
-    if (!devSignInEnabled) throw new Error("Dev sign-in is off")
-    const { error } = await db().auth.signInWithPassword({ email, password })
-    fail(error)
-  },
   async signOut() {
+    const { data } = await db().auth.getSession()
+    if (data.session?.user.email) await logAuth("sign_out", data.session.user.email, "customer")
     await db().auth.signOut()
     notify(["riders", "drivers", "admins"])
   },
 
+  // ── Step 3b: email and password ──
+  async signUpCustomer(input) {
+    if (!input.name.trim()) throw new Error("Enter your name")
+    if (!normalizePhone(input.phone)) throw new Error("Enter a valid Rwandan mobile number")
+    if (!input.consent) throw new Error("Accept the Terms and Privacy Policy to continue")
+    const signedIn = await signUpOrIn(input.email, input.password, "customer", { name: input.name.trim(), phone: input.phone, consent: true })
+    if (!signedIn) return { status: "check_email" }
+    const rider = await write(["riders"], async () => one<Rider>(await rpc("register_rider", { p_name: input.name.trim(), p_phone: input.phone, p_consent: true })))
+    await logAuth("sign_in", input.email, "customer")
+    return { status: "signed_in", account: rider }
+  },
+  async signInCustomer(email, password) {
+    const address = await passwordSignIn(email, password, "customer")
+    // First sign-in after confirming the email: the account is made from what was given at sign-up.
+    const rider = await write(["riders"], async () => one<Rider>(await rpc("register_rider")))
+    await logAuth("sign_in", address, "customer")
+    return rider
+  },
+  async signUpDriver(input) {
+    if (!input.firmId) throw new Error("Choose how you drive")
+    if (!input.name.trim()) throw new Error("Enter your name")
+    if (!normalizePhone(input.phone)) throw new Error("Enter a valid Rwandan mobile number")
+    if (!input.consent) throw new Error("Accept the Terms and Privacy Policy to continue")
+    const signedIn = await signUpOrIn(input.email, input.password, "driver", { name: input.name.trim(), phone: input.phone, consent: true, firmId: input.firmId })
+    if (!signedIn) return { status: "check_email" }
+    const row = await write(["drivers"], async () => one<Driver>(await rpc("register_driver", { p_firm: input.firmId, p_name: input.name.trim(), p_phone: input.phone, p_consent: true })))
+    await logAuth("sign_in", input.email, "driver")
+    return { status: "signed_in", account: await loadDriver(row.id, row) }
+  },
+  async signInDriverByEmail(email, password) {
+    const address = await passwordSignIn(email, password, "driver")
+    let row: Driver
+    try {
+      row = one<Driver>(await rpc("claim_driver"))
+    } catch (error) {
+      // Signed up while "confirm your email" was on: make the driver account from the sign-up details now.
+      const meta = (await db().auth.getUser()).data.user?.user_metadata ?? {}
+      if (!(error instanceof Error && /no driver account/i.test(error.message)) || !meta.firmId) throw error
+      row = one<Driver>(await rpc("register_driver", { p_firm: meta.firmId, p_name: meta.name, p_phone: meta.phone, p_consent: !!meta.consent }))
+    }
+    await logAuth("sign_in", address, "driver")
+    notify(["drivers"])
+    return loadDriver(row.id, row)
+  },
+  async signInStaff(email, password) {
+    const address = await passwordSignIn(email, password, "staff")
+    // Links nothing new unless the email was proven; reports "no access" clearly.
+    let ops: unknown, company: unknown
+    try {
+      ops = await rpc("claim_admin", { p_portal: "ops" })
+    } catch (error) {
+      ops = error
+    }
+    try {
+      company = await rpc("claim_admin", { p_portal: "company" })
+    } catch (error) {
+      company = error
+    }
+    const roles = await staffRoles()
+    if (!roles.ops.length && !roles.company.length) {
+      await logAuth("failed_sign_in", address, "staff")
+      await db().auth.signOut()
+      throw ops instanceof Error ? ops : company instanceof Error ? company : new Error("This email has no access here. Ask a Flyt platform admin to add you.")
+    }
+    await logAuth("sign_in", address, "staff")
+    notify(allTopics)
+    return roles
+  },
+  async getStaffSignIn() {
+    const { data } = await db().auth.getSession()
+    if (!data.session) return { ops: [], company: [], needsMfa: false }
+    return staffRoles()
+  },
+  async requestPasswordCode(email, portal) {
+    const address = cleanEmail(email)
+    // Staff and firm-made drivers may have no login yet: the code makes one. Customers sign up instead.
+    const { error } = await db().auth.signInWithOtp({ email: address, options: { shouldCreateUser: portal !== "customer" } })
+    if (error) throw new Error(authMessage(error.message))
+    await logAuth("reset_requested", address, portal)
+    return { sent: true, note: isLocalSupabase ? "Local Supabase: the code is in the local inbox at http://127.0.0.1:54324" : undefined }
+  },
+  async setPasswordWithCode({ email, code, password, portal }) {
+    const address = cleanEmail(email)
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from the email")
+    checkPassword(password)
+    const { error } = await db().auth.verifyOtp({ email: address, token: code, type: "email" })
+    if (error) throw new Error(authMessage(error.message))
+    const { error: passwordError } = await db().auth.updateUser({ password })
+    if (passwordError && !/same.*password|different from the old/i.test(passwordError.message)) throw new Error(authMessage(passwordError.message))
+    // The email is proven in this session: link a staff invite or a driver a firm added.
+    if (portal === "staff") await claimStaff()
+    if (portal === "driver") await rpc("claim_driver").catch(() => undefined)
+    await logAuth("password_reset", address, portal)
+  },
+  async getSignupFirms() {
+    return camelAll<SignupFirm>(await rpc<Row[]>("signup_firms"))
+  },
+  async getSignInHistory() {
+    const { data, error } = await db().from("sign_in_history").select("*").order("at", { ascending: false }).limit(500)
+    fail(error)
+    return camelAll<SignInEvent & { id: number }>(data as Row[]).map((row) => ({ ...row, id: String(row.id) }))
+  },
+
   // ── Riders ──
-  async signInRider({ phone, code, name, consent, joinCode }) {
+  async signInRider({ phone, code, name, consent }) {
     await sessionPhone(phone, code)
-    return write(["riders"], async () => one<Rider>(await rpc("register_rider", { p_name: name ?? null, p_consent: consent, p_join_code: joinCode ?? null })))
+    return write(["riders"], async () => one<Rider>(await rpc("register_rider", { p_name: name ?? null, p_phone: phone, p_consent: consent })))
   },
   updateRider: (_riderId, update) =>
     write(["riders"], async () => one<Rider>(await rpc("update_rider_profile", { p_name: update.name ?? null, p_language: update.language ?? null, p_saved_places: update.savedPlaces ?? null, p_emergency_contacts: update.emergencyContacts ?? null }))),

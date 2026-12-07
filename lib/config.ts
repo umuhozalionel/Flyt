@@ -3,6 +3,8 @@ export const featureFlags = {
   publicSharedRides: false,
   privateOwnerCars: false,
   cardPayments: false,
+  // Step 3b: sign-in by phone and SMS code. Off: there is no SMS provider; everyone signs in with email and password.
+  phoneSignIn: false,
   // Phase 13: AI features (lib/ai). Off until Lionel picks a provider; each suggestion still needs a person's click.
   aiOpsCopilot: false,
   aiDocAssist: false,
@@ -19,11 +21,6 @@ export const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
 export const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""
 /** True for the Supabase started on this computer by the CLI. */
 export const isLocalSupabase = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(supabaseUrl)
-/**
- * Dev-only email and password sign-in for seeded people. Off by default (NEXT_PUBLIC_DEV_SIGNIN=false), and it can
- * only switch on against a local Supabase, so it can never be on in production.
- */
-export const devSignIn = dataSource === "supabase" && process.env.NEXT_PUBLIC_DEV_SIGNIN === "true" && isLocalSupabase
 
 /**
  * The number the SOS screen offers to call (NEXT_PUBLIC_EMERGENCY_NUMBER). Empty until it is set: SOS then offers only

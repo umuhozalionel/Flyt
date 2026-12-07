@@ -1,7 +1,8 @@
 "use client"
 
+// Phone and SMS code sign-in, kept for later behind featureFlags.phoneSignIn (off). Not shown while the flag is off.
+
 import { useState } from "react"
-import { DevSignIn } from "@/components/shared/dev-sign-in"
 import { sendCode } from "@/components/rider/sign-in-screen"
 import { Button } from "@/components/ui/button"
 import { normalizePhone } from "@/lib/format"
@@ -40,7 +41,6 @@ export function DriverSignIn({ busy, onSubmit, toast }: { busy: boolean; onSubmi
         {busy ? t("common.saving") : t("driver.signin.continue")}
       </Button>
     </form>
-    <DevSignIn toast={toast} onSignedIn={() => onSubmit("", "")} />
     </div>
   )
 }

@@ -2,7 +2,6 @@
 const polish = {
   "rider.home.whereGoing": "Where to?",
   "rider.home.signedOutNote": "See cars near you and the fixed price first. You sign in with your phone only when you book.",
-  "rider.signin.toBook": "Sign in with your phone to book. Your ride choice is kept.",
   "rider.book.signInNote": "Next you sign in with your phone, then you confirm.",
   "rider.sheet.home": "Where to?",
   "rider.sheet.book": "Book a ride",

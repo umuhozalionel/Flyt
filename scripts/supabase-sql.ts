@@ -1,5 +1,6 @@
 import { buildSeed, type MockDb } from "../lib/mock-data"
 import { defaultPlaceData } from "../lib/places"
+import { LOCAL_TEST_PASSWORD } from "../lib/local-accounts"
 
 // SQL generated from the app's own data, so Supabase and the mock demo start from the same rows.
 // tests/supabase-sync.test.ts checks the committed files match; run it with UPDATE_SQL=1 to rewrite them.
@@ -30,8 +31,8 @@ export function placesSql() {
 
 /** The fixed moment the seed is built from. Every time in seed.sql is written relative to it, so the demo always looks current. */
 export const SEED_REFERENCE = new Date("2026-11-19T08:00:00Z")
-/** Password for the local dev email sign-in only (NEXT_PUBLIC_DEV_SIGNIN=true against a local Supabase). Never used in production. */
-export const DEV_PASSWORD = "flyt-dev-only"
+/** Password of every local test account (docs/TEST_ACCOUNTS.md). Local Supabase only: the seed never reaches a cloud project. */
+export const DEV_PASSWORD = LOCAL_TEST_PASSWORD
 export const devEmail = (id: string) => `${id}@flyt.test`
 /** SMS code for every seeded phone in local Supabase ([auth.sms.test_otp] in supabase/config.toml). */
 export const TEST_OTP = "123456"
@@ -65,8 +66,8 @@ export function seedSql(seed: MockDb = buildSeed(SEED_REFERENCE)) {
   out.push(`-- Local demo data for Supabase, generated from lib/mock-data.ts (scripts/supabase-sql.ts). Loaded by supabase db reset.
 -- Names, phone numbers, TINs, licence numbers and merchant codes are made up.
 -- Times are relative to midnight in Kigali today, and dates to today, so the demo always looks current.
--- Local sign-in: SMS code ${TEST_OTP} for every seeded phone (config.toml), or the dev email sign-in
--- (<id>@flyt.test, password in scripts/supabase-sql.ts) when NEXT_PUBLIC_DEV_SIGNIN=true. Both are local only.
+-- Local sign-in: email <id>@flyt.test and the test password (lib/local-accounts.ts, docs/TEST_ACCOUNTS.md).
+-- Local only: the seed never reaches a cloud project.
 
 create function pg_temp.at(minutes integer) returns timestamptz language sql stable as $$
   select (date_trunc('day', now() at time zone 'Africa/Kigali') at time zone 'Africa/Kigali') + minutes * interval '1 minute'
@@ -77,11 +78,12 @@ $$;
 `)
   out.push(rows("pricing_plans", ["name", "first_km", "per_km", "shared_seat_percent", "is_active"], seed.pricing.plans.map((plan) => [v(plan.name), v(plan.firstKm), v(plan.perKm), v(plan.sharedSeatPercent), v(plan.isActive)])))
   out.push(rows("airport_zones", ["place_id", "price"], seed.pricing.airportZones.map((zone) => [v(zone.placeId), v(zone.price)])))
-  out.push(rows("firms", ["id", "name", "type", "rura_licence_no", "licence_expiry", "tin", "momo_merchant_code", "airtel_merchant_code", "fee_percent", "hourly_rate", "daily_rate", "status"], seed.firms.map((firm) => [v(firm.id), v(firm.name), v(firm.type), v(firm.ruraLicenceNo), day(firm.licenceExpiry), v(firm.tin), v(firm.momoMerchantCode), v(firm.airtelMerchantCode), v(firm.feePercent), v(firm.hourlyRate), v(firm.dailyRate), v(firm.status)])))
+  out.push(rows("firms", ["id", "name", "type", "rura_licence_no", "licence_expiry", "tin", "momo_merchant_code", "airtel_merchant_code", "fee_percent", "hourly_rate", "daily_rate", "status"], seed.firms.filter((firm) => firm.id !== "flyt-ltd").map((firm) => [v(firm.id), v(firm.name), v(firm.type), v(firm.ruraLicenceNo), day(firm.licenceExpiry), v(firm.tin), v(firm.momoMerchantCode), v(firm.airtelMerchantCode), v(firm.feePercent), v(firm.hourlyRate), v(firm.dailyRate), v(firm.status)])))
   out.push(rows("companies", ["id", "name", "contact_name", "phone", "staff_count", "status", "join_code"], seed.companies.map((company) => [v(company.id), v(company.name), v(company.contactName), v(company.phone), v(company.staffCount), v(company.status), v(company.joinCode)])))
-  out.push(rows("riders", ["id", "name", "phone", "language", "company_id", "saved_places", "emergency_contacts", "consent_at", "created_at"], seed.riders.map((rider) => [v(rider.id), v(rider.name), v(rider.phone), v(rider.language), v(rider.companyId), j(rider.savedPlaces), j(rider.emergencyContacts), at(rider.consentAt), at(rider.createdAt)])))
+  // Flyt Ltd's firm record (sole drivers) comes from migration 20261207000200, not the seed.
+  out.push(rows("riders", ["id", "name", "phone", "email", "language", "company_id", "saved_places", "emergency_contacts", "consent_at", "created_at"], seed.riders.map((rider) => [v(rider.id), v(rider.name), v(rider.phone), v(rider.email), v(rider.language), v(rider.companyId), j(rider.savedPlaces), j(rider.emergencyContacts), at(rider.consentAt), at(rider.createdAt)])))
   out.push(rows("cars", ["id", "firm_id", "plate", "make", "model", "colour", "year", "seats", "power", "availability", "zone"], seed.cars.map((car) => [v(car.id), v(car.firmId), v(car.plate), v(car.make), v(car.model), v(car.colour), v(car.year), v(car.seats), v(car.power), v(car.availability), v(car.zone)])))
-  out.push(rows("drivers", ["id", "firm_id", "name", "phone", "rating", "status", "approval", "zone", "car_id", "suspend_after_trip"], seed.drivers.map((driver) => [v(driver.id), v(driver.firmId), v(driver.name), v(driver.phone), v(driver.rating), v(driver.status), v(driver.approval), v(driver.zone), v(driver.carId), v(!!driver.suspendAfterTrip)])))
+  out.push(rows("drivers", ["id", "firm_id", "name", "phone", "email", "rating", "status", "approval", "zone", "car_id", "suspend_after_trip"], seed.drivers.map((driver) => [v(driver.id), v(driver.firmId), v(driver.name), v(driver.phone), v(driver.email), v(driver.rating), v(driver.status), v(driver.approval), v(driver.zone), v(driver.carId), v(!!driver.suspendAfterTrip)])))
   const docs = [...seed.drivers.flatMap((driver) => driver.documents.map((doc) => ({ doc, driver: driver.id, car: undefined as string | undefined }))), ...seed.cars.flatMap((car) => car.documents.map((doc) => ({ doc, driver: undefined as string | undefined, car: car.id })))]
   out.push(rows("documents", ["id", "driver_id", "car_id", "type", "expiry_date", "review", "reject_reason"], docs.map(({ doc, driver, car }) => [v(doc.id), v(driver), v(car), v(doc.type), day(doc.expiryDate), v(doc.review), v(doc.rejectReason)])))
   out.push(rows("commute_routes", ["id", "company_id", "name", "stops", "departure_times", "seats_per_car", "rider_ids"], seed.commuteRoutes.map((route) => [v(route.id), v(route.companyId), v(route.name), v(route.stops), v(route.departureTimes), v(route.seatsPerCar), v(route.riderIds)])))

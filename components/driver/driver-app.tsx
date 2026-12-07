@@ -2,6 +2,7 @@
 
 import { FileText, Home, ListChecks, UserRound, Wallet, WifiOff } from "lucide-react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Logo } from "@/components/shared/logo"
 import { MapSheet } from "@/components/shared/map-sheet"
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
 import { driverEarnings } from "@/lib/driver"
+import { featureFlags } from "@/lib/config"
 import { useT } from "@/lib/i18n"
 import { unlockOfferSound } from "@/lib/push"
 import { carPosition, placeLngLat } from "@/lib/map"
@@ -48,7 +50,7 @@ export default function DriverApp() {
   const [busy, setBusy] = useState(false)
   const [sheetHeight, setSheetHeight] = useState(0)
 
-  const me = useLive(() => (driverId ? api.getDrivers().then((rows) => rows.find((row) => row.id === driverId)) : Promise.resolve(undefined)), ["drivers"], [driverId])
+  const me = useLive(() => (driverId ? api.getOwnDriver(driverId) : Promise.resolve(undefined)), ["drivers"], [driverId])
   const trips = useLive(() => (driverId ? api.getDriverTrips(driverId) : Promise.resolve([])), ["trips"], [driverId])
   const offers = useLive(() => (driverId ? api.getOffers(driverId) : Promise.resolve([])), ["offers", "trips"], [driverId])
   const firms = useLive(api.getFirms, ["firms"])
@@ -103,6 +105,12 @@ export default function DriverApp() {
   const openTrip = (trip: Trip) => setAfterTripId(trip.id)
 
   const signedOut = !driverId || (me.data === undefined && !me.loading)
+  // Drivers sign in with email and password on /driver/sign-in (phone sign-in only while its flag is on).
+  const router = useRouter()
+  const toSignIn = signedOut && !featureFlags.phoneSignIn
+  useEffect(() => {
+    if (toSignIn) router.replace("/driver/sign-in")
+  }, [toSignIn, router])
   const showOffer = !!offer && secondsLeft > 0 && current && current.trip.id === offer.tripId && driver
   const showTrip = !showOffer && liveTrip && current?.trip.id === liveTrip.id
   const showAfter = !showOffer && !showTrip && afterTripId && current?.trip.id === afterTripId
@@ -127,7 +135,7 @@ export default function DriverApp() {
           </div>
         )}
 
-        {signedOut ? (
+        {signedOut && featureFlags.phoneSignIn ? (
           <DriverSignIn busy={busy} onSubmit={(phone, code) => void signIn(phone, code)} toast={toast} />
         ) : !driver ? (
           <div className="flex flex-col gap-3 px-5 pt-6" aria-busy>
@@ -170,6 +178,15 @@ export default function DriverApp() {
                 <div className="absolute inset-x-3 top-3 z-[5] flex flex-col gap-2">
                   <PresenceButton driver={driver} busy={busy} onToggle={(next) => void run(() => api.setDriverPresence(driver.id, next ? "online" : "offline"), () => toast(next ? t("driver.home.nowOnline") : t("driver.home.nowOffline")))} />
                   <GpsBanner state={gps.state} />
+                  {driver.approval === "pending" && (
+                    <div role="status" className="rounded-2xl border bg-background/95 p-4 shadow-sm backdrop-blur">
+                      <p className="font-semibold">{t("auth.driver.pendingTitle")}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{t("auth.driver.pendingDetail", { firm: firm?.name ?? t("auth.staff.ops") })}</p>
+                      <button type="button" onClick={() => setTab("documents")} className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground">
+                        <FileText className="size-4" aria-hidden /> {t("auth.driver.pendingDocs")}
+                      </button>
+                    </div>
+                  )}
                 </div>
                 <MapSheet label={t("driver.nav.home")} maxShare={0.6} onHeight={setSheetHeight}>
                   <DriverHome driver={driver} firm={firm} earnings={earnings} toConfirm={toConfirm} onDocuments={() => setTab("documents")} onOpenTrip={openTrip} />

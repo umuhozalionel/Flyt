@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { ArrowLeft, Clock3, Home, UserRound, WifiOff } from "lucide-react"
 import { AnimatePresence, motion } from "motion/react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Logo } from "@/components/shared/logo"
 import { MapSheet } from "@/components/shared/map-sheet"
@@ -10,7 +11,7 @@ import { NotificationBell } from "@/components/shared/notification-center"
 import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
-import { dataSource } from "@/lib/config"
+import { dataSource, featureFlags } from "@/lib/config"
 import { initials } from "@/lib/format"
 import { haptic } from "@/lib/haptics"
 import { nearestPlace } from "@/lib/map"
@@ -19,6 +20,7 @@ import { useLanguage, useT, type TranslationKey } from "@/lib/i18n"
 import { firmsOffering, quoteFare } from "@/lib/pricing"
 import { activeStatuses, cancelledStatuses } from "@/lib/trip-rules"
 import { useLive, useOnline } from "@/lib/use-live"
+import { useMounted } from "@/lib/use-mounted"
 import { useStored } from "@/lib/use-stored"
 import type { Language, Trip, TripType } from "@/lib/types"
 import { AccountScreen } from "./account-screen"
@@ -38,6 +40,9 @@ import { TripsScreen } from "./trips-screen"
 import type { BookingDraft, Screen } from "./types"
 
 const RIDER_KEY = "flyt-rider-id"
+/** The booking being made when sign-in was asked for. Kept for this tab only, then given back after sign-in. */
+const DRAFT_KEY = "flyt-booking-draft"
+const resumable: Screen[] = ["book", "trips", "account", "places", "contacts", "home"]
 
 function errorText(error: unknown, fallback: string) {
   return error instanceof Error && error.message ? error.message : fallback
@@ -75,6 +80,36 @@ export default function RiderApp() {
   const [sheetHeight, setSheetHeight] = useState(0)
   const location = useLocation()
   const pickupFromLocation = useRef(false)
+  const router = useRouter()
+  const params = useSearchParams()
+
+  // Back from /rider/sign-in: open the screen they were going to, with the booking they had started.
+  // Read once in the browser, during render (like the trip reopening below), then the address is cleaned.
+  const mounted = useMounted()
+  const [resumeChecked, setResumeChecked] = useState(false)
+  if (mounted && !resumeChecked) {
+    setResumeChecked(true)
+    // From the router, not window.location: right after sign-in the address bar may not have changed yet.
+    const resume = params.get("resume") as Screen | null
+    if (resume && resumable.includes(resume)) {
+      try {
+        const saved = window.sessionStorage.getItem(DRAFT_KEY)
+        if (saved) setDraftState((current) => ({ ...current, ...(JSON.parse(saved) as Partial<BookingDraft>) }))
+      } catch {
+        // Storage blocked: start the booking again.
+      }
+      setScreen(resume)
+    }
+  }
+  useEffect(() => {
+    if (!resumeChecked || !params.get("resume")) return
+    try {
+      window.sessionStorage.removeItem(DRAFT_KEY)
+    } catch {
+      // Storage blocked: nothing kept.
+    }
+    router.replace("/rider")
+  }, [resumeChecked, params, router])
 
   // Airport is only offered when one end is the airport; moving both ends away falls back to Private.
   const setDraft = useCallback(
@@ -123,7 +158,7 @@ export default function RiderApp() {
   }
   // Map first: a signed-out rider sees the map and the booking form. Sign-in is asked for only when they book.
   const signedOut = !riderId || (!riderData.loading && !rider)
-  if (signedOut && !openScreens.includes(shown)) shown = "signin"
+  if (signedOut && !openScreens.includes(shown)) shown = featureFlags.phoneSignIn ? "signin" : "home"
 
   // Once the rider shares their location, the pickup starts at the nearest of our places (they can change it).
   useEffect(() => {
@@ -151,11 +186,26 @@ export default function RiderApp() {
     return result
   }, [pricing.data, firms.data, company, draft.pickup, draft.dropoff, draft.hireQuantity, t])
 
+  /** Sign in on /rider/sign-in, then come back to this screen (and the booking started, if any). */
+  function toSignIn(then: Screen) {
+    if (featureFlags.phoneSignIn) {
+      setAfterSignIn(then)
+      setScreen("signin")
+      return
+    }
+    try {
+      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+    } catch {
+      // Storage blocked: the booking starts again after sign-in.
+    }
+    router.push(`/rider/sign-in?next=${encodeURIComponent(`/rider?resume=${then}`)}`)
+  }
+
   function go(next: Screen) {
     setCancelling(false)
+    // Signed out and opening Trips or Account: sign in first, then land where they were going.
+    if (signedOut && !openScreens.includes(next)) return toSignIn(next)
     setScreen(next)
-    // Signed out and opening Trips or Account: after signing in, land where they were going.
-    if (signedOut && !openScreens.includes(next)) setAfterSignIn(next)
   }
 
   function openTrip(trip: Trip) {
@@ -168,12 +218,7 @@ export default function RiderApp() {
     if (draft.pickup === draft.dropoff && draft.type !== "hourly" && draft.type !== "daily") return toast(t("rider.book.samePlace"))
     if (draft.schedule && !draft.scheduledFor) return toast(t("rider.book.pickTime"))
     if (draft.schedule && Date.parse(draft.scheduledFor) <= Date.now()) return toast(t("rider.book.pastTime"))
-    if (!rider) {
-      setAfterSignIn("book")
-      go("signin")
-      toast(t("rider.signin.toBook"))
-      return
-    }
+    if (!rider) return toSignIn("book")
     setBusy(true)
     haptic("light")
     try {
@@ -327,7 +372,7 @@ export default function RiderApp() {
           <AccountScreen
             rider={rider}
             company={company}
-            onEdit={() => go("signin")}
+            onSaveName={(name) => run(() => api.updateRider(rider.id, { name }), () => toast(t("common.saved")))}
             onPlaces={() => go("places")}
             onContacts={() => go("contacts")}
             onLanguage={changeLanguage}
@@ -341,7 +386,7 @@ export default function RiderApp() {
         )}
         {shown === "places" && rider && <SavedPlacesScreen rider={rider} busy={busy} onSave={(savedPlaces) => run(() => api.updateRider(rider.id, { savedPlaces }), () => toast(t("common.saved")))} />}
         {shown === "contacts" && rider && <EmergencyContactsScreen rider={rider} busy={busy} onSave={(emergencyContacts) => run(() => api.updateRider(rider.id, { emergencyContacts }), () => toast(t("common.saved")))} toast={toast} />}
-        {shown === "signin" && <SignInScreen busy={busy} onSubmit={(input) => void signIn(input)} toast={toast} />}
+        {shown === "signin" && featureFlags.phoneSignIn && <SignInScreen busy={busy} onSubmit={(input) => void signIn(input)} toast={toast} />}
       </>
     )
 

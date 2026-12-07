@@ -1,4 +1,4 @@
-import { dataSource } from "./config"
+import { dataSource, featureFlags } from "./config"
 import { mockSource } from "./data/mock"
 import { supabaseSource } from "./data/supabase"
 import type { DataSource } from "./data/types"
@@ -7,16 +7,32 @@ import type { DataSource } from "./data/types"
 // NEXT_PUBLIC_DATA_SOURCE (mock by default). Screens never import mock data or Supabase directly.
 const source: DataSource = dataSource === "supabase" ? supabaseSource : mockSource
 
-export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData } from "./data/types"
+export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, AuthPortal, CustomerSignUpInput, DriverSignUpInput, SignUpResult, StaffSignIn, SignupFirm, PasswordCodeInput, SignInEvent, SignInEventType, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData } from "./data/types"
 
 export const subscribe: DataSource["subscribe"] = (topics, callback) => source.subscribe(topics, callback)
 
-export const getFirms = () => source.getFirms()
+// Sole drivers work under Flyt Ltd's own firm record (type flyt_direct). Until privateOwnerCars is on, that firm,
+// its drivers and its cars are not shown anywhere.
+const soleHidden = () => !featureFlags.privateOwnerCars
+const notSoleFirm = (firm: { type: string }) => !soleHidden() || firm.type !== "flyt_direct"
+async function soleFirmIds() {
+  return soleHidden() ? new Set((await source.getFirms()).filter((firm) => firm.type === "flyt_direct").map((firm) => firm.id)) : new Set<string>()
+}
+
+export const getFirms = async () => (await source.getFirms()).filter(notSoleFirm)
 export const getCompanies = () => source.getCompanies()
 export const getRiders = () => source.getRiders()
 export const getRider: DataSource["getRider"] = (id) => source.getRider(id)
-export const getDrivers = () => source.getDrivers()
-export const getCars = () => source.getCars()
+export const getDrivers = async () => {
+  const [drivers, hidden] = await Promise.all([source.getDrivers(), soleFirmIds()])
+  return drivers.filter((driver) => !hidden.has(driver.firmId))
+}
+/** The signed-in driver's own record, even a sole driver's while privateOwnerCars is off (they can sign in and wait). */
+export const getOwnDriver = async (driverId: string) => (await source.getDrivers()).find((driver) => driver.id === driverId)
+export const getCars = async () => {
+  const [cars, hidden] = await Promise.all([source.getCars(), soleFirmIds()])
+  return cars.filter((car) => !hidden.has(car.firmId))
+}
 export const getTrips = () => source.getTrips()
 export const getTrip: DataSource["getTrip"] = (id) => source.getTrip(id)
 export const getRiderTrips: DataSource["getRiderTrips"] = (riderId) => source.getRiderTrips(riderId)
@@ -32,7 +48,16 @@ export const getAdmins = () => source.getAdmins()
 export const requestSignInCode: DataSource["requestSignInCode"] = (phone) => source.requestSignInCode(phone)
 export const signInAdmin: DataSource["signInAdmin"] = (input) => source.signInAdmin(input)
 export const getSignedInAdmins: DataSource["getSignedInAdmins"] = (portal) => source.getSignedInAdmins(portal)
-export const devSignIn = (email: string, password: string) => (source.devSignIn ? source.devSignIn(email, password) : Promise.reject(new Error("Dev sign-in is off")))
+export const signUpCustomer: DataSource["signUpCustomer"] = (input) => source.signUpCustomer(input)
+export const signInCustomer: DataSource["signInCustomer"] = (email, password) => source.signInCustomer(email, password)
+export const signUpDriver: DataSource["signUpDriver"] = (input) => source.signUpDriver(input)
+export const signInDriverByEmail: DataSource["signInDriverByEmail"] = (email, password) => source.signInDriverByEmail(email, password)
+export const signInStaff: DataSource["signInStaff"] = (email, password) => source.signInStaff(email, password)
+export const getStaffSignIn = () => source.getStaffSignIn()
+export const requestPasswordCode: DataSource["requestPasswordCode"] = (email, portal) => source.requestPasswordCode(email, portal)
+export const setPasswordWithCode: DataSource["setPasswordWithCode"] = (input) => source.setPasswordWithCode(input)
+export const getSignupFirms = async () => (await source.getSignupFirms()).filter(notSoleFirm)
+export const getSignInHistory = () => source.getSignInHistory()
 export const signOut = () => source.signOut()
 export const getDocumentFileUrl: DataSource["getDocumentFileUrl"] = (owner, ownerId, type) => source.getDocumentFileUrl(owner, ownerId, type)
 export const signInRider: DataSource["signInRider"] = (input) => source.signInRider(input)

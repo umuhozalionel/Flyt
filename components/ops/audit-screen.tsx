@@ -11,6 +11,7 @@ import { downloadCsv } from "@/lib/csv"
 import { formatDate } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import type { AuditEntry } from "@/lib/types"
+import type { SignInEvent } from "@/lib/api"
 import { useLive } from "@/lib/use-live"
 import { useOps } from "./ops-context"
 import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
@@ -36,7 +37,7 @@ export function describeChanges(entry: AuditEntry): string[] {
 }
 
 /** Who changed what and when. Written by the database, never edited. Platform admins only. */
-export function AuditScreen() {
+function AuditChanges({ tabs }: { tabs: React.ReactNode }) {
   const t = useT()
   const { isPlatform } = useOps()
   const { data, error } = useLive(api.getAuditLog, ["audit"])
@@ -64,6 +65,7 @@ export function AuditScreen() {
 
   return (
     <>
+      {tabs}
       <PageHeader
         title={t("audit.title")}
         detail={t("audit.detail")}
@@ -166,6 +168,81 @@ export function AuditScreen() {
           )}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t("audit.note")}</p>
+      </Card>
+    </>
+  )
+}
+
+/** The audit log: changes, and (Step 3b) sign-in history. Platform admins only. */
+export function AuditScreen() {
+  const t = useT()
+  const [view, setView] = useState<"changes" | "signins">("changes")
+  const tabs = (
+    <div role="tablist" aria-label={t("audit.title")} className="mb-4 inline-flex rounded-xl border bg-card p-1">
+      {(["changes", "signins"] as const).map((item) => (
+        <button key={item} role="tab" type="button" aria-selected={view === item} onClick={() => setView(item)} className={`min-h-10 rounded-lg px-4 text-sm font-semibold ${view === item ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+          {item === "changes" ? t("audit.title") : t("signin.history.tab")}
+        </button>
+      ))}
+    </div>
+  )
+  return view === "changes" ? <AuditChanges tabs={tabs} /> : <SignInHistory tabs={tabs} />
+}
+
+function SignInHistory({ tabs }: { tabs: React.ReactNode }) {
+  const t = useT()
+  const { isPlatform } = useOps()
+  const { data, error } = useLive(api.getSignInHistory, ["audit"])
+  const [search, setSearch] = useState("")
+  const [shown, setShown] = useState(PAGE)
+  if (!isPlatform) return <PlatformOnly />
+  if (error && !data) return <LoadError error={error} />
+  if (!data) return <Loading />
+  const query = search.trim().toLowerCase()
+  const rows: SignInEvent[] = data.filter((row) => !query || row.email.includes(query))
+  return (
+    <>
+      {tabs}
+      <PageHeader title={t("signin.history.tab")} detail={t("signin.history.detail")} />
+      <Card>
+        <Field id="signin-search" label={t("audit.search")} className="mb-4 max-w-sm">
+          <Input id="signin-search" type="search" value={search} onChange={(event) => (setSearch(event.target.value), setShown(PAGE))} />
+        </Field>
+        {rows.length ? (
+          <Table className="min-w-[640px]">
+            <THead>
+              <tr>
+                <Th>{t("signin.history.when")}</Th>
+                <Th>{t("signin.history.who")}</Th>
+                <Th>{t("signin.history.what")}</Th>
+                <Th>{t("signin.history.where")}</Th>
+                <Th>{t("signin.history.device")}</Th>
+              </tr>
+            </THead>
+            <TBody>
+              {rows.slice(0, shown).map((row) => (
+                <Tr key={row.id}>
+                  <Td className="whitespace-nowrap tabular-nums">{formatDate(row.at)}</Td>
+                  <Td>{row.email}</Td>
+                  <Td>
+                    <Badge variant={row.event === "failed_sign_in" ? "destructive" : "outline"}>{t(`signin.event.${row.event}`)}</Badge>
+                  </Td>
+                  <Td>{t(`signin.portal.${row.portal}`)}</Td>
+                  <Td className="max-w-64 truncate text-xs text-muted-foreground" title={row.userAgent}>
+                    {row.userAgent ?? "–"}
+                  </Td>
+                </Tr>
+              ))}
+            </TBody>
+          </Table>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("signin.history.empty")}</p>
+        )}
+        {rows.length > shown && (
+          <Button variant="outline" className="mt-4 min-h-11" onClick={() => setShown((value) => value + PAGE)}>
+            {t("audit.more")}
+          </Button>
+        )}
       </Card>
     </>
   )

@@ -213,3 +213,15 @@ Every decision Lionel has approved, newest last. Times are Kigali time. "Rule b"
 - Receipt "Download" opens the browser's print dialog, where the customer can save a PDF. No new service.
 - Unplayed sample drivers going offline, and start data for every test account, come with Steps 3b and 6, where sign-in and offers change.
 
+
+**Steps 3b, 9 and 10 plan approved (Lionel, 2026-12-07)**, all 9 decisions as recommended, plus:
+- Email: Supabase's built-in sender now, "confirm your email" off. It is a setting, not code: on again once Brevo SMTP (free) is set. Staff invites, company approval emails and password resets need Brevo before the pilot.
+- Step 9: "Void trip" for platform admins (completed trips and any trip on a receipt or invoice): reason, record kept and marked void, off totals and payouts, credit line on the next invoice, Ops flag "EBM credit note needed". Never archived or deleted.
+- Step 10: Flyt Ltd (flyt_direct) has its own "VAT registered" setting; sole drivers' receipts show Flyt Ltd as the issuer.
+
+**Step 3b choices (Claude, within that approval)**
+- Phone numbers stay one per account although they are not verified. Someone could type another person's number; that person then writes to support. Checked by phone later if SMS is ever turned on.
+- Only a session opened with an email code links a staff invite or a driver a firm added. This closes the gap "confirm your email off" opens.
+- Company join codes are no longer offered at sign-up ("no company field"); company links come with Step 10's email invites.
+- Firm admins approve their own drivers (the business model: "approved by firm admin or platform admin"); before, only platform admins could.
+- Local data shows the 6-digit code in the on-screen message, because it sends no email. Supabase always emails it.

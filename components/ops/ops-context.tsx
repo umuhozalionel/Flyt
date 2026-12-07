@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useMemo, type ReactNode } from "react"
-import { AdminSignIn } from "@/components/shared/admin-sign-in"
+import { StaffGate } from "@/components/auth/staff-gate"
 import * as api from "@/lib/api"
 import { scopeFor, type OpsScope } from "@/lib/ops"
 import type { AdminUser } from "@/lib/types"
@@ -33,9 +33,8 @@ export function OpsProvider({ children, toast }: { children: ReactNode; toast: (
     const admin = admins.find((item) => item.id === adminId) ?? admins.find((item) => item.role === "platform_admin") ?? admins[0]
     return { admins, admin, scope: scopeFor(admin), isPlatform: admin?.role !== "firm_admin", setAdminId, toast }
   }, [data, adminId, setAdminId, toast])
-  // Sign in with an email code; with Supabase, platform admins also need their authenticator app.
-  if (session && (session.needsMfa || !value.admins.length))
-    return <AdminSignIn portal="ops" toast={toast} needsMfa={session.needsMfa} onSignedIn={() => window.location.reload()} />
+  // Staff sign in on /staff/sign-in; with Supabase, platform admins also need their authenticator app there.
+  if (session && (session.needsMfa || !value.admins.length)) return <StaffGate />
   return <OpsContext.Provider value={value}>{children}</OpsContext.Provider>
 }
 

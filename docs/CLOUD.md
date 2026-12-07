@@ -8,7 +8,7 @@ Every command here was checked on the local copy (Phase 12): the migrations buil
 
 - Node.js 20.9 or later, and the repo with `npm install` done.
 - A GitHub account, used to sign up to Supabase.
-- About 45 minutes. Section 6 needs the SMS provider (see "Needs Lionel").
+- About 45 minutes. Section 6 is skipped for the pilot (no SMS).
 
 ## 1. Create the project (in the browser)
 
@@ -35,7 +35,7 @@ npm run cloud:check
 npx supabase db push
 ```
 
-- `cloud:check` reads your settings and `.env.local`. It blocks dev sign-in against a cloud project and any secret key in a `NEXT_PUBLIC_` setting.
+- `cloud:check` reads your settings and `.env.local`. It blocks local data against a cloud project and any secret key in a `NEXT_PUBLIC_` setting.
 - `db push` applies every file in `supabase/migrations`, in order. It creates the tables, the access rules (RLS), the document storage bucket, the scheduled jobs (automatic offers and offer timeouts every 5 seconds, reminders every minute, GPS clean-up daily at 01:15 UTC, events clean-up daily at 01:30 UTC) and adds Lionel (Muhozalionel@gmail.com) as the first platform admin.
 - The seed (`supabase/seed.sql`) is sample data, and it is **not** pushed. The cloud database starts empty: add firms, drivers, cars and places in Ops.
 - Never run `npx supabase config push` on its own: it would copy the local test sign-in codes. Section 4 sets sign-in in the dashboard instead. If you ever need a config push, use `npm run cloud:config-push`, which refuses while test codes are in `supabase/config.toml`.
@@ -46,18 +46,19 @@ Check it: in the dashboard, **Database**, then **Tables**, shows `trips`, `drive
 
 1. **Authentication**, then **URL Configuration**: set **Site URL** to the pilot site's address (section 7). Until it exists, leave the default.
 2. **Authentication**, then **Sign In / Providers**:
-   - **Email**: on, with **Confirm email** on.
-   - **Phone**: leave off until the SMS provider is chosen (section 6).
-3. **Authentication**, then **Email Templates**. In both **Magic Link** and **Confirm signup**, set the subject to `Your Flyt sign-in code` and paste the body from `supabase/templates/sign-in-code.html`. It shows the code with `{{ .Token }}`, not a link.
+   - **Email**: on. **Confirm email**: **off for now** (Step 3b). It is a setting, not code: turn it **on** once Brevo SMTP is set up (step 5). The app works either way; with it on, sign-up says "Check your email" and the account is finished at the first sign-in.
+   - **Minimum password length**: **8** (under **Email**, or **Auth**, then **Passwords**).
+   - **Phone**: leave off. Phone sign-in is behind the `phoneSignIn` flag, off, with nothing on screen (no SMS provider).
+3. **Authentication**, then **Email Templates**. In both **Magic Link** and **Confirm signup**, set the subject to `Your Flyt code` and paste the body from `supabase/templates/sign-in-code.html`. It shows the code with `{{ .Token }}`, not a link. The same code is used for a staff member's first sign-in and for "First time or forgot password?".
 4. **Authentication**, then **Multi-Factor**: turn **Authenticator app (TOTP)** on for enrolment and verification. It is free on every plan. Leave phone MFA off (paid).
-5. Supabase's built-in email sender is for testing and sends only a few emails an hour. Before the pilot, set up custom SMTP under **Project Settings**, then **Authentication**, then **SMTP** (see "Needs Lionel").
+5. **Email sender.** Supabase's built-in sender is for testing: it sends only to the project's own team members, a few emails an hour (about 2), with no delivery promise. Flyt is built on it for now. **Before the pilot**, staff invites, company approval emails and password resets all need the **free Brevo SMTP** (300 emails a day on Brevo's free plan): **Project Settings**, then **Authentication**, then **SMTP**, with Brevo's host, port, login and SMTP key. Then turn **Confirm email** on (step 2). See "Needs Lionel".
 
 ## 4. First sign-in to Ops
 
 1. Run Flyt against the cloud project (section 7, or locally with `.env.local`).
-2. Open `/ops`, enter Muhozalionel@gmail.com, and type the 6-digit code from the email.
+2. Open `/staff/sign-in`, choose **First time or forgot password?**, enter Muhozalionel@gmail.com, then type the 6-digit code from the email and choose your password. After that you sign in with email and password.
 3. Tap **First time? Set up your authenticator app**, scan the QR code with the app, and type its code. Without this step a platform admin sees nothing.
-4. Add the team in **Settings**, then **Team**, with **Invite by email**. Each person signs in with that email; the sign-in code is the invite. Firm admins need no authenticator app.
+4. Add the team in **Settings**, then **Team**, with **Invite by email**. Each person opens `/staff/sign-in`, chooses **First time or forgot password?** and sets a password with the code sent to that email: the code proves the email is theirs, and that is what links the invite. Signing up anywhere else with the same email gives no staff access. Firm admins need no authenticator app.
 5. Open **System health**: the database and scheduled jobs should be green. Notifications show "Not set up" until section 5.
 
 Locally, codes go to the local mail inbox at http://127.0.0.1:54324 (Mailpit), so no SMTP is needed there.
@@ -93,14 +94,11 @@ Locally, codes go to the local mail inbox at http://127.0.0.1:54324 (Mailpit), s
    2. On a computer, book a trip as a rider, then in Ops **Dispatch** assign it to that driver.
    3. Within a few seconds the phone shows **New trip offer**. If it doesn't: **Edge Functions**, then **push**, then **Logs** in the dashboard shows why.
 
-## 6. Rider and driver phone sign-in (needs the SMS provider)
+## 6. Customer and driver sign-in (nothing to set up)
 
-Riders and drivers sign in with a code sent by SMS. Nobody can sign in this way until an SMS provider is chosen and paid for.
+Customers and drivers sign in with email and password (Step 3b), on `/rider/sign-in` and `/driver/sign-in`. Nothing extra is needed beyond section 3.
 
-1. **Authentication**, then **Sign In / Providers**, then **Phone**: turn it on and pick the provider (Supabase supports Twilio, Twilio Verify, MessageBird, Vonage and Textlocal). Enter its account details there, never in the repo.
-2. Set the SMS text to `Your Flyt code is {{ .Code }}`.
-3. Never add test phone numbers or fixed codes in the cloud project. Code `123456` is for local Supabase only.
-4. Check: sign in on the rider app with your own phone number.
+Phone sign-in by SMS code is kept in the code behind the `phoneSignIn` flag in `lib/config.ts`, which is off, and nothing on screen offers it. Turning it on later needs a paid SMS provider (**Authentication**, then **Phone**), and never test phone numbers or fixed codes in the cloud project: code `123456` is for local Supabase only.
 
 ## 7. The pilot site
 
@@ -113,7 +111,6 @@ Set these in the pilot site's hosting settings (or `.env.local` for a local test
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the anon public (publishable) key |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the VAPID public key |
 | `NEXT_PUBLIC_EMERGENCY_NUMBER` | the real emergency number for SOS |
-| `NEXT_PUBLIC_DEV_SIGNIN` | `false` (never `true` in the cloud) |
 
 Then run `npm run cloud:check` once more with those values in `.env.local`.
 
@@ -137,8 +134,8 @@ The public Netlify sample stays on `mock`. Note: `netlify.toml` fixes `NEXT_PUBL
 
 ## Needs Lionel before the pilot
 
-- **SMS provider** for rider and driver phone codes. This is paid.
-- **Custom SMTP** for admin email codes. Supabase's built-in sender is for testing only and sends just a few emails an hour.
+- **Brevo SMTP (free)** before the pilot: staff invites, company approval emails and password resets all need it. Supabase's built-in sender only reaches the project's team members, about 2 emails an hour. Once it is set, turn **Confirm email** back on (section 3).
+- **SMS provider**: not needed now. Sign-in is email and password for everyone; phone sign-in stays off behind the `phoneSignIn` flag. Paid, later.
 - **Legal check**: personal data and GPS data stored outside Rwanda (Supabase region). Rwanda's data protection law has rules on storing personal data abroad.
 - **Real emergency number** for the SOS button.
 - **AI provider** (Phase 13): none is chosen and all AI flags are off. Picking one means its cost, and a legal check on sending (redacted) data to a service abroad.

@@ -263,7 +263,8 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
             <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>
-            {isPlatform && driver.approval !== "approved" && (
+            {/* Step 3b: firm admins approve their own firm's drivers; sole drivers (Flyt Ltd) need a platform admin. */}
+            {(isPlatform || firm?.type !== "flyt_direct") && driver.approval !== "approved" && (
               <Button className="min-h-11" disabled={busy} onClick={() => void setApproval("approved")}>
                 {t("ops.drivers.approve")}
               </Button>
@@ -283,6 +284,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
           <Facts
             rows={[
               [t("ops.drivers.phone"), formatPhone(driver.phone)],
+              [t("driver.email"), driver.email ?? "—"],
               [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline py-3 -my-3">{firm.name}</Link> : "—"],
               [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline py-3 -my-3">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],
               [t("ops.drivers.presence"), t(`ops.presence.${driver.status}` as TranslationKey)],
@@ -301,7 +303,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
               {t("ops.drivers.suspendPending")}
             </p>
           )}
-          {!isPlatform && <p className="mt-3 text-xs text-muted-foreground">{t("ops.drivers.platformApproves")}</p>}
+          {!isPlatform && driver.approval === "pending" && <p className="mt-3 text-xs text-muted-foreground">{t("ops.drivers.platformApproves")}</p>}
         </Card>
         <Card title={t("ops.drivers.documents")}>
           <DocumentList documents={driver.documents} owner="driver" ownerId={driver.id} />
@@ -327,7 +329,7 @@ function AddDriverDialog({ data, onClose, onAdded }: { data: OpsData; onClose: (
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ firmId: data.firms[0]?.id ?? "", name: "", phone: "", zone: "city-centre" as PlaceId, carId: "" })
+  const [form, setForm] = useState({ firmId: data.firms[0]?.id ?? "", name: "", phone: "", email: "", zone: "city-centre" as PlaceId, carId: "" })
   const [documents, setDocuments] = useState<Partial<Record<DocumentType, string>>>({})
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value, ...(key === "firmId" ? { carId: "" } : {}) }))
   const freeCars = data.cars.filter((car) => car.firmId === form.firmId && !data.drivers.some((driver) => driver.carId === car.id))
@@ -336,7 +338,7 @@ function AddDriverDialog({ data, onClose, onAdded }: { data: OpsData; onClose: (
     event.preventDefault()
     setBusy(true)
     try {
-      const driver = await api.addDriver({ ...form, carId: form.carId || undefined, documents })
+      const driver = await api.addDriver({ ...form, email: form.email.trim() || undefined, carId: form.carId || undefined, documents })
       toast(t("ops.drivers.added", { name: driver.name }))
       onAdded(driver)
     } catch (caught) {
@@ -353,6 +355,9 @@ function AddDriverDialog({ data, onClose, onAdded }: { data: OpsData; onClose: (
         </Field>
         <Field id="driver-phone" label={t("ops.drivers.phone")} hint={t("ops.drivers.phoneHint")}>
           <Input id="driver-phone" required type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} />
+        </Field>
+        <Field id="driver-email" label={t("driver.email")} hint={t("driver.emailHint")}>
+          <Input id="driver-email" type="email" inputMode="email" autoCapitalize="none" value={form.email} onChange={set("email")} />
         </Field>
         <Field id="driver-firm" label={t("ops.drivers.firm")}>
           <Select id="driver-firm" value={form.firmId} onChange={set("firmId")} disabled={data.firms.length === 1}>
@@ -401,7 +406,7 @@ function EditDriverDialog({ driver, data, onClose }: { driver: Driver; data: Ops
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: driver.name, phone: formatPhone(driver.phone), zone: driver.zone, carId: driver.carId ?? "" })
+  const [form, setForm] = useState({ name: driver.name, phone: formatPhone(driver.phone), email: driver.email ?? "", zone: driver.zone, carId: driver.carId ?? "" })
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
   const cars = data.cars.filter((car) => car.firmId === driver.firmId && (car.id === driver.carId || !data.drivers.some((other) => other.carId === car.id)))
 
@@ -409,7 +414,7 @@ function EditDriverDialog({ driver, data, onClose }: { driver: Driver; data: Ops
     event.preventDefault()
     setBusy(true)
     try {
-      const updated = await api.updateDriver(driver.id, { name: form.name, phone: form.phone, zone: form.zone, carId: form.carId || null })
+      const updated = await api.updateDriver(driver.id, { name: form.name, phone: form.phone, ...(form.email.trim() !== (driver.email ?? "") ? { email: form.email } : {}), zone: form.zone, carId: form.carId || null })
       toast(t("edit.saved", { name: updated.name }))
       onClose()
     } catch (caught) {
@@ -426,6 +431,9 @@ function EditDriverDialog({ driver, data, onClose }: { driver: Driver; data: Ops
         </Field>
         <Field id="edit-driver-phone" label={t("ops.drivers.phone")} hint={t("ops.drivers.phoneHint")}>
           <Input id="edit-driver-phone" required type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} />
+        </Field>
+        <Field id="edit-driver-email" label={t("driver.email")} hint={t("driver.emailHint")}>
+          <Input id="edit-driver-email" type="email" inputMode="email" autoCapitalize="none" value={form.email} onChange={set("email")} />
         </Field>
         <Field id="edit-driver-zone" label={t("ops.drivers.zone")}>
           <Select id="edit-driver-zone" value={form.zone} onChange={set("zone")}>
