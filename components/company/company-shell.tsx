@@ -52,7 +52,7 @@ function ViewBanner() {
   if (!readOnly) return null
   const name = companies?.find((company) => company.id === companyId)?.name ?? ""
   return (
-    <div role="status" className="border-b bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+    <div role="status" className="border-b bg-warning-soft text-warning-foreground">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-2 sm:px-6">
         <Eye className="size-4 shrink-0" aria-hidden />
         <p className="min-w-0 flex-1 text-sm">

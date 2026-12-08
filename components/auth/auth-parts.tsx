@@ -36,7 +36,7 @@ export function AuthLink({ text, href, label }: { text?: string; href: string; l
   return (
     <p className="text-muted-foreground">
       {text}{" "}
-      <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-primary underline-offset-4 hover:underline">
+      <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4">
         {label}
       </Link>
     </p>
@@ -152,7 +152,7 @@ export function PasswordCodeForm({ portal, startEmail, toast, onDone, onCancel }
           </Button>
         </form>
       )}
-      <button type="button" className="mt-3 min-h-11 text-sm font-semibold text-primary underline-offset-4 hover:underline" onClick={onCancel}>
+      <button type="button" className="mt-3 min-h-11 text-sm font-semibold text-foreground underline underline-offset-4" onClick={onCancel}>
         {t("auth.backToSignIn")}
       </button>
     </div>
@@ -180,7 +180,7 @@ export function SignInForm({ portal, toast, onSignIn }: { portal: AuthPortal; to
       <Button type="submit" className="mt-1 min-h-12" disabled={busy}>
         {busy ? t("auth.signingIn") : t("auth.signIn")}
       </Button>
-      <button type="button" className="min-h-11 self-start text-sm font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setResetting(true)}>
+      <button type="button" className="min-h-11 self-start text-sm font-semibold text-foreground underline underline-offset-4" onClick={() => setResetting(true)}>
         {t("auth.forgot")}
       </button>
     </form>
@@ -193,7 +193,7 @@ export function CheckEmail({ email }: { email: string }) {
   return (
     <div className="mt-5 rounded-2xl bg-secondary p-4 text-sm">
       <p className="flex items-center gap-2 font-semibold">
-        <Mail className="size-4 text-primary" aria-hidden /> {t("auth.checkEmail")}
+        <Mail className="size-4 text-foreground" aria-hidden /> {t("auth.checkEmail")}
       </p>
       <p className="mt-1 text-muted-foreground">{t("auth.checkEmailDetail", { email: email.trim() })}</p>
     </div>

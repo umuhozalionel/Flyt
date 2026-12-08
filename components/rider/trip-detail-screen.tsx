@@ -90,7 +90,7 @@ export function TripDetailScreen(props: { assignment: TripAssignment; rider?: Ri
               {car.colour} {car.make} {car.model} · {car.plate}
             </span>
             <span className="mt-1 flex items-center gap-1 text-xs">
-              <BadgeCheck className="size-3.5 text-primary" /> {firm.name} · {t("rider.trip.ruraLicence", { licence: firm.ruraLicenceNo })}
+              <BadgeCheck className="size-3.5 text-foreground" /> {firm.name} · {t("rider.trip.ruraLicence", { licence: firm.ruraLicenceNo })}
             </span>
           </span>
         </div>

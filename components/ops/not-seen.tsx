@@ -15,7 +15,7 @@ export function NotSeen({ driver, now }: { driver: Pick<Driver, "status" | "last
   const minutes = minutesUnseen(driver, now ?? clock)
   if (minutes == null) return null
   return (
-    <span className="block text-xs font-medium text-orange-600 dark:text-orange-400" data-testid="not-seen">
+    <span className="block text-xs font-medium text-warning-foreground" data-testid="not-seen">
       {Number.isFinite(minutes) ? t("ops.drivers.notSeen", { minutes }) : t("ops.drivers.neverSeen")}
     </span>
   )

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next"
+import { brand } from "@/lib/brand"
 
 // Web app manifest, served at /manifest.webmanifest. Makes Flyt installable ("Add to home screen").
 export default function manifest(): MetadataRoute.Manifest {
@@ -11,8 +12,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f8faf6",
-    theme_color: "#008e53",
+    background_color: brand.light.background,
+    theme_color: brand.primary,
     lang: "en",
     categories: ["travel", "navigation"],
     icons: [

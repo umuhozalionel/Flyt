@@ -229,8 +229,8 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
               [t("ops.cars.year"), String(car.year)],
               [t("ops.cars.seats"), String(car.seats)],
               [t("ops.cars.power"), t(`ops.power.${car.power}` as TranslationKey)],
-              [t("ops.cars.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline py-3 -my-3">{firm.name}</Link> : "—"],
-              [t("ops.cars.driver"), driver ? <Link key="d" href={`/ops/drivers?id=${driver.id}`} className="text-primary hover:underline py-3 -my-3">{driver.name}</Link> : "—"],
+              [t("ops.cars.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{firm.name}</Link> : "—"],
+              [t("ops.cars.driver"), driver ? <Link key="d" href={`/ops/drivers?id=${driver.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{driver.name}</Link> : "—"],
               [t("ops.drivers.zone"), placeName(car.zone)],
             ]}
           />

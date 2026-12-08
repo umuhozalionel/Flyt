@@ -82,7 +82,7 @@ export function BookScreen(props: {
             <button
               key={type}
               onClick={() => setDraft({ type })}
-              className={`flex min-h-[76px] items-center gap-3 rounded-2xl border p-3 text-left transition ${draft.type === type ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-card"}`}
+              className={`flex min-h-[76px] items-center gap-3 rounded-2xl border p-3 text-left transition ${draft.type === type ? "border-primary bg-primary-soft ring-1 ring-primary" : "bg-card"}`}
             >
               <span className="grid size-11 place-items-center rounded-xl bg-secondary">
                 <Icon className="size-5" />
@@ -121,7 +121,7 @@ export function BookScreen(props: {
       <button onClick={() => setDraft({ schedule: !draft.schedule })} className="mt-5 flex min-h-12 w-full items-center gap-3 rounded-xl border bg-card px-4 text-sm">
         <CalendarDays className="size-4" />
         <span className="flex-1 text-left">{draft.schedule ? t("rider.book.scheduleThis") : t("rider.book.now")}</span>
-        <span className="text-primary">{draft.schedule ? t("rider.book.on") : t("rider.book.schedule")}</span>
+        <span className="text-foreground">{draft.schedule ? t("rider.book.on") : t("rider.book.schedule")}</span>
       </button>
       {draft.schedule && (
         <input aria-label={t("rider.book.scheduledTime")} type="datetime-local" value={draft.scheduledFor} onChange={(event) => setDraft({ scheduledFor: event.target.value })} className="mt-2 min-h-12 w-full rounded-xl border bg-card px-4 text-sm" />
@@ -134,7 +134,7 @@ export function BookScreen(props: {
             onClick={() => setDraft({ payment: method.id })}
             aria-pressed={(shared ? "company_account" : draft.payment) === method.id}
             disabled={(method.id === "company_account" && !company) || (shared && method.id !== "company_account")}
-            className={`min-h-[64px] rounded-xl border px-2 text-xs font-semibold ${(shared ? "company_account" : draft.payment) === method.id ? "border-primary bg-primary/5" : "bg-card"} disabled:cursor-not-allowed disabled:opacity-40`}
+            className={`min-h-[64px] rounded-xl border px-2 text-xs font-semibold ${(shared ? "company_account" : draft.payment) === method.id ? "border-primary bg-primary-soft" : "bg-card"} disabled:cursor-not-allowed disabled:opacity-40`}
           >
             <span className="block">{method.mark}</span>
             {t(method.label)}

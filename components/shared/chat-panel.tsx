@@ -71,7 +71,7 @@ export function ChatPanel(props: { tripId: string; channel: ChatChannel; me: { s
               </div>
             ) : (
               <p className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
-                <MessageCircle className="size-6 text-primary" /> {t("chat.empty")}
+                <MessageCircle className="size-6 text-foreground" /> {t("chat.empty")}
               </p>
             )
           )}

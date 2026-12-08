@@ -287,7 +287,7 @@ function PushSettingsCard() {
       }
     >
       <p className="flex items-center gap-2 text-sm">
-        <BellRing className="size-4 text-primary" aria-hidden />
+        <BellRing className="size-4 text-foreground" aria-hidden />
         {value ? (value.functionUrl && value.secretSet ? t("pushSettings.on", { count: value.subscriptions }) : t("pushSettings.off")) : t("common.loading")}
       </p>
       {value?.functionUrl && <p className="mt-2 break-all text-xs text-muted-foreground">{value.functionUrl}</p>}

@@ -36,8 +36,8 @@ export function ReceiptScreen({ assignment, onDone, toast }: { assignment: TripA
       </div>
       <div className="my-5 border-t border-dashed" />
       <div className="flex gap-3">
-        <span className="grid size-8 place-items-center rounded-full bg-primary/10">
-          <MapPin className="size-4 text-primary" />
+        <span className="grid size-8 place-items-center rounded-full bg-primary-soft">
+          <MapPin className="size-4 text-foreground" />
         </span>
         <div>
           <p className="text-xs uppercase text-muted-foreground">{t("rider.receipt.route", { km: trip.distanceKm })}</p>

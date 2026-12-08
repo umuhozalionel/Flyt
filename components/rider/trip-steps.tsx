@@ -21,7 +21,7 @@ export function TripSteps({ status }: { status: TripStatus }) {
         const current = i === currentIndex && status !== "completed"
         return (
           <li key={step.key} aria-current={current ? "step" : undefined} className="flex flex-col items-center gap-1.5 text-center">
-            <span className={`grid size-8 place-items-center rounded-full border-2 text-xs font-bold ${done ? "border-primary bg-primary text-primary-foreground" : current ? "border-primary text-primary" : "border-border text-muted-foreground"}`}>
+            <span className={`grid size-8 place-items-center rounded-full border-2 text-xs font-bold ${done ? "border-primary bg-primary text-primary-foreground" : current ? "border-primary text-foreground" : "border-border text-muted-foreground"}`}>
               {done ? <Check className="size-4" /> : i + 1}
             </span>
             <span className={`text-xs ${current ? "font-semibold" : "text-muted-foreground"}`}>{t(step.key)}</span>

@@ -41,7 +41,7 @@ export function DriverPreferencesCard({ driver, toast }: { driver: Driver; toast
   return (
     <section className="mt-5 rounded-2xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-semibold">
-        <SlidersHorizontal className="size-4 text-primary" /> {t("prefs.title")}
+        <SlidersHorizontal className="size-4 text-foreground" /> {t("prefs.title")}
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">{t("prefs.note")}</p>
       <fieldset className="mt-3">
@@ -50,7 +50,7 @@ export function DriverPreferencesCard({ driver, toast }: { driver: Driver; toast
           {tripTypes.map((type) => {
             const on = chosen.includes(type)
             return (
-              <button key={type} aria-pressed={on} onClick={() => setTypes(on ? chosen.filter((item) => item !== type) : [...chosen, type])} className={`min-h-11 rounded-full border px-3 text-sm ${on ? "border-primary bg-primary/10 font-semibold" : ""}`}>
+              <button key={type} aria-pressed={on} onClick={() => setTypes(on ? chosen.filter((item) => item !== type) : [...chosen, type])} className={`min-h-11 rounded-full border px-3 text-sm ${on ? "border-primary bg-primary-soft font-semibold" : ""}`}>
                 {t(`tripType.${type}` as TranslationKey)}
               </button>
             )
@@ -121,7 +121,7 @@ export function TipSettingsCard({ driver, firm, toast }: { driver: Driver; firm?
   return (
     <section className="mt-5 rounded-2xl border bg-card p-4">
       <h2 className="flex items-center gap-2 font-semibold">
-        <HeartHandshake className="size-4 text-primary" /> {t("tips.title")}
+        <HeartHandshake className="size-4 text-foreground" /> {t("tips.title")}
       </h2>
       {!firm?.tipsEnabled ? (
         <p className="mt-1 text-sm text-muted-foreground">{t("tips.firmOff")}</p>

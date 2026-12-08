@@ -494,16 +494,22 @@ export default function RiderApp() {
 
         {shown !== "signin" && (
           <nav className="fixed bottom-0 left-1/2 z-20 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-around border-t bg-background/95 px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur md:bottom-3 md:rounded-2xl md:border">
-            <button onClick={() => go("home")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${shown === "home" || shown === "book" || shown === "pick" ? "text-primary" : "text-muted-foreground"}`}>
-              <Home className="size-5" />
+            <button onClick={() => go("home")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${shown === "home" || shown === "book" || shown === "pick" ? "font-semibold text-foreground" : "text-muted-foreground"}`} aria-current={shown === "home" || shown === "book" || shown === "pick" ? "page" : undefined}>
+              <span className={`grid h-7 w-12 place-items-center rounded-full ${shown === "home" || shown === "book" || shown === "pick" ? "bg-primary text-on-primary" : ""}`}>
+                <Home className="size-5" />
+              </span>
               {t("rider.nav.home")}
             </button>
-            <button onClick={() => go("trips")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${shown === "trips" || shown === "detail" ? "text-primary" : "text-muted-foreground"}`}>
-              <Clock3 className="size-5" />
+            <button onClick={() => go("trips")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${shown === "trips" || shown === "detail" ? "font-semibold text-foreground" : "text-muted-foreground"}`} aria-current={shown === "trips" || shown === "detail" ? "page" : undefined}>
+              <span className={`grid h-7 w-12 place-items-center rounded-full ${shown === "trips" || shown === "detail" ? "bg-primary text-on-primary" : ""}`}>
+                <Clock3 className="size-5" />
+              </span>
               {t("rider.nav.trips")}
             </button>
-            <button onClick={() => go("account")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${["account", "places", "contacts"].includes(shown) ? "text-primary" : "text-muted-foreground"}`}>
-              <UserRound className="size-5" />
+            <button onClick={() => go("account")} className={`flex min-h-12 min-w-16 flex-col items-center justify-center gap-1 text-[10px] ${["account", "places", "contacts"].includes(shown) ? "font-semibold text-foreground" : "text-muted-foreground"}`} aria-current={["account", "places", "contacts"].includes(shown) ? "page" : undefined}>
+              <span className={`grid h-7 w-12 place-items-center rounded-full ${["account", "places", "contacts"].includes(shown) ? "bg-primary text-on-primary" : ""}`}>
+                <UserRound className="size-5" />
+              </span>
               {t("rider.nav.account")}
             </button>
           </nav>

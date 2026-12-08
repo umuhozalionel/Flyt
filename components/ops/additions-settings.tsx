@@ -52,7 +52,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
         }
       >
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <Zap className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {t("ops.autoOffer.rule")}
+          <Zap className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden /> {t("ops.autoOffer.rule")}
         </p>
         <p className="mt-3 mb-1 text-xs font-semibold text-muted-foreground">{t("ops.autoOffer.byFirm")}</p>
         <ul className="flex flex-col gap-2">
@@ -86,7 +86,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
         }
       >
         <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <Trophy className="mt-0.5 size-4 shrink-0 text-amber-500" /> {t("ops.bonus.note")}
+          <Trophy className="mt-0.5 size-4 shrink-0 text-warning" /> {t("ops.bonus.note")}
         </p>
         <ul className="mt-3 flex flex-col gap-2">
           {(targets.data ?? []).map((target) => (
@@ -110,7 +110,7 @@ export function AdditionsSettings({ firms }: { firms: Firm[] }) {
       </Card>
       <Card title={t("points.title")}>
         <p className="flex items-start gap-2 text-sm">
-          <Gift className="mt-0.5 size-4 shrink-0 text-primary" /> {t("ops.points.rule", { rate: settings.data?.pointsPer1000Rwf ?? 1 })}
+          <Gift className="mt-0.5 size-4 shrink-0 text-foreground" /> {t("ops.points.rule", { rate: settings.data?.pointsPer1000Rwf ?? 1 })}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">{t("ops.points.note")}</p>
       </Card>
@@ -181,7 +181,7 @@ export function TipsSwitch({ firm }: { firm: Firm }) {
   const [busy, setBusy] = useState(false)
   return (
     <div className="flex items-start gap-3 rounded-xl border p-3">
-      <HeartHandshake className="mt-0.5 size-4 shrink-0 text-primary" />
+      <HeartHandshake className="mt-0.5 size-4 shrink-0 text-foreground" />
       <span className="min-w-0 flex-1 text-sm">
         <span className="block font-medium">{t("ops.tips.title")}</span>
         <span className="text-xs text-muted-foreground">{t("ops.tips.note")}</span>

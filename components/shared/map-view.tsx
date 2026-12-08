@@ -4,6 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css"
 import type { Map as MapLibreMap, Marker, StyleSpecification } from "maplibre-gl"
 import { CarFront, MapPin } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { brand } from "@/lib/brand"
 import { mapStyleDarkUrl, mapStyleUrl } from "@/lib/config"
 import { useT } from "@/lib/i18n"
 import { bearing, between, boundsOf, isKigaliNight, KIGALI, KIGALI_ZOOM, placeLngLat, routeLine, toLngLat, type LngLat } from "@/lib/map"
@@ -77,7 +78,7 @@ const TILE_TIMEOUT_MS = 8000
 
 /** The built-in style used when tiles cannot load: a plain background; our places are drawn on top. */
 function fallbackStyle(dark: boolean): StyleSpecification {
-  return { version: 8, sources: {}, layers: [{ id: "flyt-background", type: "background", paint: { "background-color": dark ? "#1f2622" : "#eef3eb" } }] }
+  return { version: 8, sources: {}, layers: [{ id: "flyt-background", type: "background", paint: { "background-color": dark ? brand.dark.mapLand : brand.light.mapLand } }] }
 }
 
 const reducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -104,18 +105,18 @@ function element(className: string, html = "") {
   return node
 }
 
-const carSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="4.5" fill="currentColor"/><rect x="8" y="6" width="8" height="4" rx="1.4" fill="#fff" opacity=".85"/><rect x="8" y="15" width="8" height="3" rx="1.2" fill="#fff" opacity=".6"/></svg>'
+const carSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="4.5" fill="currentColor"/><rect x="8" y="6" width="8" height="4" rx="1.4" style="fill:var(--background)" opacity=".85"/><rect x="8" y="15" width="8" height="3" rx="1.2" style="fill:var(--background)" opacity=".6"/></svg>'
 
 /** Our layers: the route line, and in the built-in style the places too. Added again after each style change. */
 const sameSpot = (a: MapSpot, b: MapSpot) => String(toLngLat(a)) === String(toLngLat(b))
 const spotKey = (spot: MapSpot | undefined) => (spot === undefined ? "" : Array.isArray(spot) ? spot.map((value) => value.toFixed(5)).join(",") : spot)
 
-function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { pickup?: MapSpot; dropoff?: MapSpot }, fallback: boolean, dark: boolean): Marker[] {
+function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { pickup?: MapSpot; dropoff?: MapSpot }, fallback: boolean): Marker[] {
   const { pickup: from, dropoff: to } = trip
   const route = from && to && !sameSpot(from, to) ? routeLine(from, to) : { type: "FeatureCollection" as const, features: [] }
   if (!map.getSource("flyt-route")) map.addSource("flyt-route", { type: "geojson", data: route })
-  if (!map.getLayer("flyt-route-casing")) map.addLayer({ id: "flyt-route-casing", type: "line", source: "flyt-route", layout: { "line-cap": "round" }, paint: { "line-color": dark ? "#0d1411" : "#ffffff", "line-width": 9, "line-opacity": 0.9 } })
-  if (!map.getLayer("flyt-route")) map.addLayer({ id: "flyt-route", type: "line", source: "flyt-route", layout: { "line-cap": "round" }, paint: { "line-color": dark ? "#4fd39b" : "#13925f", "line-width": 5 } })
+  if (!map.getLayer("flyt-route-casing")) map.addLayer({ id: "flyt-route-casing", type: "line", source: "flyt-route", layout: { "line-cap": "round" }, paint: { "line-color": brand.routeCasing, "line-width": 9, "line-opacity": 0.9 } })
+  if (!map.getLayer("flyt-route")) map.addLayer({ id: "flyt-route", type: "line", source: "flyt-route", layout: { "line-cap": "round" }, paint: { "line-color": brand.route, "line-width": 5 } })
   if (!fallback) return []
   return places.map((place) => {
     const node = element("flyt-place", `<span></span>${place.name}`)
@@ -223,7 +224,7 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
         timer = window.setTimeout(() => !tilesOk && switchToFallback(), TILE_TIMEOUT_MS)
         map.on("style.load", () => {
           for (const marker of pins.current.places) marker.remove()
-          pins.current.places = addLayers(map, lib, props.current, fallbackRef.current, darkRef.current)
+          pins.current.places = addLayers(map, lib, props.current, fallbackRef.current)
           setMode(fallbackRef.current ? "fallback" : "tiles")
         })
       })
@@ -357,7 +358,7 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
   const name = label ?? (pick ? t(pick.kind === "pickup" ? "map.pickPickup" : "map.pickDropoff") : pickup ? `${t("map.label")}: ${spotName(pickup)}${dropoff ? ` → ${spotName(dropoff)}` : ""}` : t("map.label"))
   const frameClass = full ? "absolute inset-0" : "relative min-h-48 overflow-hidden rounded-3xl border"
   return (
-    <div className={`${frameClass} isolate bg-[#eef3eb] dark:bg-[#1f2622] ${className}`} role="region" aria-label={name} data-map-mode={mode}>
+    <div className={`${frameClass} isolate bg-[var(--map-land)] ${className}`} role="region" aria-label={name} data-map-mode={mode}>
       {mode === "static" ? (
         <StaticMap pickup={pickup && spotName(pickup)} dropoff={dropoff && spotName(dropoff)} car={!!car} />
       ) : (
@@ -397,7 +398,7 @@ function StaticMap({ pickup, dropoff, car }: { pickup?: string; dropoff?: string
       )}
       {car && (
         <div className="absolute left-[57%] top-[23%] grid size-10 place-items-center rounded-xl border-4 border-white bg-white shadow-lg">
-          <CarFront className="size-5 text-primary" />
+          <CarFront className="size-5 text-foreground" />
         </div>
       )}
       <div className="absolute bottom-3 left-3 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium text-foreground shadow">

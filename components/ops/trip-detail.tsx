@@ -56,8 +56,8 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
                 [t("ops.trips.rider"), rider ? `${rider.name} · ${formatPhone(rider.phone)}` : trip.riderId],
                 [t("ops.trips.company"), company?.name ?? "—"],
                 [t("ops.trips.firm"), firm ? `${firm.name} · ${firm.ruraLicenceNo}` : "—"],
-                [t("ops.trips.driver"), driver ? <Link href={`/ops/drivers?id=${driver.id}`} className="text-primary hover:underline py-3 -my-3">{driver.name}</Link> : "—"],
-                [t("ops.trips.car"), car ? <Link href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline py-3 -my-3">{`${car.plate} · ${car.colour} ${car.make} ${car.model}`}</Link> : "—"],
+                [t("ops.trips.driver"), driver ? <Link href={`/ops/drivers?id=${driver.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{driver.name}</Link> : "—"],
+                [t("ops.trips.car"), car ? <Link href={`/ops/cars?id=${car.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{`${car.plate} · ${car.colour} ${car.make} ${car.model}`}</Link> : "—"],
                 [t("ops.trips.distance"), hire ? t(trip.type === "hourly" ? "ops.trips.hours" : "ops.trips.days", { count: trip.hireQuantity ?? 1 }) : t("common.km", { km: trip.distanceKm })],
                 [t("ops.trips.plan"), trip.planName],
                 ...(trip.commuteRouteId ? ([[t("ops.trips.route"), trip.commuteRouteId]] as [string, string][]) : []),
@@ -124,7 +124,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
                   t("ops.trips.riderRated"),
                   trip.riderRating ? (
                     <span key="r" className="inline-flex items-center gap-1">
-                      <Star className="size-3.5 fill-amber-400 text-amber-400" /> {trip.riderRating}
+                      <Star className="size-3.5 fill-primary text-ink" /> {trip.riderRating}
                       {trip.ratingTags?.length ? ` · ${trip.ratingTags.join(", ")}` : ""}
                     </span>
                   ) : (

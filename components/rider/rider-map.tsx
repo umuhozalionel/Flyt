@@ -37,7 +37,7 @@ export function RiderMap({ screen, draft, current, me, location, onLocate, sheet
         <div className="absolute right-3 top-3 z-[5]">
           {location === "on" ? (
             <button onClick={() => setFocus((value) => value + 1)} className="grid size-11 place-items-center rounded-full bg-background shadow-lg" aria-label={t("location.centre")}>
-              <LocateFixed className="size-5 text-primary" />
+              <LocateFixed className="size-5 text-foreground" />
             </button>
           ) : location === "denied" || location === "outside" || location === "unavailable" ? (
             <p className="flex max-w-[220px] items-center gap-2 rounded-full bg-background/95 px-3 py-2 text-xs text-muted-foreground shadow-lg">
@@ -45,7 +45,7 @@ export function RiderMap({ screen, draft, current, me, location, onLocate, sheet
             </p>
           ) : (
             <button onClick={onLocate} disabled={location === "asking"} className="flex min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-lg">
-              <LocateFixed className="size-4 text-primary" /> {location === "asking" ? t("location.asking") : t("location.use")}
+              <LocateFixed className="size-4 text-foreground" /> {location === "asking" ? t("location.asking") : t("location.use")}
             </button>
           )}
         </div>

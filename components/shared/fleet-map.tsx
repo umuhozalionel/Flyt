@@ -23,10 +23,10 @@ export function FleetMap({ pins }: { pins: FleetPin[] }) {
       <MapView full cars={cars} label={t("ops.map.label", { count: pins.length })} />
       <div className="absolute bottom-3 left-3 z-[5] flex gap-3 rounded-full bg-background/90 px-3 py-1.5 text-xs shadow">
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-[#13925f]" /> {t("ops.map.online")}
+          <span className="size-2.5 rounded-sm bg-foreground" /> {t("ops.map.online")}
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-[#c47f12]" /> {t("ops.map.onTrip")}
+          <span className="size-2.5 rounded-sm bg-warning" /> {t("ops.map.onTrip")}
         </span>
       </div>
     </div>

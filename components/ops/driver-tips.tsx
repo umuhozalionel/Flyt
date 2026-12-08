@@ -52,7 +52,7 @@ export function DriverTipsCard({ driverId }: { driverId: string }) {
                   <Td>
                     <Link
                       href={`/ops/trips?id=${tip.tripId}`}
-                      className="-my-3 py-3 text-primary hover:underline"
+                      className="-my-3 py-3 text-foreground underline underline-offset-4"
                     >
                       {tip.tripId}
                     </Link>

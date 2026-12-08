@@ -25,11 +25,11 @@ export function TripPinBar({ trip }: { trip: Trip }) {
   if (!pinStatuses.includes(trip.status) || !pin) return null
   return (
     <div className="sticky bottom-0 z-10 -mx-5 mt-4 border-t bg-background/95 px-5 pb-3 pt-3 backdrop-blur" data-testid="trip-pin">
-      <div className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3">
-        <KeyRound className="size-5 shrink-0 text-primary" />
+      <div className="flex items-center gap-3 rounded-2xl bg-primary p-3 text-on-primary">
+        <KeyRound className="size-5 shrink-0" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="block font-semibold">{t("pin.riderTitle")}</span>
-          <span className="block text-xs text-muted-foreground">{t("pin.riderNote")}</span>
+          <span className="block text-xs">{t("pin.riderNote")}</span>
         </span>
         <span className="font-mono text-2xl font-bold tracking-[0.3em]" aria-label={t("pin.label", { pin: pin.split("").join(" ") })}>
           {pin}
@@ -45,7 +45,7 @@ export function TripPinLine({ trip }: { trip: Trip }) {
   const pin = useTripPin(pinStatuses.includes(trip.status) ? trip.id : undefined)
   if (!pin) return null
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary" data-testid="trip-pin-line">
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground" data-testid="trip-pin-line">
       <KeyRound className="size-3.5" /> {t("pin.short", { pin })}
     </span>
   )

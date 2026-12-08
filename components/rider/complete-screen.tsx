@@ -44,7 +44,7 @@ export function CompleteScreen(props: {
 
   return (
     <div className="px-5 pb-8 pt-7">
-      <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 text-primary">
+      <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary-soft text-foreground">
         <Check className="size-8" />
       </div>
       <h1 className="mt-4 text-center text-2xl font-semibold">{t("rider.complete.arrived")}</h1>
@@ -69,7 +69,7 @@ export function CompleteScreen(props: {
         </div>
       ) : paid ? (
         <div className="mt-4 flex items-center gap-2 rounded-2xl border bg-secondary p-4 font-semibold">
-          <Check className="size-4 text-primary" /> {t("rider.complete.paidTo", { firm: firm?.name ?? "" })}
+          <Check className="size-4 text-foreground" /> {t("rider.complete.paidTo", { firm: firm?.name ?? "" })}
         </div>
       ) : (
         <div className="mt-4 rounded-2xl border bg-card p-4">
@@ -112,7 +112,7 @@ export function CompleteScreen(props: {
         <div className="mt-3 flex justify-center gap-2" role="radiogroup" aria-label={t("rider.rate.label")}>
           {[1, 2, 3, 4, 5].map((value) => (
             <button key={value} onClick={() => setRating(value)} aria-label={t("rider.rate.stars", { count: value })} aria-checked={rating === value} role="radio" className="grid size-11 place-items-center">
-              <Star className={`size-7 ${rating >= value ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />
+              <Star className={`size-7 ${rating >= value ? "fill-primary text-ink" : "text-muted-foreground"}`} />
             </button>
           ))}
         </div>
@@ -120,7 +120,7 @@ export function CompleteScreen(props: {
           {ratingTags.map((key) => {
             const tag = t(key)
             return (
-              <button key={key} aria-pressed={tags.includes(tag)} onClick={() => setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))} className={`min-h-11 rounded-full border px-3 py-1.5 text-xs ${tags.includes(tag) ? "border-primary bg-primary/10" : ""}`}>
+              <button key={key} aria-pressed={tags.includes(tag)} onClick={() => setTags((current) => (current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag]))} className={`min-h-11 rounded-full border px-3 py-1.5 text-xs ${tags.includes(tag) ? "border-primary bg-primary-soft" : ""}`}>
                 {tag}
               </button>
             )

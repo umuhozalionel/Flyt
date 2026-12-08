@@ -19,7 +19,7 @@ import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
 // every bar also has a label in the legend, the period labels and the tooltip).
 const planColour: Record<PlanName, string> = {
   Baseline: "bg-[#7468b0] dark:bg-[#857ac4]",
-  Test: "bg-[#008e53] dark:bg-[#2cab70]",
+  Test: "bg-primary",
 }
 
 type Row = { label: TranslationKey; value: (plan: PlanFigures) => string }

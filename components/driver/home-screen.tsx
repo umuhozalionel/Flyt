@@ -33,14 +33,14 @@ export function PresenceButton({ driver, busy, onToggle }: { driver: Driver; bus
         haptic(online ? "light" : "success")
         onToggle(!online)
       }}
-      className={`flex min-h-20 w-full items-center justify-between gap-4 rounded-[28px] px-6 text-left text-xl font-semibold shadow-xl transition active:scale-[0.98] disabled:opacity-70 ${online ? "bg-primary text-primary-foreground" : "bg-background"}`}
+      className={`flex min-h-20 w-full items-center justify-between gap-4 rounded-[28px] px-6 text-left text-xl font-semibold shadow-xl transition active:scale-[0.98] disabled:opacity-70 ${online ? "bg-ink text-on-ink dark:border dark:border-primary" : "bg-background"}`}
     >
       <span>
         {driver.status === "on_trip" ? t("driver.home.onTrip") : online ? t("driver.home.online") : t("driver.map.goOnline")}
         <span className="block text-sm font-normal opacity-95">{online ? t("driver.home.tapOffline") : t("driver.home.tapOnline")}</span>
       </span>
-      <span className={`relative h-9 w-16 shrink-0 rounded-full ${online ? "bg-primary-foreground/30" : "bg-secondary"}`}>
-        <span className={`absolute top-1 size-7 rounded-full shadow transition-all ${online ? "left-8 bg-primary-foreground" : "left-1 bg-foreground/60"}`} />
+      <span className={`relative h-9 w-16 shrink-0 rounded-full ${online ? "bg-primary" : "bg-secondary"}`}>
+        <span className={`absolute top-1 size-7 rounded-full shadow transition-all ${online ? "left-8 bg-ink" : "left-1 bg-foreground/60"}`} />
       </span>
     </button>
   )
@@ -64,10 +64,10 @@ export function DriverHome(props: { driver: Driver; firm?: Firm; earnings: Drive
           <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {blocked}
         </p>
       )}
-      {driver.suspendAfterTrip && <p className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">{t("driver.home.suspendAfterTrip")}</p>}
+      {driver.suspendAfterTrip && <p className="mt-3 rounded-xl bg-warning-soft p-3 text-sm text-warning-foreground">{t("driver.home.suspendAfterTrip")}</p>}
       {online && (
         <p className="mt-3 flex items-start gap-2 rounded-xl bg-secondary p-3 text-sm">
-          <MapPinned className="mt-0.5 size-4 shrink-0 text-primary" /> {t("driver.home.keepOpen")}
+          <MapPinned className="mt-0.5 size-4 shrink-0 text-foreground" /> {t("driver.home.keepOpen")}
         </p>
       )}
 
@@ -90,7 +90,7 @@ export function DriverHome(props: { driver: Driver; firm?: Firm; earnings: Drive
           <div className="flex flex-col gap-2">
             {props.toConfirm.map((trip) => (
               <button key={trip.id} onClick={() => props.onOpenTrip(trip)} className="flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-left">
-                <Wallet className="size-5 text-primary" />
+                <Wallet className="size-5 text-foreground" />
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block font-medium">
                     {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
@@ -105,8 +105,8 @@ export function DriverHome(props: { driver: Driver; firm?: Firm; earnings: Drive
       )}
 
       {docs.length > 0 && (
-        <button onClick={props.onDocuments} className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-left">
-          <AlertTriangle className="size-5 shrink-0 text-amber-600" />
+        <button onClick={props.onDocuments} className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-warning bg-warning-soft p-4 text-left">
+          <AlertTriangle className="size-5 shrink-0 text-warning-foreground" />
           <span className="min-w-0 flex-1 text-sm">
             <span className="block font-semibold">{t("driver.home.docsTitle", { count: docs.length })}</span>
             <span className="flex flex-wrap gap-1 pt-1">

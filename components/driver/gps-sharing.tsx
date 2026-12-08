@@ -67,8 +67,8 @@ export function GpsBanner({ state }: { state: GpsState }) {
   if (state === "off") return null
   const ok = state === "on" || state === "asking"
   return (
-    <p role="status" className={`flex items-start gap-2 rounded-2xl px-3 py-2 text-xs shadow ${ok ? "bg-background/95 text-muted-foreground" : "bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100"}`}>
-      {ok ? <LocateFixed className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> : <MapPinOff className="mt-0.5 size-4 shrink-0" aria-hidden />}
+    <p role="status" className={`flex items-start gap-2 rounded-2xl px-3 py-2 text-xs shadow ${ok ? "bg-background/95 text-muted-foreground" : "bg-warning-soft text-warning-foreground"}`}>
+      {ok ? <LocateFixed className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden /> : <MapPinOff className="mt-0.5 size-4 shrink-0" aria-hidden />}
       <span>{t(`gps.${state}`)}</span>
     </p>
   )

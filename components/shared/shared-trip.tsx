@@ -97,7 +97,7 @@ export function SharedTripPage() {
             </div>
             {trip.car && (
               <div className="mt-4 flex items-center gap-3 rounded-2xl border bg-card p-4">
-                <CarFront className="size-6 text-primary" />
+                <CarFront className="size-6 text-foreground" />
                 <span className="text-sm">
                   <span className="block font-semibold">{t("share.driver", { name: trip.driverFirstName ?? "" })}</span>
                   <span className="text-muted-foreground">
@@ -108,21 +108,21 @@ export function SharedTripPage() {
             )}
             <ul className="mt-4 flex flex-col gap-2 rounded-2xl border bg-card p-4 text-sm">
               <li className="flex items-center gap-2">
-                <MapPin className="size-4 text-primary" /> {t("share.type", { type: t(`tripType.${trip.type}` as TranslationKey) })}
+                <MapPin className="size-4 text-foreground" /> {t("share.type", { type: t(`tripType.${trip.type}` as TranslationKey) })}
               </li>
               {trip.pausedAt && (
-                <li className="flex items-center gap-2 font-semibold text-orange-700 dark:text-orange-300" data-testid="share-paused">
+                <li className="flex items-center gap-2 font-semibold text-warning-foreground" data-testid="share-paused">
                   <Clock3 className="size-4" /> {t("share.paused", { time: pauseText(currentPauseSeconds(trip, now)) })}
                 </li>
               )}
               {eta && !trip.pausedAt && (
                 <li className="flex items-center gap-2" data-testid="share-eta">
-                  <Clock3 className="size-4 text-primary" /> {t(stop === "pickup" ? "trip.eta.toPickup" : "trip.eta.toDropoff", { min: eta.minutes, km: eta.km })}
+                  <Clock3 className="size-4 text-foreground" /> {t(stop === "pickup" ? "trip.eta.toPickup" : "trip.eta.toDropoff", { min: eta.minutes, km: eta.km })}
                 </li>
               )}
               {!eta && trip.status === "driver_arriving" && trip.pickupEtaMinutes != null && (
                 <li className="flex items-center gap-2">
-                  <Clock3 className="size-4 text-primary" /> {t("share.eta", { min: trip.pickupEtaMinutes })}
+                  <Clock3 className="size-4 text-foreground" /> {t("share.eta", { min: trip.pickupEtaMinutes })}
                 </li>
               )}
               {trip.arrivedAt && <li>{t("share.arrivedAt", { time: formatTime(trip.arrivedAt) })}</li>}

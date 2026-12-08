@@ -35,12 +35,12 @@ export function OverviewScreen() {
           <FleetMap pins={pins} />
         </Card>
         <div className="flex flex-col gap-4">
-          <Card title={t("ops.alerts.unassigned", { count: waiting.length })} action={<Link href="/ops/dispatch" className="py-3 -my-3 text-sm font-semibold text-primary">{t("ops.alerts.openDispatch")}</Link>}>
+          <Card title={t("ops.alerts.unassigned", { count: waiting.length })} action={<Link href="/ops/dispatch" className="py-3 -my-3 text-sm font-semibold text-foreground">{t("ops.alerts.openDispatch")}</Link>}>
             {waiting.length ? (
               <ul className="flex flex-col gap-2">
                 {waiting.slice(0, 5).map((trip) => (
                   <li key={trip.id} className="flex items-center gap-2 text-sm">
-                    <AlertTriangle className="size-4 shrink-0 text-amber-600" />
+                    <AlertTriangle className="size-4 shrink-0 text-warning-foreground" />
                     <Link href={`/ops/trips?id=${trip.id}`} className="min-w-0 flex-1 truncate hover:underline py-3 -my-3">
                       {trip.id} · {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                     </Link>
@@ -57,7 +57,7 @@ export function OverviewScreen() {
               <ul className="flex flex-col gap-2">
                 {docs.slice(0, 8).map((alert) => (
                   <li key={`${alert.ownerId}-${alert.docType}`} className="flex items-center gap-2 text-sm">
-                    <FileWarning className={`size-4 shrink-0 ${alert.status === "expiring_soon" ? "text-amber-600" : "text-destructive"}`} />
+                    <FileWarning className={`size-4 shrink-0 ${alert.status === "expiring_soon" ? "text-warning-foreground" : "text-destructive"}`} />
                     <Link href={alert.kind === "firm" ? `/ops/firms?id=${alert.ownerId}` : `/ops/${alert.kind}s?id=${alert.ownerId}`} className="min-w-0 flex-1 truncate hover:underline py-3 -my-3">
                       {alert.ownerName} · {t(`doc.${alert.docType}` as TranslationKey)}
                     </Link>
@@ -76,7 +76,7 @@ export function OverviewScreen() {
               <ul className="flex flex-col gap-2">
                 {incidents.map((incident) => (
                   <li key={incident.id} className="flex items-start gap-2 text-sm">
-                    <ShieldAlert className={`mt-0.5 size-4 shrink-0 ${incident.type === "safety" ? "text-destructive" : "text-amber-600"}`} />
+                    <ShieldAlert className={`mt-0.5 size-4 shrink-0 ${incident.type === "safety" ? "text-destructive" : "text-warning-foreground"}`} />
                     <span className="min-w-0 flex-1">
                       <span className="font-medium">
                         {t(`incident.type.${incident.type}` as TranslationKey)} · {t(`incident.status.${incident.status}` as TranslationKey)}
@@ -87,7 +87,7 @@ export function OverviewScreen() {
                         {incident.tripId && (
                           <>
                             {" · "}
-                            <Link href={`/ops/trips?id=${incident.tripId}`} className="text-primary underline underline-offset-2 py-3 -my-3">
+                            <Link href={`/ops/trips?id=${incident.tripId}`} className="text-foreground underline underline-offset-4 py-3 -my-3">
                               {incident.tripId}
                             </Link>
                           </>

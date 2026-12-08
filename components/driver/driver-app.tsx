@@ -243,8 +243,10 @@ export default function DriverApp() {
                 ["profile", UserRound, "driver.nav.profile"],
               ] as const
             ).map(([id, Icon, label]) => (
-              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-14 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "text-primary" : "text-muted-foreground"}`}>
-                <Icon className="size-6" />
+              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-14 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                <span className={`grid h-8 w-12 place-items-center rounded-full ${tab === id ? "bg-primary text-on-primary" : ""}`}>
+                  <Icon className="size-6" />
+                </span>
                 {t(label)}
               </button>
             ))}

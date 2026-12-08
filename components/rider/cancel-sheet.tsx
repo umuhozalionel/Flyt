@@ -31,7 +31,7 @@ export function CancelSheet({ busy, onConfirm, onClose }: { busy: boolean; onCon
             <Drawer.Description className="mt-1 text-sm text-muted-foreground">{t("rider.cancel.detail")}</Drawer.Description>
             <div className="mt-4 flex flex-col gap-2" role="radiogroup" aria-label={t("rider.cancel.title")}>
               {reasons.map((key) => (
-                <button key={key} role="radio" aria-checked={choice === key} onClick={() => setChoice(key)} className={`min-h-12 rounded-xl border px-4 text-left text-sm ${choice === key ? "border-primary bg-primary/5 font-semibold" : "bg-card"}`}>
+                <button key={key} role="radio" aria-checked={choice === key} onClick={() => setChoice(key)} className={`min-h-12 rounded-xl border px-4 text-left text-sm ${choice === key ? "border-primary bg-primary-soft font-semibold" : "bg-card"}`}>
                   {t(key)}
                 </button>
               ))}

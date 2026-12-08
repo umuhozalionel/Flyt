@@ -33,7 +33,7 @@ export function PickScreen(props: {
       <h1 className="text-xl font-semibold">{t(pickup ? "pick.titlePickup" : "pick.titleDropoff")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("pick.hint")}</p>
       <div className={`mt-4 flex min-h-14 items-center gap-3 rounded-2xl border p-3 ${outside ? "border-destructive bg-destructive/10" : "bg-card"}`} aria-live="polite">
-        {outside ? <TriangleAlert className="size-5 shrink-0 text-destructive" /> : <MapPin className={`size-5 shrink-0 ${pickup ? "text-primary" : ""}`} />}
+        {outside ? <TriangleAlert className="size-5 shrink-0 text-destructive" /> : <MapPin className={`size-5 shrink-0 ${pickup ? "text-foreground" : ""}`} />}
         <span className={`min-w-0 flex-1 text-sm font-medium ${outside ? "text-destructive" : ""}`} data-testid="pick-address">
           {outside ? t("pick.outside") : address ?? t("pick.looking")}
         </span>

@@ -16,7 +16,7 @@ export function AfterTripScreen({ job, busy, onConfirm, onRate, onDone }: { job:
   const company = trip.paymentMethod === "company_account"
   return (
     <div className="px-5 pb-8 pt-7">
-      <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary/10 text-primary">
+      <div className="mx-auto grid size-16 place-items-center rounded-full bg-primary-soft text-foreground">
         <Check className="size-8" />
       </div>
       <h1 className="mt-4 text-center text-2xl font-semibold">{t("driver.after.title")}</h1>
@@ -28,11 +28,11 @@ export function AfterTripScreen({ job, busy, onConfirm, onRate, onDone }: { job:
         <h2 className="font-semibold">{t("driver.after.payment")}</h2>
         {company ? (
           <p className="mt-2 flex items-center gap-2 text-base">
-            <FileCheck2 className="size-5 text-primary" /> {t("driver.after.billed")}
+            <FileCheck2 className="size-5 text-foreground" /> {t("driver.after.billed")}
           </p>
         ) : trip.paymentStatus === "paid" ? (
           <p className="mt-2 flex items-center gap-2 text-base">
-            <Check className="size-5 text-primary" /> {t("driver.after.confirmed")}
+            <Check className="size-5 text-foreground" /> {t("driver.after.confirmed")}
           </p>
         ) : (
           <>
@@ -56,7 +56,7 @@ export function AfterTripScreen({ job, busy, onConfirm, onRate, onDone }: { job:
         <div className="mt-3 flex justify-center gap-2" role="radiogroup" aria-label={t("driver.after.rateLabel")}>
           {[1, 2, 3, 4, 5].map((value) => (
             <button key={value} role="radio" aria-checked={rating === value} aria-label={t("rider.rate.stars", { count: value })} onClick={() => setRating(value)} className="grid size-12 place-items-center">
-              <Star className={`size-8 ${rating >= value ? "fill-amber-400 text-amber-400" : "text-muted-foreground"}`} />
+              <Star className={`size-8 ${rating >= value ? "fill-primary text-ink" : "text-muted-foreground"}`} />
             </button>
           ))}
         </div>

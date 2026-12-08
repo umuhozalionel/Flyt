@@ -67,7 +67,7 @@ export function OfferCountdown({ left, testId = "finding-countdown" }: { left: n
       data-testid={testId}
       role="timer"
       aria-label={t("rider.finding.countdownLabel", { time: countdownText(left) })}
-      className={`mt-4 text-center text-lg font-semibold tabular-nums ${left <= OFFER_WARNING_SECONDS ? "text-orange-600 dark:text-orange-400" : ""}`}
+      className={`mt-4 text-center text-lg font-semibold tabular-nums ${left <= OFFER_WARNING_SECONDS ? "text-warning-foreground" : ""}`}
     >
       {t("rider.finding.countdown", { time: countdownText(left) })}
     </p>

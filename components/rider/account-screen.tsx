@@ -39,12 +39,12 @@ export function AccountScreen(props: {
     <div className="px-5 pb-8 pt-6">
       <h1 className="text-2xl font-semibold">{t("rider.account.title")}</h1>
       <div className="mt-5 flex items-center gap-4 rounded-2xl border bg-card p-4">
-        <span className="grid size-14 place-items-center rounded-full bg-primary/10 text-lg font-bold text-primary">{initials(rider.name)}</span>
+        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-lg font-bold text-foreground">{initials(rider.name)}</span>
         <span>
           <span className="flex items-center gap-1.5 font-semibold">
             {rider.name}
             {company?.status === "active" && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-foreground">
                 <BadgeCheck className="size-3.5" /> {t("verified.badge")}
               </span>
             )}
@@ -57,7 +57,7 @@ export function AccountScreen(props: {
             setName(rider.name)
             setEditing((value) => !value)
           }}
-          className="ml-auto min-h-11 rounded-lg px-3 py-2 text-sm text-primary"
+          className="ml-auto min-h-11 rounded-lg px-3 py-2 text-sm text-foreground"
         >
           {t("common.edit")}
         </button>
@@ -89,7 +89,7 @@ export function AccountScreen(props: {
       )}
       <div className="mt-4 rounded-2xl border bg-card p-4">
         <p className="flex items-center gap-2 text-xs uppercase text-muted-foreground">
-          <Gift className="size-4 text-primary" /> {t("points.title")}
+          <Gift className="size-4 text-foreground" /> {t("points.title")}
         </p>
         <p className="mt-1 text-2xl font-semibold tabular-nums">{points.data ? t("points.total", { points: points.data.total }) : "…"}</p>
         <p className="mt-1 text-xs text-muted-foreground">{t("points.note", { rate: settings.data?.pointsPer1000Rwf ?? 1 })}</p>
@@ -123,7 +123,7 @@ export function AccountScreen(props: {
       </div>
       {rider.language !== "en" && <p className="mt-2 text-xs text-muted-foreground">{t("rider.account.languageNote")}</p>}
       <div className="mt-5 rounded-2xl border border-dashed p-4 text-xs leading-5 text-muted-foreground">
-        <ShieldCheck className="mb-2 size-5 text-primary" />
+        <ShieldCheck className="mb-2 size-5 text-foreground" />
         {t("rider.account.trustNote")}
       </div>
     </div>

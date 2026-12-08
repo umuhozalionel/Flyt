@@ -51,11 +51,11 @@ export function SignInScreen({ busy, onSubmit, toast }: { busy: boolean; onSubmi
         <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 size-4 accent-primary" />
         <span>
           {t("rider.signin.agreePrefix")}{" "}
-          <button className="text-primary underline" onClick={() => toast(t("rider.signin.terms"))}>
+          <button className="text-foreground underline underline-offset-4" onClick={() => toast(t("rider.signin.terms"))}>
             {t("rider.signin.terms")}
           </button>{" "}
           {t("rider.signin.and")}{" "}
-          <button className="text-primary underline" onClick={() => toast(t("rider.signin.privacy"))}>
+          <button className="text-foreground underline underline-offset-4" onClick={() => toast(t("rider.signin.privacy"))}>
             {t("rider.signin.privacy")}
           </button>
           .
@@ -70,7 +70,7 @@ export function SignInScreen({ busy, onSubmit, toast }: { busy: boolean; onSubmi
           <p className="mt-1 text-xs text-muted-foreground">{t("rider.signin.companyCodeHint")}</p>
         </div>
       ) : (
-        <button onClick={() => setShowCode(true)} className="mt-4 min-h-11 w-full text-sm font-medium text-primary">
+        <button onClick={() => setShowCode(true)} className="mt-4 min-h-11 w-full text-sm font-medium text-foreground">
           {t("rider.signin.companyCode")}
         </button>
       )}

@@ -83,7 +83,7 @@ export function HomeScreen(props: {
       <section className="px-5 pt-6">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{t("rider.home.recentTrips")}</h2>
-          <button onClick={props.onSeeAll} className="-mr-2 min-h-11 px-2 text-sm font-semibold text-primary">
+          <button onClick={props.onSeeAll} className="-mr-2 min-h-11 px-2 text-sm font-semibold text-foreground">
             {t("rider.home.seeAll")}
           </button>
         </div>

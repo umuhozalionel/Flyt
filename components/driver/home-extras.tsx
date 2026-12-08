@@ -23,13 +23,13 @@ export function DriverHomeExtras({ driver }: { driver: Driver }) {
   return (
     <>
       {headingHome(mine) && (
-        <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary/10 p-3 text-sm">
-          <Home className="size-4 shrink-0 text-primary" /> {t("prefs.headingHomeOn", { zone: placeName(mine.headingHomeZone!), time: formatTime(mine.headingHomeUntil!) })}
+        <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-soft p-3 text-sm">
+          <Home className="size-4 shrink-0 text-foreground" /> {t("prefs.headingHomeOn", { zone: placeName(mine.headingHomeZone!), time: formatTime(mine.headingHomeUntil!) })}
         </p>
       )}
       <section className="mt-5 rounded-2xl border bg-card p-4" aria-label={t("busy.title")}>
         <h2 className="flex items-center gap-2 font-semibold">
-          <Flame className="size-4 text-orange-500" /> {t("busy.title")}
+          <Flame className="size-4 text-warning" /> {t("busy.title")}
         </h2>
         {areas.length ? (
           <ul className="mt-3 flex flex-col gap-2">
@@ -38,7 +38,7 @@ export function DriverHomeExtras({ driver }: { driver: Driver }) {
                 <span className="flex items-center gap-3">
                   <span className="w-28 shrink-0 truncate font-medium">{placeName(area.zone)}</span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                    {area.waiting > 0 && <span className="block h-full rounded-full bg-orange-500" style={{ width: `${Math.max(12, (area.waiting / top) * 100)}%` }} />}
+                    {area.waiting > 0 && <span className="block h-full rounded-full bg-warning" style={{ width: `${Math.max(12, (area.waiting / top) * 100)}%` }} />}
                   </span>
                   <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">{t("busy.waiting", { count: area.waiting })}</span>
                 </span>
@@ -57,7 +57,7 @@ export function DriverHomeExtras({ driver }: { driver: Driver }) {
       {(bonuses.data ?? []).length > 0 && (
         <section className="mt-4 rounded-2xl border bg-card p-4" aria-label={t("bonus.title")}>
           <h2 className="flex items-center gap-2 font-semibold">
-            <Trophy className="size-4 text-amber-500" /> {t("bonus.title")}
+            <Trophy className="size-4 text-warning" /> {t("bonus.title")}
           </h2>
           <ul className="mt-3 flex flex-col gap-3">
             {bonuses.data!.map((row) => (

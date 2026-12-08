@@ -5,6 +5,7 @@ import { themeScript } from "@/components/shared/theme"
 import en from "@/lib/i18n/en"
 import "@fontsource-variable/inter"
 import "./globals.css"
+import { brand } from "@/lib/brand"
 
 export const metadata: Metadata = {
   title: en["meta.title"],
@@ -28,8 +29,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8faf6" },
-    { media: "(prefers-color-scheme: dark)", color: "#202923" },
+    { media: "(prefers-color-scheme: light)", color: brand.light.background },
+    { media: "(prefers-color-scheme: dark)", color: brand.dark.background },
   ],
 }
 

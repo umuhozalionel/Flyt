@@ -68,7 +68,7 @@ export function DocumentList({ documents, owner, ownerId }: { documents: Complia
                 <DocumentBadge status={status} />
               </div>
               {doc.hasFile && (
-                <button type="button" className="mt-1 text-xs font-medium text-primary hover:underline py-3 -my-3" onClick={() => void openFile(doc.type)}>
+                <button type="button" className="mt-1 text-xs font-medium text-foreground underline underline-offset-4 py-3 -my-3" onClick={() => void openFile(doc.type)}>
                   {t("ops.docs.viewFile")}
                 </button>
               )}

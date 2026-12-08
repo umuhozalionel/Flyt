@@ -88,7 +88,7 @@ export function AuthenticatorStep({ toast, onDone }: { toast: (message: string) 
   return (
     <div className="mt-2">
       <p className="flex items-start gap-2 rounded-2xl bg-secondary p-3 text-sm">
-        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden /> {t("admin.mfa.why")}
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-foreground" aria-hidden /> {t("admin.mfa.why")}
       </p>
       {mode === "setup" && !enrolment && (
         <Button className="mt-4 min-h-11 w-full" disabled={busy} onClick={() => void run(async () => setEnrolment(await api.enrolAuthenticator()))}>
@@ -125,7 +125,7 @@ export function AuthenticatorStep({ toast, onDone }: { toast: (message: string) 
         </form>
       )}
       {mode === "verify" && (
-        <button type="button" className="mt-4 min-h-11 text-sm font-semibold text-primary underline-offset-4 hover:underline" onClick={() => setMode("setup")}>
+        <button type="button" className="mt-4 min-h-11 text-sm font-semibold text-foreground underline underline-offset-4" onClick={() => setMode("setup")}>
           {t("admin.mfa.firstTime")}
         </button>
       )}

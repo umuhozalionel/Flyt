@@ -53,7 +53,7 @@ export function EarningsScreen({ earnings, trips, tips, busy, onOpen, onReceived
             const trip = trips.find((item) => item.id === tip.tripId)
             return (
               <li key={tip.id} className="flex items-center gap-3 rounded-2xl border bg-card p-3 text-sm">
-                <HeartHandshake className="size-5 shrink-0 text-primary" aria-hidden />
+                <HeartHandshake className="size-5 shrink-0 text-foreground" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold tabular-nums">{formatMoney(tip.amount)}</span>
                   <span className="block truncate text-xs text-muted-foreground">
@@ -62,7 +62,7 @@ export function EarningsScreen({ earnings, trips, tips, busy, onOpen, onReceived
                   </span>
                 </span>
                 {tip.driverReceivedAt ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-success-foreground">
                     <Check className="size-4" aria-hidden /> {t("driver.tips.received")}
                   </span>
                 ) : (

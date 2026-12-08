@@ -18,7 +18,7 @@ const when = (value: string) => formatDate(value)
 function Status({ ok, label, detail }: { ok: boolean; label: string; detail?: ReactNode }) {
   return (
     <div className="flex items-start gap-3 rounded-2xl border bg-card p-4">
-      {ok ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />}
+      {ok ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-foreground" aria-hidden /> : <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />}
       <div className="min-w-0">
         <p className="font-semibold">{label}</p>
         {detail && <p className="mt-0.5 break-words text-sm text-muted-foreground">{detail}</p>}

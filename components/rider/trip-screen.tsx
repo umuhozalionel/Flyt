@@ -86,7 +86,7 @@ export function TripScreen(props: {
       </div>
       {waitingForAccept && offer.counting && <OfferCountdown left={offer.left} testId="trip-offer-countdown" />}
       {paused && (
-        <p data-testid="trip-paused" role="timer" className="mt-3 rounded-xl bg-orange-100 px-3 py-2 text-center text-sm font-semibold tabular-nums text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+        <p data-testid="trip-paused" role="timer" className="mt-3 rounded-xl bg-warning-soft px-3 py-2 text-center text-sm font-semibold tabular-nums text-warning-foreground">
           {t("trip.paused.timer", { time: pauseText(currentPauseSeconds(trip, now)) })}
         </p>
       )}
@@ -116,7 +116,7 @@ export function TripScreen(props: {
               <Badge variant="outline">{t(`tripType.${trip.type}` as TranslationKey)}</Badge>
             </div>
             <div className="mt-2 flex items-start gap-2">
-              <BadgeCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+              <BadgeCheck className="mt-0.5 size-4 shrink-0 text-foreground" />
               <p className="text-xs leading-5">
                 <span className="font-semibold">{firm.name}</span>
                 <br />

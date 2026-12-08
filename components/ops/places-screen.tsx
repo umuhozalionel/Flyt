@@ -59,7 +59,7 @@ export function PlacesScreen() {
                 <Tr key={place.id}>
                   <Td>
                     <span className="flex items-center gap-2 font-semibold">
-                      <MapPin className="size-4 text-primary" aria-hidden /> {place.name}
+                      <MapPin className="size-4 text-foreground" aria-hidden /> {place.name}
                     </span>
                   </Td>
                   <Td className="tabular-nums text-muted-foreground">{place.lat != null && place.lng != null ? `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}` : t("places.noPosition")}</Td>

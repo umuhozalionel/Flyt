@@ -18,7 +18,7 @@ export function AiSuggestion<T>({ feature, ask, show, onUse, flags }: { feature:
   return (
     <section aria-label={t("ai.title")} className="mt-3 rounded-xl border border-dashed p-3 text-sm">
       <p className="flex items-center gap-2 font-semibold">
-        <Sparkles className="size-4 text-primary" aria-hidden /> {t("ai.title")}
+        <Sparkles className="size-4 text-foreground" aria-hidden /> {t("ai.title")}
       </p>
       {result?.status === "ok" ? (
         <>

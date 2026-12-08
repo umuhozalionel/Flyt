@@ -36,7 +36,7 @@ export function OfferScreen({ job, driver, secondsLeft, totalSeconds, busy, onAc
           </h1>
           <span
             data-testid="offer-countdown"
-            className={`grid size-20 place-items-center rounded-full border-4 text-xl font-bold tabular-nums ${secondsLeft <= OFFER_WARNING_SECONDS ? "border-orange-500 text-orange-600 dark:text-orange-400" : "border-primary text-primary"}`}
+            className={`grid size-20 place-items-center rounded-full border-4 text-xl font-bold tabular-nums ${secondsLeft <= OFFER_WARNING_SECONDS ? "border-warning text-warning-foreground" : "border-primary text-foreground"}`}
             aria-label={t("driver.offer.timeLeft", { time: countdownText(secondsLeft) })}
           >
             {countdownText(secondsLeft)}
@@ -46,7 +46,7 @@ export function OfferScreen({ job, driver, secondsLeft, totalSeconds, busy, onAc
           {t("driver.job.tripFor", { id: trip.id, name: rider.firstName })}
         </p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
-          <div className={`h-full transition-all duration-1000 ${secondsLeft <= OFFER_WARNING_SECONDS ? "bg-orange-500" : "bg-primary"}`} style={{ width: `${Math.min(100, (secondsLeft / Math.max(1, totalSeconds)) * 100)}%` }} />
+          <div className={`h-full transition-all duration-1000 ${secondsLeft <= OFFER_WARNING_SECONDS ? "bg-warning" : "bg-primary"}`} style={{ width: `${Math.min(100, (secondsLeft / Math.max(1, totalSeconds)) * 100)}%` }} />
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <Badge variant="outline">{t(`tripType.${trip.type}` as TranslationKey)}</Badge>
@@ -54,7 +54,7 @@ export function OfferScreen({ job, driver, secondsLeft, totalSeconds, busy, onAc
         </div>
         <ol className="mt-5 flex flex-col gap-4 rounded-3xl border bg-card p-5 text-lg">
           <li className="flex items-start gap-3">
-            <MapPin className="mt-1 size-5 shrink-0 text-primary" />
+            <MapPin className="mt-1 size-5 shrink-0 text-foreground" />
             <span>
               <span className="block text-xs uppercase text-muted-foreground">{t("driver.offer.pickup")}</span>
               {tripPlaceLabel(trip, "pickup")}
@@ -73,7 +73,7 @@ export function OfferScreen({ job, driver, secondsLeft, totalSeconds, busy, onAc
         <p className="mt-4 flex items-center gap-2 text-base">
           <UserRound className="size-5" /> {rider.firstName}
           <span className="ml-2 inline-flex items-center gap-1 text-sm text-muted-foreground">
-            <Star className="size-4 fill-amber-400 text-amber-400" /> {rider.rating != null ? rider.rating.toFixed(1) : t("driver.offer.newRider")}
+            <Star className="size-4 fill-primary text-ink" /> {rider.rating != null ? rider.rating.toFixed(1) : t("driver.offer.newRider")}
           </span>
           <span className="text-sm text-muted-foreground">· {t(`payment.method.${trip.paymentMethod}` as TranslationKey)}</span>
         </p>

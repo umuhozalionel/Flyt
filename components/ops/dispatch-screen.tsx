@@ -156,10 +156,10 @@ export function DispatchScreen() {
       />
       {settings.data && (
         <p role="status" className="-mt-2 mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
-          <Zap className={`size-4 shrink-0 ${settings.data.autoOfferEnabled ? "text-primary" : "text-muted-foreground"}`} aria-hidden />
+          <Zap className={`size-4 shrink-0 ${settings.data.autoOfferEnabled ? "text-foreground" : "text-muted-foreground"}`} aria-hidden />
           <span className="min-w-0 flex-1">{t(settings.data.autoOfferEnabled ? "ops.autoOffer.onNote" : "ops.autoOffer.offNote")}</span>
           {isPlatform && (
-            <Link href="/ops/settings" className="-my-3 py-3 font-medium text-primary hover:underline">
+            <Link href="/ops/settings" className="-my-3 py-3 font-medium text-foreground underline underline-offset-4">
               {t("ops.autoOffer.change")}
             </Link>
           )}
@@ -275,7 +275,7 @@ function DispatchCard(props: {
         <span className="ml-auto font-semibold tabular-nums">{formatMoney(trip.fare)}</span>
       </div>
       <p className="mt-2 flex items-center gap-2 text-sm">
-        <MapPin className="size-4 shrink-0 text-primary" />
+        <MapPin className="size-4 shrink-0 text-foreground" />
         {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")} · {t("common.km", { km: trip.distanceKm })}
       </p>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -290,8 +290,8 @@ function DispatchCard(props: {
         </span>
       </p>
       {autoState.kind !== "none" && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2 pl-3 text-sm">
-          <Zap className="size-4 shrink-0 text-primary" aria-hidden />
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary bg-primary-soft p-2 pl-3 text-sm">
+          <Zap className="size-4 shrink-0 text-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             {autoState.kind === "trying"
               ? t("ops.autoOffer.trying", { tries: autoState.tries, max: maxTries })
@@ -313,7 +313,7 @@ function DispatchCard(props: {
           <span className="font-semibold">{driver.name}</span>
           <span className="text-muted-foreground">{car?.plate}</span>
           {trip.status === "assigned" && (
-            <span data-testid="dispatch-countdown" className={`ml-auto text-xs font-semibold tabular-nums ${secondsLeft != null && secondsLeft <= OFFER_WARNING_SECONDS ? "text-orange-600 dark:text-orange-400" : ""}`}>
+            <span data-testid="dispatch-countdown" className={`ml-auto text-xs font-semibold tabular-nums ${secondsLeft != null && secondsLeft <= OFFER_WARNING_SECONDS ? "text-warning-foreground" : ""}`}>
               {secondsLeft != null ? t("ops.dispatch.offerTime", { time: countdownText(secondsLeft) }) : t("ops.dispatch.noOffer")}
             </span>
           )}
@@ -332,8 +332,8 @@ function DispatchCard(props: {
                       {row.driver.name} <span className="text-muted-foreground">· {row.car.plate}</span>
                     </span>
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <Star className="size-3 fill-amber-400 text-amber-400" /> {row.driver.rating.toFixed(1)} · {row.live ? (
-                        <span className="rounded bg-primary/10 px-1 font-semibold text-primary" title={t("gps.liveHint")}>
+                      <Star className="size-3 fill-primary text-ink" /> {row.driver.rating.toFixed(1)} · {row.live ? (
+                        <span className="rounded bg-primary-soft px-1 font-semibold text-foreground" title={t("gps.liveHint")}>
                           {t("gps.live")}
                         </span>
                       ) : (
@@ -351,7 +351,7 @@ function DispatchCard(props: {
                           </span>
                         )}
                         {row.headingHome && (
-                          <span className="flex items-center gap-1 text-primary">
+                          <span className="flex items-center gap-1 text-foreground">
                             <Home className="size-3" /> {t("ops.dispatch.headingHome")}
                           </span>
                         )}

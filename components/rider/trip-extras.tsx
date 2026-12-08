@@ -69,7 +69,7 @@ export function TripExtras({ assignment, rider, toast }: { assignment: TripAssig
       {tip.data && (
         <div className="rounded-2xl border bg-card p-4">
           <p className="flex items-center gap-2 font-semibold">
-            <HeartHandshake className="size-5 text-primary" /> {t("extras.tipTitle", { name: tip.data.driverFirstName })}
+            <HeartHandshake className="size-5 text-foreground" /> {t("extras.tipTitle", { name: tip.data.driverFirstName })}
           </p>
           {tip.data.alreadyTipped ? (
             <p className="mt-1 text-sm text-muted-foreground">{t("extras.tipDone")}</p>
@@ -137,7 +137,7 @@ function TipDialog({ tripId, momoNumber, name, onClose, toast }: { tripId: strin
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t("extras.tipAmount")}>
             {tipChoices.map((choice) => (
-              <button key={choice} role="radio" aria-checked={!custom && amount === choice} onClick={() => (setAmount(choice), setCustom(""))} className={`min-h-12 rounded-xl border text-sm font-semibold ${!custom && amount === choice ? "border-primary bg-primary/10" : ""}`}>
+              <button key={choice} role="radio" aria-checked={!custom && amount === choice} onClick={() => (setAmount(choice), setCustom(""))} className={`min-h-12 rounded-xl border text-sm font-semibold ${!custom && amount === choice ? "border-primary bg-primary-soft" : ""}`}>
                 {formatMoney(choice)}
               </button>
             ))}

@@ -82,7 +82,7 @@ export function NotificationBell({ viewer, portalLink, className = "" }: { viewe
                   {items.map((item) => (
                     <li key={item.id}>
                       <button
-                        className={`w-full rounded-2xl border p-3 text-left ${item.readAt ? "bg-card" : "border-primary/40 bg-primary/5"}`}
+                        className={`w-full rounded-2xl border p-3 text-left ${item.readAt ? "bg-card" : "border-primary bg-primary-soft"}`}
                         onClick={() => {
                           if (!item.readAt) void api.markNotificationsRead(viewer, [item.id])
                         }}
@@ -120,7 +120,7 @@ function NotificationSettings({ viewer }: { viewer: Viewer }) {
     <div className="flex flex-col gap-4">
       <section className="rounded-2xl border bg-card p-4">
         <p className="flex items-center gap-2 font-semibold">
-          <BellRing className="size-4 text-primary" /> {t("notify.browser")}
+          <BellRing className="size-4 text-foreground" /> {t("notify.browser")}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">{t(`notify.permission.${permission}` as TranslationKey)}</p>
         {permission === "default" && (

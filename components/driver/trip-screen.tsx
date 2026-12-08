@@ -67,7 +67,7 @@ export function DriverTripScreen({ job, driver, busy, onArrived, onStart, onEnd,
         </p>
       )}
       {paused && (
-        <p data-testid="driver-trip-paused" role="timer" className="mt-3 rounded-2xl bg-orange-100 px-4 py-3 text-center text-base font-semibold tabular-nums text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+        <p data-testid="driver-trip-paused" role="timer" className="mt-3 rounded-2xl bg-warning-soft px-4 py-3 text-center text-base font-semibold tabular-nums text-warning-foreground">
           {t("trip.paused.timer", { time: pauseText(currentPauseSeconds(trip, now)) })} · {t("trip.paused.note")}
         </p>
       )}
@@ -84,7 +84,7 @@ export function DriverTripScreen({ job, driver, busy, onArrived, onStart, onEnd,
           <span className="flex items-center gap-1.5 text-lg font-semibold">
             {rider.firstName}
             {rider.verified && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-foreground">
                 <BadgeCheck className="size-3.5" /> {t("verified.badge")}
               </span>
             )}

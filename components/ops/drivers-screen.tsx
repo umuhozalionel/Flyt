@@ -173,7 +173,7 @@ export function DriversScreen() {
               </Td>
               <Td>
                 <ApprovalBadge approval={driver.approval} />
-                {driver.suspendAfterTrip && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">{t("ops.drivers.suspendAfterTripShort")}</span>}
+                {driver.suspendAfterTrip && <span className="mt-1 block text-xs text-warning-foreground">{t("ops.drivers.suspendAfterTripShort")}</span>}
               </Td>
               <Td>
                 <StatusBadge status={worstDocumentStatus(driver.documents)} />
@@ -288,21 +288,21 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
             rows={[
               [t("ops.drivers.phone"), formatPhone(driver.phone)],
               [t("driver.email"), driver.email ?? "—"],
-              [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-primary hover:underline py-3 -my-3">{firm.name}</Link> : "—"],
-              [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-primary hover:underline py-3 -my-3">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],
+              [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{firm.name}</Link> : "—"],
+              [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],
               [t("ops.drivers.presence"), <Presence key="p" driver={driver} />],
               [t("ops.drivers.zone"), placeName(driver.zone)],
               [
                 t("ops.drivers.rating"),
                 <span key="r" className="inline-flex items-center gap-1">
-                  <Star className="size-3.5 fill-amber-400 text-amber-400" /> {driver.rating.toFixed(1)}
+                  <Star className="size-3.5 fill-primary text-ink" /> {driver.rating.toFixed(1)}
                 </span>,
               ],
               [t("ops.drivers.trips"), t("ops.firms.tripsDetail", { total: trips.length, completed: completed.length })],
             ]}
           />
           {driver.suspendAfterTrip && (
-            <p role="status" className="mt-3 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300">
+            <p role="status" className="mt-3 rounded-xl bg-warning-soft p-3 text-sm text-warning-foreground">
               {t("ops.drivers.suspendPending")}
             </p>
           )}

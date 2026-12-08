@@ -12,7 +12,7 @@ import { StatusBadge } from "./status-badge"
 export function TripCard({ trip, onClick, extra }: { trip: Trip; onClick?: () => void; extra?: ReactNode }) {
   const t = useT()
   return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl border bg-card p-4 text-left transition hover:border-primary/40">
+    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-2xl border bg-card p-4 text-left transition hover:border-primary">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary">
         <CarFront className="size-5" />
       </span>
