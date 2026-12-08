@@ -222,7 +222,13 @@ export interface Car {
 }
 
 /** A point the customer picked on the map (Step 4), with the address shown to them when they booked. */
-export interface GeoPoint { lat: number; lng: number; address?: string }
+export interface GeoPoint {
+  lat: number
+  lng: number
+  address?: string
+  /** Step 13: the place picked from search (name, area, district). Kept while the pin stays within 100 m of it. */
+  name?: string
+}
 
 export interface Trip {
   id: string
@@ -239,6 +245,10 @@ export interface Trip {
   pickupAt?: GeoPoint
   dropoffAt?: GeoPoint
   distanceKm: number
+  /** Step 13: "road" when distanceKm came from openrouteservice, "estimated" for straight km x the road factor. */
+  distanceSource?: DistanceSource
+  /** Step 13: road minutes from openrouteservice (road km only). */
+  routeMinutes?: number
   /** Hours for hourly hire, days for daily hire. */
   hireQuantity?: number
   scheduledFor?: string
@@ -318,7 +328,32 @@ export interface Incident { id: string; tripId?: string; type: IncidentType; des
 export interface PricingPlan { name: PlanName; firstKm: number; perKm: number; sharedSeatPercent: number; isActive: boolean }
 /** Fixed price for a trip between the airport and a place. No price means the private-ride formula is used. */
 export interface AirportZone { placeId: PlaceId; price?: number }
-export interface PricingConfig { plans: PricingPlan[]; airportZones: AirportZone[] }
+export interface PricingConfig { plans: PricingPlan[]; airportZones: AirportZone[]; /** Step 13. Missing on older local data. */ tariff?: Tariff }
+
+/** Step 13: where a trip's km came from. */
+export type DistanceSource = "road" | "estimated"
+
+/**
+ * Step 13: the RURA taxi tariff the prices follow. The ordinary first-km and per-km prices are the active plan's;
+ * the tariff adds its name and date, the airport prices (used when no zone price applies) and the waiting rule.
+ */
+export interface Tariff {
+  name: string
+  /** "YYYY-MM-DD", the date of RURA's decision. */
+  decidedOn?: string
+  airportFirstKm?: number
+  airportPerKm?: number
+  /** Waiting: free minutes, then waitingBlockRwf for each started block of waitingBlockMinutes. Charged only with the live meter (Step 14). */
+  waitingFreeMinutes: number
+  waitingBlockMinutes: number
+  waitingBlockRwf: number
+}
+
+/** Step 13: a place found by name (Photon, via our server), or one of ours, saved or recent. */
+export interface PlaceHit { name: string; area?: string; district?: string; lat: number; lng: number }
+
+/** Step 13: road distance between two points, or "estimated" when routing is not available. */
+export type RouteResult = { source: "road"; km: number; minutes: number } | { source: "estimated" }
 
 export interface AdminUser {
   id: string

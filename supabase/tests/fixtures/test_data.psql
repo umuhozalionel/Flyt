@@ -125,6 +125,8 @@ insert into public.airport_zones (place_id, price) values
   ('kicukiro', 9000),
   ('kcc', 10000);
 
+update public.pricing_tariff set name = '', decided_on = null, airport_first_km = null, airport_per_km = null, waiting_free_minutes = 15, waiting_block_minutes = 15, waiting_block_rwf = 0 where id = 1;
+
 insert into public.firms (id, name, type, rura_licence_no, licence_expiry, tin, momo_merchant_code, airtel_merchant_code, fee_percent, hourly_rate, daily_rate, status, tips_enabled) values
   ('firm-1', 'Kigali City Cabs Cooperative', 'taxi', 'RURA/TX/2025/0418', pg_temp.day(590), '103847261', '*182*8*1*482910#', '*500*4*2*482911#', 12, null, null, 'active', false),
   ('firm-2', 'Imena Mobility Rentals', 'rental', 'RURA/RN/2025/0281', pg_temp.day(450), '109284735', '*182*8*1*731640#', '*500*4*2*731641#', 12, 12000, 40000, 'active', false),

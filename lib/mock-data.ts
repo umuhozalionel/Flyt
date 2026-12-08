@@ -5,6 +5,7 @@ import { defaultSettings } from "./additions"
 import { defaultPlaceData } from "./places"
 import { addSignInData, type SignInData } from "./local-accounts"
 import type {
+  Tariff,
   InvoiceCredit,
   PricingChange,
   DriverPosition,
@@ -132,13 +133,30 @@ const addDaysUtc = (day: string, days: number) => new Date(Date.parse(`${day}T12
 /** The 5 places of the start data. They are quick picks only (Step 13 brings search for any place in Rwanda). */
 export const START_PLACES: PlaceId[] = ["city-centre", "kacyiru", "nyamirambo", "kimihurura", "airport"]
 
-/** Price plans (unchanged by Step 12). Airport zones keep only places in the start data. */
+/**
+ * Step 13: the latest RURA taxi-cab tariff that could be read: Board Decision No. 002/BD/RD-TRP/RURA/015 of 26 October
+ * 2015 (rura.rw). Ordinary taxis Rwf 1,500 the first km and Rwf 500 each further km; airport taxis Rwf 2,500 and Rwf 600;
+ * waiting 15 minutes free, then Rwf 1,000 for each 15 minutes. RURA's newer tariff file (2024) is a scan and could not
+ * be read: Ops must check these figures ("Tariff not confirmed with RURA" until the Compliance row is Approved).
+ */
+export const START_TARIFF: Tariff = {
+  name: "RURA taxi cab tariff, Board Decision No. 002/BD/RD-TRP/RURA/015",
+  decidedOn: "2015-10-26",
+  airportFirstKm: 2500,
+  airportPerKm: 600,
+  waitingFreeMinutes: 15,
+  waitingBlockMinutes: 15,
+  waitingBlockRwf: 1000,
+}
+
+/** Price plans: Baseline follows the tariff's ordinary taxi prices (Step 13). Airport zones keep only places in the start data. */
 export const pricingFor = (active: PlanName, zones: PricingConfig["airportZones"]): PricingConfig => ({
   plans: [
-    { name: "Baseline", firstKm: 1500, perKm: 1000, sharedSeatPercent: 40, isActive: active === "Baseline" },
+    { name: "Baseline", firstKm: 1500, perKm: 500, sharedSeatPercent: 40, isActive: active === "Baseline" },
     { name: "Test", firstKm: 1200, perKm: 750, sharedSeatPercent: 40, isActive: active === "Test" },
   ],
   airportZones: zones,
+  tariff: { ...START_TARIFF },
 })
 
 /** Every test account's phone number (unique Rwandan mobile numbers, made up). */

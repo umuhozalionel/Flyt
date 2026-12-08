@@ -6,10 +6,10 @@ import { Skeleton } from "@/components/shared/skeleton"
 import { formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { touchesAirport } from "@/lib/pricing"
-import type { Company, GeoPoint, PaymentMethod, TripType } from "@/lib/types"
+import type { Company, DistanceSource, GeoPoint, PaymentMethod, TripType } from "@/lib/types"
 import type { BookingDraft } from "./types"
 
-export type OptionQuote = { fare: number; distanceKm: number; rate?: number } | { error: string }
+export type OptionQuote = { fare: number; distanceKm: number; rate?: number; /** Step 13: road km or estimated. */ source?: DistanceSource } | { error: string }
 
 const rideOptions: { type: TripType; label: TranslationKey; detail: TranslationKey; icon: typeof CarFront }[] = [
   { type: "private", label: "rider.book.private", detail: "rider.book.privateDetail", icon: CarFront },
@@ -165,9 +165,14 @@ export function BookScreen(props: {
       )}
       <div className="mt-5 rounded-xl bg-secondary px-4 py-3">
         <div className="flex justify-between text-sm">
-          <span>{selected && !("error" in selected) ? t("rider.book.estimate", { km: selected.distanceKm }) : t("rider.book.estimateNoKm")}</span>
+          <span data-testid="book-km">
+            {selected && !("error" in selected)
+              ? t(selected.source === "road" ? "rider.book.estimateRoad" : selected.source === "estimated" ? "rider.book.estimateEstimated" : "rider.book.estimate", { km: selected.distanceKm })
+              : t("rider.book.estimateNoKm")}
+          </span>
           <span className="font-bold">{selected && !("error" in selected) ? formatMoney(selected.fare) : "—"}</span>
         </div>
+        {selected && !("error" in selected) && selected.source === "estimated" && !isHire && <p className="mt-1 text-xs text-muted-foreground">{t("rider.book.estimatedNote")}</p>}
         <p className="mt-1 text-xs text-muted-foreground">{t("rider.book.fixedTax")}</p>
       </div>
       {props.offline && (

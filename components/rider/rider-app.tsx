@@ -25,7 +25,8 @@ import { firmsOffering, OUTSIDE_RWANDA, quoteFareAt, touchesAirport } from "@/li
 import { activeStatuses, cancelledStatuses } from "@/lib/trip-rules"
 import { useLive, useOnline } from "@/lib/use-live"
 import { useStored } from "@/lib/use-stored"
-import type { GeoPoint, Language, PaymentMethod, PlaceId, Trip, TripType } from "@/lib/types"
+import { straightKm } from "@/lib/gps"
+import type { GeoPoint, Language, PaymentMethod, PlaceHit, PlaceId, Trip, TripType } from "@/lib/types"
 import { AccountScreen } from "./account-screen"
 import { BookScreen, type OptionQuote } from "./book-screen"
 import { CancelSheet } from "./cancel-sheet"
@@ -90,6 +91,12 @@ export default function RiderApp() {
   const [pickTarget, setPickTarget] = useState<{ at: LngLat; version: number }>({ at: lngLatOf(placePoint("kimihurura")), version: 0 })
   const [pickCenter, setPickCenter] = useState<LngLat>(pickTarget.at)
   const [pickAddress, setPickAddress] = useState<string>()
+  // Step 13: the place picked from search, kept while the pin stays within 100 m of it.
+  const [pickName, setPickName] = useState<{ name: string; at: LngLat }>()
+  const pickNameRef = useRef(pickName)
+  useEffect(() => {
+    pickNameRef.current = pickName
+  }, [pickName])
   const lookupSeq = useRef(0)
   const jumpToMe = useRef(false)
   const { message, toast, clear } = useToastMessage()
@@ -133,6 +140,12 @@ export default function RiderApp() {
   const trips = useLive(() => api.getRiderTrips(riderId), ["trips"], [riderId])
   const etas = useLive(() => api.getPickupEtas({ lat: draft.pickupAt.lat, lng: draft.pickupAt.lng }, ["private", "shared_commute", "airport", "hourly", "daily"]), ["drivers", "cars", "firms", "positions"], [draft.pickupAt.lat, draft.pickupAt.lng])
   const roadFactor = useLive(() => api.getRoadFactor(), ["extras"])
+  // Step 13: road km between the two points (openrouteservice through our server), else estimated.
+  const roadRoute = useLive(
+    () => api.getRoute(lngLatOf(draft.pickupAt), lngLatOf(draft.dropoffAt)),
+    [],
+    [draft.pickupAt.lat, draft.pickupAt.lng, draft.dropoffAt.lat, draft.dropoffAt.lng],
+  )
   const assignment = useLive(() => (tripId ? api.getTripAssignment(tripId) : Promise.resolve(undefined)), ["trips", "drivers", "cars", "firms"], [tripId])
 
   const rider = riderData.data
@@ -188,8 +201,9 @@ export default function RiderApp() {
   }, [location.position, setDraft, lookUp, nearText])
 
   // Price preview for each ride type, from the active plan and the firm that would run it (Step 4: between the points).
+  const road = roadRoute.data?.source === "road" ? roadRoute.data : undefined
   const quotes = useMemo(() => {
-    if (!pricing.data || !firms.data || roadFactor.data == null) return undefined
+    if (!pricing.data || !firms.data || roadFactor.data == null || roadRoute.loading) return undefined
     const types: TripType[] = sharedOk ? ["private", "shared_commute", "airport", "hourly", "daily"] : ["private", "airport", "hourly", "daily"]
     const result: Partial<Record<TripType, OptionQuote>> = {}
     const pickup = lngLatOf(draft.pickupAt)
@@ -198,15 +212,15 @@ export default function RiderApp() {
       try {
         const firm = firmsOffering(type, firms.data)[0]
         if (!firm) throw new Error(t("rider.book.unavailable"))
-        const quote = quoteFareAt({ type, pickup, dropoff, hireQuantity: draft.hireQuantity, firm, roadFactor: roadFactor.data }, pricing.data)
-        result[type] = { fare: quote.fare, distanceKm: quote.distanceKm, rate: type === "hourly" ? firm.hourlyRate : type === "daily" ? firm.dailyRate : undefined }
+        const quote = quoteFareAt({ type, pickup, dropoff, hireQuantity: draft.hireQuantity, firm, roadFactor: roadFactor.data, roadKm: road?.km }, pricing.data)
+        result[type] = { fare: quote.fare, distanceKm: quote.distanceKm, source: quote.distanceSource, rate: type === "hourly" ? firm.hourlyRate : type === "daily" ? firm.dailyRate : undefined }
       } catch (error) {
         const message = errorText(error, t("rider.book.unavailable"))
         result[type] = { error: message === OUTSIDE_RWANDA ? t("pick.outside") : /different pickup/.test(message) ? t("rider.book.samePlace") : message }
       }
     }
     return result
-  }, [pricing.data, firms.data, roadFactor.data, sharedOk, draft.pickupAt, draft.dropoffAt, draft.hireQuantity, t])
+  }, [pricing.data, firms.data, roadFactor.data, roadRoute.loading, road, sharedOk, draft.pickupAt, draft.dropoffAt, draft.hireQuantity, t])
 
   const features = useFeatures()
   // Step 10: what the company pays for the selected ride (the same rules as the database, fixed at booking).
@@ -237,6 +251,7 @@ export default function RiderApp() {
     setPickCenter(at)
     pickCenterRef.current = at
     setPickAddress(point.address ?? nearText(at))
+    setPickName(point.name ? { name: point.name, at } : undefined)
     go("pick")
   }
 
@@ -247,6 +262,9 @@ export default function RiderApp() {
       if (samePoint(pickCenterRef.current, center)) return
       pickCenterRef.current = center
       setPickCenter(center)
+      // Step 13: the map arriving at a picked place keeps its name and address; a nudge looks the address up again.
+      if (pickNameRef.current && straightKm(pickNameRef.current.at, center) <= 0.015) return
+      if (pickNameRef.current && straightKm(pickNameRef.current.at, center) > 0.1) setPickName(undefined)
       lookupSeq.current++
       setPickAddress(undefined)
       if (inRwanda(center)) lookUp(center, setPickAddress)
@@ -254,9 +272,37 @@ export default function RiderApp() {
     [lookUp],
   )
 
+  /** Step 13: a place picked from search or the lists: the map moves there and the address is the place's. */
+  const pickPlace = useCallback((hit: PlaceHit) => {
+    const at: LngLat = [hit.lng, hit.lat]
+    lookupSeq.current++
+    const named = { name: hit.name, at }
+    pickNameRef.current = named
+    setPickName(named)
+    setPickAddress(api.hitAddress(hit))
+    setPickCenter(at)
+    setPickTarget((current) => ({ at, version: current.version + 1 }))
+  }, [])
+
+
+  // Step 13: places from the customer's earlier trips, newest first, no repeats.
+  const recentPlaces = useMemo(() => {
+    const out: PlaceHit[] = []
+    for (const trip of trips.data ?? []) {
+      for (const point of [trip.dropoffAt, trip.pickupAt]) {
+        const name = point?.name ?? point?.address
+        if (!point || !name || out.some((item) => item.name === name)) continue
+        out.push({ name, lat: point.lat, lng: point.lng })
+      }
+      if (out.length >= 5) break
+    }
+    return out.slice(0, 5)
+  }, [trips.data])
+
   function confirmPick() {
     if (!pickAddress || !inRwanda(pickCenter)) return
-    const point: GeoPoint = { lat: pickCenter[1], lng: pickCenter[0], address: pickAddress }
+    const keepName = pickName && straightKm(pickName.at, pickCenter) <= 0.1 ? pickName.name : undefined
+    const point: GeoPoint = { lat: pickCenter[1], lng: pickCenter[0], address: pickAddress, ...(keepName ? { name: keepName } : {}) }
     setDraft(picking === "pickup" ? { pickupAt: point } : { dropoffAt: point })
     go("book")
   }
@@ -398,6 +444,8 @@ export default function RiderApp() {
             outside={!inRwanda(pickCenter)}
             location={location.state}
             rider={rider}
+            recent={recentPlaces}
+            onPickPlace={pickPlace}
             onUseLocation={useMyLocationForPick}
             onJump={(point) => setPickTarget((current) => ({ at: point, version: current.version + 1 }))}
             onConfirm={confirmPick}

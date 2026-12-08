@@ -467,6 +467,10 @@ deno_version = 2
 [functions.account-code]
 verify_jwt = false
 
+# Step 13: place search by name and road distance. Called before a booking (no sign-in needed to search).
+[functions.geo]
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 

@@ -11,7 +11,7 @@ import { platformFeeChoices } from "@/lib/config"
 import { formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { distanceBetween, placeName, places } from "@/lib/places"
-import { activePlan, distanceFare, fareSplit, sharedSeatFare } from "@/lib/pricing"
+import { activePlan, distanceFare, EMPTY_TARIFF, fareSplit, sharedSeatFare } from "@/lib/pricing"
 import type { AirportZone, Firm, PlatformFeePercent, PricingConfig, PricingPlan } from "@/lib/types"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData } from "./ops-data"
@@ -55,6 +55,7 @@ export function PricingScreen() {
     <>
       <PageHeader title={t("ops.pricing.title")} detail={t("ops.pricing.detail")} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <TariffCard key={JSON.stringify(pricing.tariff ?? null)} pricing={pricing} />
         {pricing.plans.map((plan) => (
           <PlanCard key={`${plan.name}-${plan.firstKm}-${plan.perKm}-${plan.sharedSeatPercent}`} plan={plan} />
         ))}
@@ -64,6 +65,97 @@ export function PricingScreen() {
         <AirportZones key={JSON.stringify(pricing.airportZones) + activePlan(pricing).name} pricing={pricing} />
       </div>
     </>
+  )
+}
+
+/**
+ * Step 13: the RURA taxi tariff the prices follow: its name and date, the airport prices and the waiting rule.
+ * "Tariff not confirmed with RURA" until the tariff question in Settings > Compliance is Approved.
+ */
+function TariffCard({ pricing }: { pricing: PricingConfig }) {
+  const t = useT()
+  const { busy, run } = useRun()
+  const compliance = useLive(() => api.getComplianceItems(), ["compliance"])
+  const confirmed = compliance.data?.find((item) => item.id === "rura-tariff")?.status === "approved"
+  const tariff = pricing.tariff ?? EMPTY_TARIFF
+  const text = (value: number | undefined) => (value == null ? "" : String(value))
+  const [values, setValues] = useState({
+    name: tariff.name,
+    decidedOn: tariff.decidedOn ?? "",
+    airportFirstKm: text(tariff.airportFirstKm),
+    airportPerKm: text(tariff.airportPerKm),
+    waitingFreeMinutes: text(tariff.waitingFreeMinutes),
+    waitingBlockMinutes: text(tariff.waitingBlockMinutes),
+    waitingBlockRwf: text(tariff.waitingBlockRwf),
+  })
+  const set = (key: keyof typeof values) => (event: { target: { value: string } }) => setValues((current) => ({ ...current, [key]: event.target.value }))
+  const changed = JSON.stringify(values) !== JSON.stringify({ name: tariff.name, decidedOn: tariff.decidedOn ?? "", airportFirstKm: text(tariff.airportFirstKm), airportPerKm: text(tariff.airportPerKm), waitingFreeMinutes: text(tariff.waitingFreeMinutes), waitingBlockMinutes: text(tariff.waitingBlockMinutes), waitingBlockRwf: text(tariff.waitingBlockRwf) })
+  const number = (value: string) => (value.trim() === "" ? undefined : Number(value))
+  const plan = activePlan(pricing)
+  return (
+    <Card
+      className="lg:col-span-2"
+      title={t("tariff.title")}
+      action={compliance.data && (confirmed ? <Badge>{t("tariff.confirmed")}</Badge> : <Badge variant="destructive" data-testid="tariff-unconfirmed">{t("tariff.notConfirmed")}</Badge>)}
+    >
+      <p className="text-sm text-muted-foreground">{t("tariff.detail")}</p>
+      <p className="mt-2 text-sm font-medium" data-testid="tariff-shown">
+        {tariff.name ? `${tariff.name}${tariff.decidedOn ? ` · ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${tariff.decidedOn}T00:00:00Z`))}` : ""}` : t("tariff.none")}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {t("ops.pricing.plan", { name: plan.name })}: {formatMoney(plan.firstKm)} · {formatMoney(plan.perKm)}/km
+        {tariff.airportFirstKm != null && tariff.airportPerKm != null && ` · ${t("tariff.airportShort")}: ${formatMoney(tariff.airportFirstKm)} · ${formatMoney(tariff.airportPerKm)}/km`}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("tariff.waitingRule", { free: tariff.waitingFreeMinutes, price: formatMoney(tariff.waitingBlockRwf), block: tariff.waitingBlockMinutes })}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("tariff.waitingLater")}</p>
+      {!confirmed && compliance.data && <p className="mt-1 text-xs text-muted-foreground">{t("tariff.notConfirmedDetail")}</p>}
+      <form
+        className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void run(
+            () =>
+              api.setTariff({
+                name: values.name,
+                decidedOn: values.decidedOn || undefined,
+                airportFirstKm: number(values.airportFirstKm),
+                airportPerKm: number(values.airportPerKm),
+                waitingFreeMinutes: Number(values.waitingFreeMinutes),
+                waitingBlockMinutes: Number(values.waitingBlockMinutes),
+                waitingBlockRwf: Number(values.waitingBlockRwf),
+              }),
+            t("tariff.saved"),
+          )
+        }}
+      >
+        <Field id="tariff-name" label={t("tariff.name")} className="sm:col-span-3">
+          <Input id="tariff-name" required maxLength={160} value={values.name} onChange={set("name")} />
+        </Field>
+        <Field id="tariff-date" label={t("tariff.date")}>
+          <Input id="tariff-date" type="date" value={values.decidedOn} onChange={set("decidedOn")} />
+        </Field>
+        <Field id="tariff-airport-first" label={t("tariff.airportFirstKm")}>
+          <Input id="tariff-airport-first" type="number" min={0} step={1} inputMode="numeric" value={values.airportFirstKm} onChange={set("airportFirstKm")} />
+        </Field>
+        <Field id="tariff-airport-per" label={t("tariff.airportPerKm")}>
+          <Input id="tariff-airport-per" type="number" min={0} step={1} inputMode="numeric" value={values.airportPerKm} onChange={set("airportPerKm")} />
+        </Field>
+        <Field id="tariff-wait-free" label={t("tariff.waitingFree")}>
+          <Input id="tariff-wait-free" type="number" min={0} max={120} step={1} required inputMode="numeric" value={values.waitingFreeMinutes} onChange={set("waitingFreeMinutes")} />
+        </Field>
+        <Field id="tariff-wait-block" label={t("tariff.waitingBlock")}>
+          <Input id="tariff-wait-block" type="number" min={1} max={60} step={1} required inputMode="numeric" value={values.waitingBlockMinutes} onChange={set("waitingBlockMinutes")} />
+        </Field>
+        <Field id="tariff-wait-rwf" label={t("tariff.waitingRwf")}>
+          <Input id="tariff-wait-rwf" type="number" min={0} step={1} required inputMode="numeric" value={values.waitingBlockRwf} onChange={set("waitingBlockRwf")} />
+        </Field>
+        <div className="flex items-end justify-end sm:col-span-3">
+          <Button type="submit" className="min-h-11" disabled={busy || !changed}>
+            {busy ? t("common.saving") : t("tariff.save")}
+          </Button>
+        </div>
+      </form>
+    </Card>
   )
 }
 

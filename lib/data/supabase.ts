@@ -43,6 +43,7 @@ import type {
   RewardPoints,
   Rider,
   SharedTripView,
+  Tariff,
   Tip,
   TipDetails,
   Trip,
@@ -73,10 +74,12 @@ function camel<T>(row: Row | null | undefined): T {
     const lat = out[`${end}Lat`]
     const lng = out[`${end}Lng`]
     const address = out[`${end}Address`]
+    const name = out[`${end}Name`]
     delete out[`${end}Lat`]
     delete out[`${end}Lng`]
     delete out[`${end}Address`]
-    if (typeof lat === "number" && typeof lng === "number") out[`${end}At`] = { lat, lng, ...(typeof address === "string" ? { address } : {}) }
+    delete out[`${end}Name`]
+    if (typeof lat === "number" && typeof lng === "number") out[`${end}At`] = { lat, lng, ...(typeof address === "string" ? { address } : {}), ...(typeof name === "string" ? { name } : {}) }
   }
   return out as T
 }
@@ -362,8 +365,14 @@ export const supabaseSource: DataSource = {
   getCompanyInvoices: () => select<CompanyInvoice>("company_invoices"),
   getIncidents: () => select<Incident>("incidents"),
   async getPricing(): Promise<PricingConfig> {
-    const [plans, zones] = await Promise.all([select<PricingConfig["plans"][number]>("pricing_plans"), select<PricingConfig["airportZones"][number]>("airport_zones")])
-    return { plans: plans.sort((a, b) => a.name.localeCompare(b.name)), airportZones: zones }
+    const [plans, zones, tariffs] = await Promise.all([select<PricingConfig["plans"][number]>("pricing_plans"), select<PricingConfig["airportZones"][number]>("airport_zones"), select<Tariff & { id: number }>("pricing_tariff")])
+    const row = tariffs[0] as (Tariff & { id?: number; updatedAt?: string }) | undefined
+    const tariff: Tariff | undefined = row ? { ...row } : undefined
+    if (tariff) {
+      delete (tariff as { id?: number }).id
+      delete (tariff as { updatedAt?: string }).updatedAt
+    }
+    return { plans: plans.sort((a, b) => a.name.localeCompare(b.name)), airportZones: zones, ...(tariff ? { tariff } : {}) }
   },
   getAdmins: () => select<AdminUser>("admins"),
 
@@ -553,6 +562,8 @@ export const supabaseSource: DataSource = {
               p_payment_method: input.paymentMethod,
               p_hire_quantity: input.hireQuantity ?? null,
               p_scheduled_for: input.scheduledFor ?? null,
+              p_pickup_name: input.pickupAt.name ?? null,
+              p_dropoff_name: input.dropoffAt.name ?? null,
             })
           : await rpc("create_booking", { p_pickup: input.pickup, p_dropoff: input.dropoff, p_type: input.type, p_payment_method: input.paymentMethod, p_hire_quantity: input.hireQuantity ?? null, p_scheduled_for: input.scheduledFor ?? null }),
       ),
@@ -765,6 +776,20 @@ export const supabaseSource: DataSource = {
   },
   async updateAirportZones(zones) {
     await write(["pricing"], () => rpc("update_airport_zones", { p_zones: zones }))
+    return this.getPricing()
+  },
+  async setTariff(tariff) {
+    await write(["pricing"], () =>
+      rpc("set_tariff", {
+        p_name: tariff.name,
+        p_decided_on: tariff.decidedOn || null,
+        p_airport_first_km: tariff.airportFirstKm ?? null,
+        p_airport_per_km: tariff.airportPerKm ?? null,
+        p_waiting_free_minutes: tariff.waitingFreeMinutes,
+        p_waiting_block_minutes: tariff.waitingBlockMinutes,
+        p_waiting_block_rwf: tariff.waitingBlockRwf,
+      }),
+    )
     return this.getPricing()
   },
   setFirmFee: (firmId, feePercent) => write(["firms"], async () => one<Firm>(await rpc("set_firm_fee", { p_firm: firmId, p_fee_percent: feePercent }))),

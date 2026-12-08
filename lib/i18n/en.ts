@@ -11,6 +11,7 @@ import admin from "./en-admin"
 import companies from "./en-companies"
 import phone from "./en-phone"
 import compliance from "./en-compliance"
+import search from "./en-search"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
@@ -28,6 +29,7 @@ const en = {
   ...companies,
   ...phone,
   ...compliance,
+  ...search,
   "brand.name": "Flyt",
   "meta.title": "Flyt App — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",

@@ -17,14 +17,16 @@ import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { CUSTOMER_KEY, DRIVER_KEY } from "../app-access"
 import { newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
 import { deviceId } from "../device-id"
-import { FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
+import { checkTariff, EMPTY_TARIFF, FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
+import { knownRoute } from "../geo-search"
+import type { LngLat } from "../map"
 import { inRwanda } from "../rwanda-border"
 import { assertMove, reassignableStatuses } from "../trip-rules"
 import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, HEADING_HOME_MAX_HOURS, isVerifiedRider, LOST_ITEM_CHAT_HOURS, LOST_ITEM_DAYS, newPin, PIN_MAX_TRIES, preferencesOf, rewardPoints, tipOpen } from "../additions"
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
-import type { AdminUser, AppNotification, AppSettings, ArchiveKind, AuditEntry, Car, CommuteRoute, CompanyBenefit, CompanyInvite, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, InvoiceCredit, JobOffer, NotificationType, PricingChange, Rider, Trip, TripStatus, Viewer } from "../types"
+import type { AdminUser, AppNotification, AppSettings, ArchiveKind, AuditEntry, Car, CommuteRoute, CompanyBenefit, CompanyInvite, DistanceSource, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, InvoiceCredit, JobOffer, NotificationType, PricingChange, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { AdminPortal, AuthPortal, DataSource, QuoteInput, RideQuote, SignInEventType, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -399,21 +401,32 @@ function pickFirm(type: Trip["type"]): Firm {
 /** Statuses in which the customer can read the trip PIN (Step 5). */
 const PIN_VISIBLE: Trip["status"][] = ["driver_arriving", "driver_arrived"]
 
-function quote(input: QuoteInput): RideQuote & { pickupPlace?: string; dropoffPlace?: string } {
+/** Step 13: the pricing with its tariff (older local data has none yet: the empty tariff, like the database row). */
+function pricingOf(s: MockDb) {
+  s.pricing.tariff ??= { ...EMPTY_TARIFF }
+  return s.pricing
+}
+
+function quote(input: QuoteInput): RideQuote & { pickupPlace?: string; dropoffPlace?: string; distanceSource?: DistanceSource; routeMinutes?: number } {
   const firm = pickFirm(input.type)
   if (input.pickupAt && input.dropoffAt) {
     const s = store()
     const roadFactor = s.settings.gpsRoadFactor ?? defaultSettings.gpsRoadFactor
-    const at = quoteFareAt({ type: input.type, pickup: [input.pickupAt.lng, input.pickupAt.lat], dropoff: [input.dropoffAt.lng, input.dropoffAt.lat], hireQuantity: input.hireQuantity, firm, roadFactor }, s.pricing)
-    return { ...at, firmId: firm.id }
+    const pickup: LngLat = [input.pickupAt.lng, input.pickupAt.lat]
+    const dropoff: LngLat = [input.dropoffAt.lng, input.dropoffAt.lat]
+    // Step 13: road km from a route fetched for these points in the last 30 minutes (app.road_route), else estimated.
+    const road = knownRoute(pickup, dropoff)
+    const at = quoteFareAt({ type: input.type, pickup, dropoff, hireQuantity: input.hireQuantity, firm, roadFactor, roadKm: road?.km }, pricingOf(s))
+    return { ...at, firmId: firm.id, ...(road && at.distanceSource === "road" ? { routeMinutes: road.minutes } : {}) }
   }
-  return { ...quoteFare({ ...input, firm }, store().pricing), firmId: firm.id }
+  return { ...quoteFare({ ...input, firm }, pricingOf(store())), firmId: firm.id }
 }
 
-/** A picked point as stored on a trip: the address trimmed to 200 characters, empty dropped (app.create_booking_at). */
-function storedPoint(point: { lat: number; lng: number; address?: string }) {
+/** A picked point as stored on a trip: the address trimmed to 200 characters, the place name to 120, empty dropped (app.create_booking_at). */
+function storedPoint(point: { lat: number; lng: number; address?: string; name?: string }) {
   const address = point.address?.trim().slice(0, 200)
-  return { lat: point.lat, lng: point.lng, ...(address ? { address } : {}) }
+  const name = point.name?.trim().slice(0, 120)
+  return { lat: point.lat, lng: point.lng, ...(address ? { address } : {}), ...(name ? { name } : {}) }
 }
 
 function newRider(phone: string, name: string, companyId?: string): Rider {
@@ -671,7 +684,7 @@ export const mockSource: DataSource = {
   async getFeeInvoices() { await delay(); return clone(store().feeInvoices) },
   async getCompanyInvoices() { await delay(); return clone(store().companyInvoices) },
   async getIncidents() { await delay(); return clone(store().incidents) },
-  async getPricing() { await delay(); return clone(store().pricing) },
+  async getPricing() { await delay(); return clone(pricingOf(store())) },
   async getAdmins() { await delay(); return clone(store().admins) },
 
   async requestSignInCode(phone) {
@@ -999,6 +1012,8 @@ export const mockSource: DataSource = {
       dropoff,
       ...(points ? { pickupAt: points.pickup, dropoffAt: points.dropoff } : {}),
       distanceKm: priced.distanceKm,
+      ...(points ? { distanceSource: priced.distanceSource ?? "estimated" } : {}),
+      ...(points && priced.routeMinutes != null ? { routeMinutes: priced.routeMinutes } : {}),
       hireQuantity: input.type === "hourly" || input.type === "daily" ? input.hireQuantity ?? 1 : undefined,
       scheduledFor: input.scheduledFor,
       fare: priced.fare,
@@ -1631,6 +1646,15 @@ export const mockSource: DataSource = {
     store().pricing.airportZones = zones
     commit(["pricing"])
     return clone(store().pricing)
+  },
+
+  async setTariff(tariff) {
+    await delay()
+    requirePlatform()
+    const s = store()
+    pricingOf(s).tariff = checkTariff(tariff, kigaliDay(new Date()))
+    commit(["pricing"])
+    return clone(pricingOf(s))
   },
 
   async setFirmFee(firmId, feePercent) {
@@ -2982,6 +3006,7 @@ function auditSnapshot(): Record<string, Rows> {
     bonus_targets: byKey(s.bonusTargets, (row) => row.id),
     pricing_plans: byKey(s.pricing.plans, (row) => row.name),
     airport_zones: byKey(s.pricing.airportZones, (row) => row.placeId),
+    pricing_tariff: { "1": { ...pricingOf(s).tariff } },
     trips: byKey(s.trips, (row) => row.id, ["fare", "platformFee", "paymentStatus", "paymentMethod", "corrections", "archivedAt", "voidedAt", "voidReason", "ebmCreditNoteAt", "scheduledFor", "pickup", "dropoff", "pickupAt", "dropoffAt", "opsNote"]),
   }
 }

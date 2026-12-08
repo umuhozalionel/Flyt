@@ -179,6 +179,9 @@ export const exportEvents = (fromDay: string, toDay: string) => source.exportEve
 export const setActivePlan: DataSource["setActivePlan"] = (name) => source.setActivePlan(name)
 export const updatePlan: DataSource["updatePlan"] = (name, values) => source.updatePlan(name, values)
 export const updateAirportZones: DataSource["updateAirportZones"] = (zones) => source.updateAirportZones(zones)
+export const setTariff: DataSource["setTariff"] = (tariff) => source.setTariff(tariff)
+// Step 13: search by name and road distance, through our server (lib/geo-search.ts), the same for both data sources.
+export { getRoute, hitAddress, hitDetail, matchLocal, searchPlaces } from "./geo-search"
 export const setFirmFee: DataSource["setFirmFee"] = (firmId, feePercent) => source.setFirmFee(firmId, feePercent)
 export const correctTripFare: DataSource["correctTripFare"] = (input) => source.correctTripFare(input)
 export const setFirmRates: DataSource["setFirmRates"] = (firmId, rates) => source.setFirmRates(firmId, rates)

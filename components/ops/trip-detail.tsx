@@ -3,7 +3,7 @@
 import { companyPart, customerPart } from "@/lib/benefits"
 import { ArrowLeft, Download, Star } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { MapView } from "@/components/shared/map-view"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Badge } from "@/components/ui/badge"
@@ -17,7 +17,7 @@ import { formatDate, formatMoney, formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { feePercentOf, tripTimeline } from "@/lib/ops"
 import { tripPlaceLabel } from "@/lib/places"
-import type { Trip } from "@/lib/types"
+import type { GeoPoint, Trip } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import type { OpsData } from "./ops-data"
@@ -61,7 +61,18 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
                 [t("ops.trips.firm"), firm ? `${firm.name} · ${firm.ruraLicenceNo}` : "—"],
                 [t("ops.trips.driver"), driver ? <Link href={`/ops/drivers?id=${driver.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{driver.name}</Link> : "—"],
                 [t("ops.trips.car"), car ? <Link href={`/ops/cars?id=${car.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{`${car.plate} · ${car.colour} ${car.make} ${car.model}`}</Link> : "—"],
-                [t("ops.trips.distance"), hire ? t(trip.type === "hourly" ? "ops.trips.hours" : "ops.trips.days", { count: trip.hireQuantity ?? 1 }) : t("common.km", { km: trip.distanceKm })],
+                ...(trip.pickupAt ? ([[t("ops.trip.pickupAt"), <PointFact key="pickup" point={trip.pickupAt} />]] as [string, ReactNode][]) : []),
+                ...(trip.dropoffAt ? ([[t("ops.trip.dropoffAt"), <PointFact key="dropoff" point={trip.dropoffAt} />]] as [string, ReactNode][]) : []),
+                [
+                  t("ops.trips.distance"),
+                  hire
+                    ? t(trip.type === "hourly" ? "ops.trips.hours" : "ops.trips.days", { count: trip.hireQuantity ?? 1 })
+                    : trip.distanceSource === "road"
+                      ? t("ops.trip.roadKm", { km: trip.distanceKm, min: trip.routeMinutes ?? "?" })
+                      : trip.distanceSource === "estimated"
+                        ? t("ops.trip.estimatedKm", { km: trip.distanceKm })
+                        : t("common.km", { km: trip.distanceKm }),
+                ],
                 [t("ops.trips.plan"), trip.planName],
                 ...(trip.commuteRouteId ? ([[t("ops.trips.route"), trip.commuteRouteId]] as [string, string][]) : []),
                 ...(trip.cancelReason ? ([[t("ops.trips.cancelReason"), `${trip.cancelReason}${trip.cancelledBy ? ` (${t(`ops.cancelledBy.${trip.cancelledBy}` as TranslationKey)})` : ""}`]] as [string, string][]) : []),
@@ -274,5 +285,19 @@ function RouteCard({ tripId }: { tripId: string }) {
     >
       <p className="text-sm text-muted-foreground">{points.length ? t("gps.routePoints", { count: points.length, from: formatDate(points[0].at), to: formatDate(points[points.length - 1].at) }) : t("gps.noRoute")}</p>
     </Card>
+  )
+}
+
+/** Step 13: a picked point for Ops: the place picked from search (if any), the address, and the exact point. */
+function PointFact({ point }: { point: GeoPoint }) {
+  const t = useT()
+  return (
+    <span className="flex flex-col" data-testid="ops-point">
+      {point.name && <span className="font-medium">{t("ops.trip.pickedPlace")}: {point.name}</span>}
+      {point.address && point.address !== point.name && <span>{point.address}</span>}
+      <span className="font-mono text-xs text-muted-foreground">
+        {t("ops.trip.exactPoint")}: {point.lat.toFixed(6)}, {point.lng.toFixed(6)}
+      </span>
+    </span>
   )
 }

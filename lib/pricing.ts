@@ -2,7 +2,7 @@ import { DEFAULT_ROAD_FACTOR, pointKm, straightKm } from "./gps"
 import { nearestPlace, placeLngLat, type LngLat } from "./map"
 import { distanceBetween, places } from "./places"
 import { inRwanda } from "./rwanda-border"
-import type { Firm, PlaceId, PlanName, PricingConfig, PricingPlan, TripType } from "./types"
+import type { DistanceSource, Firm, Tariff, PlaceId, PlanName, PricingConfig, PricingPlan, TripType } from "./types"
 
 // Fare engine used for price previews. The same rules run in Postgres (supabase/migrations),
 // and tests/pricing-parity.test.ts proves both give the same results.
@@ -96,9 +96,11 @@ export interface PointFareInput {
   firm?: Pick<Firm, "hourlyRate" | "dailyRate">
   /** The Ops road factor (gps_road_factor). */
   roadFactor?: number
+  /** Step 13: road km from openrouteservice for these two points. Missing: straight km x the road factor ("estimated"). */
+  roadKm?: number
 }
 
-export interface PointFareQuote extends FareQuote { pickupPlace: PlaceId; dropoffPlace: PlaceId }
+export interface PointFareQuote extends FareQuote { pickupPlace: PlaceId; dropoffPlace: PlaceId; distanceSource: DistanceSource }
 
 export const OUTSIDE_RWANDA = "Flyt works only inside Rwanda"
 
@@ -120,9 +122,10 @@ export function quoteFareAt(input: PointFareInput, config: PricingConfig): Point
   if (!inRwanda(input.pickup) || !inRwanda(input.dropoff)) throw new FareError(OUTSIDE_RWANDA)
   const plan = activePlan(config)
   const hire = input.type === "hourly" || input.type === "daily"
-  const distanceKm = pointKm(input.pickup, input.dropoff, input.roadFactor ?? DEFAULT_ROAD_FACTOR)
+  const road = input.roadKm != null && Number.isFinite(input.roadKm) && input.roadKm > 0
+  const distanceKm = road ? Math.round(input.roadKm! * 10) / 10 : pointKm(input.pickup, input.dropoff, input.roadFactor ?? DEFAULT_ROAD_FACTOR)
   if (distanceKm < MIN_RIDE_KM && !hire) throw new FareError("Choose different pickup and drop-off places")
-  const base = { distanceKm, planName: plan.name, pickupPlace: nearestPlace(input.pickup), dropoffPlace: nearestPlace(input.dropoff) }
+  const base = { distanceKm, planName: plan.name, pickupPlace: nearestPlace(input.pickup), dropoffPlace: nearestPlace(input.dropoff), distanceSource: (road ? "road" : "estimated") as DistanceSource }
   switch (input.type) {
     case "private":
       return { ...base, fare: distanceFare(distanceKm, plan), rule: "distance" }
@@ -134,7 +137,7 @@ export function quoteFareAt(input: PointFareInput, config: PricingConfig): Point
       const zonePlace = nearestPlace(other)
       const zone = config.airportZones.find((item) => item.placeId === zonePlace)
       if (zone?.price != null && straightKm(placeLngLat(zonePlace), other) <= AIRPORT_ZONE_RADIUS_KM) return { ...base, fare: zone.price, rule: "airport_zone" }
-      return { ...base, fare: distanceFare(distanceKm, plan), rule: "airport_fallback" }
+      return { ...base, fare: distanceFare(distanceKm, airportRates(plan, config)), rule: "airport_fallback" }
     }
     case "hourly":
     case "daily": {
@@ -145,6 +148,44 @@ export function quoteFareAt(input: PointFareInput, config: PricingConfig): Point
       return { ...base, fare: rate * quantity, rule: input.type }
     }
   }
+}
+
+/** Step 13: the tariff before anyone sets it (the database row starts the same). */
+export const EMPTY_TARIFF: Tariff = { name: "", waitingFreeMinutes: 15, waitingBlockMinutes: 15, waitingBlockRwf: 0 }
+
+/** Step 13: the same checks as public.set_tariff. Returns the tariff as stored. */
+export function checkTariff(input: Tariff, today: string): Tariff {
+  const name = (input.name ?? "").trim().slice(0, 160)
+  if (name.length < 3) throw new Error("Give the tariff its name as RURA wrote it")
+  if ((input.airportFirstKm == null) !== (input.airportPerKm == null)) throw new Error("Set both airport prices, or neither")
+  if (input.decidedOn && !/^\d{4}-\d{2}-\d{2}$/.test(input.decidedOn)) throw new Error("Enter the tariff date")
+  if (input.decidedOn && input.decidedOn > today) throw new Error("The tariff date can't be in the future")
+  const whole = (value: number | undefined, min: number, max: number) => value == null || (Number.isInteger(value) && value >= min && value <= max)
+  if (!whole(input.airportFirstKm, 0, 1_000_000) || !whole(input.airportPerKm, 0, 1_000_000) || !whole(input.waitingBlockRwf, 0, 1_000_000)) throw new Error("Prices are whole Rwf amounts")
+  if (!whole(input.waitingFreeMinutes, 0, 120)) throw new Error("Free waiting is 0 to 120 minutes")
+  if (!whole(input.waitingBlockMinutes, 1, 60)) throw new Error("A waiting block is 1 to 60 minutes")
+  return {
+    name,
+    ...(input.decidedOn ? { decidedOn: input.decidedOn } : {}),
+    ...(input.airportFirstKm != null ? { airportFirstKm: input.airportFirstKm, airportPerKm: input.airportPerKm } : {}),
+    waitingFreeMinutes: input.waitingFreeMinutes,
+    waitingBlockMinutes: input.waitingBlockMinutes,
+    waitingBlockRwf: input.waitingBlockRwf,
+  }
+}
+
+/** Step 13: the tariff's airport prices when both are set, else the plan's (public.fare_quote_at). */
+export function airportRates(plan: Pick<PricingPlan, "firstKm" | "perKm">, config: Pick<PricingConfig, "tariff">) {
+  const tariff = config.tariff
+  if (tariff?.airportFirstKm != null && tariff.airportPerKm != null) return { firstKm: tariff.airportFirstKm, perKm: tariff.airportPerKm }
+  return plan
+}
+
+/** Step 13: the waiting charge in the tariff's rule: free minutes, then a price for each started block. */
+export function waitingCharge(minutes: number, tariff: Pick<Tariff, "waitingFreeMinutes" | "waitingBlockMinutes" | "waitingBlockRwf">) {
+  const over = Math.max(0, Math.ceil(minutes) - tariff.waitingFreeMinutes)
+  if (over === 0 || tariff.waitingBlockMinutes <= 0) return 0
+  return Math.ceil(over / tariff.waitingBlockMinutes) * tariff.waitingBlockRwf
 }
 
 /** How a fare is split between the firm and Flyt Ltd's platform fee. */

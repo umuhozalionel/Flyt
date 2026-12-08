@@ -2,6 +2,7 @@ import { buildSeed, START_PLACES, type MockDb } from "../lib/mock-data"
 import { buildTestData } from "../tests/fixtures/test-data"
 import { defaultPlaceData } from "../lib/places"
 import { LOCAL_TEST_PASSWORD } from "../lib/local-accounts"
+import { EMPTY_TARIFF } from "../lib/pricing"
 
 // SQL generated from the app's own data, so Supabase and local data start from the same rows: supabase/seed.sql (the
 // small start data, lib/mock-data.ts) and supabase/tests/fixtures/test_data.psql (the larger test data that each database
@@ -123,6 +124,9 @@ delete from public.places where id not in (${keep});
   }
   out.push(rows("pricing_plans", ["name", "first_km", "per_km", "shared_seat_percent", "is_active"], seed.pricing.plans.map((plan) => [v(plan.name), v(plan.firstKm), v(plan.perKm), v(plan.sharedSeatPercent), v(plan.isActive)])))
   out.push(rows("airport_zones", ["place_id", "price"], seed.pricing.airportZones.map((zone) => [v(zone.placeId), v(zone.price)])))
+  // Step 13: the RURA tariff row (the migration makes it empty).
+  const tariff = seed.pricing.tariff ?? EMPTY_TARIFF
+  out.push(`update public.pricing_tariff set name = ${v(tariff.name)}, decided_on = ${tariff.decidedOn ? `${v(tariff.decidedOn)}::date` : "null"}, airport_first_km = ${v(tariff.airportFirstKm)}, airport_per_km = ${v(tariff.airportPerKm)}, waiting_free_minutes = ${v(tariff.waitingFreeMinutes)}, waiting_block_minutes = ${v(tariff.waitingBlockMinutes)}, waiting_block_rwf = ${v(tariff.waitingBlockRwf)} where id = 1;\n`)
   out.push(rows("firms", ["id", "name", "type", "rura_licence_no", "licence_expiry", "tin", "momo_merchant_code", "airtel_merchant_code", "fee_percent", "hourly_rate", "daily_rate", "status", "tips_enabled"], seed.firms.filter((firm) => firm.id !== "flyt-ltd").map((firm) => [v(firm.id), v(firm.name), v(firm.type), v(firm.ruraLicenceNo), day(firm.licenceExpiry), v(firm.tin), v(firm.momoMerchantCode), v(firm.airtelMerchantCode), v(firm.feePercent), v(firm.hourlyRate), v(firm.dailyRate), v(firm.status), v(!!firm.tipsEnabled)])))
   // Step 10: a company that has applied is added after the trips, with the benefits (below).
   const approved = seed.companies.filter((company) => company.status !== "applied")

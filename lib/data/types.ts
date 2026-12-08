@@ -71,6 +71,7 @@ import type {
   PlaceDistance,
   PushSettings,
   SystemHealth,
+  Tariff,
 } from "../types"
 
 /** Change topics. A subscriber is called when data in one of its topics changes, in this tab or another. */
@@ -390,6 +391,8 @@ export interface DataSource {
   setActivePlan(name: PlanName): Promise<PricingConfig>
   updatePlan(name: PlanName, values: Partial<Pick<PricingPlan, "firstKm" | "perKm" | "sharedSeatPercent">>): Promise<PricingConfig>
   updateAirportZones(zones: AirportZone[]): Promise<PricingConfig>
+  /** Step 13: the RURA tariff's name, date, airport prices and waiting rule. Platform admins; audited. */
+  setTariff(tariff: Tariff): Promise<PricingConfig>
   setFirmFee(firmId: string, feePercent: PlatformFeePercent): Promise<Firm>
   /** A firm's own hire rates, set by its firm admin (or a platform admin). A rate left out means the firm does not offer that hire. */
   setFirmRates(firmId: string, rates: FirmRates): Promise<Firm>
