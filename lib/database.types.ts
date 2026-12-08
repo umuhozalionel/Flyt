@@ -1862,7 +1862,7 @@ isOneToOne: false
 { Args: { "p_company": string }; Returns: undefined
                            },
 "login_email_for":
-{ Args: { "p_login": string }; Returns: string
+{ Args: { "p_device"?: string,"p_login": string }; Returns: string
                            },
 "mark_credit_note_issued":
 { Args: { "p_reason"?: string,"p_trip": string }; Returns: {
@@ -2022,7 +2022,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "note_code_attempt":
-{ Args: { "p_agent"?: string,"p_event": string,"p_login": string,"p_portal": string }; Returns: number
+{ Args: { "p_agent"?: string,"p_device"?: string,"p_event": string,"p_login": string,"p_portal": string }; Returns: number
                            },
 "offer_ends_at":
 { Args: { "p_trip": string }; Returns: string
@@ -3485,7 +3485,7 @@ isOneToOne: false
 { Args: { "p_token": string }; Returns: Json
                            },
 "sign_in_check":
-{ Args: { "p_agent"?: string,"p_login": string,"p_password": string,"p_portal": string }; Returns: string
+{ Args: { "p_agent"?: string,"p_device"?: string,"p_login": string,"p_password": string,"p_portal": string }; Returns: string
                            },
 "signup_firms":
 { Args: Record<PropertyKey, never>; Returns: {

@@ -3,13 +3,17 @@ import { readFileSync } from "node:fs"
 import { __resetMockStore, loginKey, mockSource as api } from "@/lib/data/mock"
 import { LOCAL_TEST_PASSWORD } from "@/lib/local-accounts"
 import { buildTestData } from "./fixtures/test-data"
+import { __useDeviceId } from "@/lib/device-id"
 import { featureFlags } from "@/lib/config"
 import { formatPhone, isEmailLogin, normalizePhone } from "@/lib/format"
 
 // Step 11: sign in with a phone number or an email, for every account kind, on local data.
 // The same rules run in Postgres (supabase/tests/phone_sign_in_test.sql) and against a real local Supabase (tests/db/sign-in.test.ts).
 beforeEach(() => __resetMockStore(buildTestData(new Date())))
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  __useDeviceId()
+})
 
 const WRONG = "Wrong phone number, email or password"
 const codeFrom = (note?: string) => note?.match(/\d{6}/)?.[0] ?? ""
@@ -88,6 +92,29 @@ describe.each(kinds)("$kind", ({ kind, email, phone, id }) => {
     vi.setSystemTime(new Date("2026-12-08T10:15:01Z"))
     expect(await signIn(kind, phone, LOCAL_TEST_PASSWORD)).toContain(id)
   })
+  test("Step 18: wrong passwords lock that device only; the person still signs in on their own device", async () => {
+    __useDeviceId("someone-elses-laptop")
+    for (let i = 0; i < 5; i++) await expect(signIn(kind, phone, "wrong password")).rejects.toThrow(WRONG)
+    await expect(signIn(kind, phone, LOCAL_TEST_PASSWORD)).rejects.toThrow("Too many tries")
+    __useDeviceId("their-own-phone")
+    expect(await signIn(kind, phone, LOCAL_TEST_PASSWORD)).toContain(id)
+    // Still logged: 5 failures and 1 lock, under the phone typed.
+    const history = (await api.getSignInHistory()).filter((row) => row.email === phone)
+    expect(history.filter((row) => row.event === "failed_sign_in")).toHaveLength(5)
+    expect(history.filter((row) => row.event === "sign_in_locked")).toHaveLength(1)
+  })
+  test("Step 18: changing device ids doesn't give endless tries: after 20, new devices wait; a known device never does", async () => {
+    __useDeviceId("their-own-phone")
+    expect(await signIn(kind, email, LOCAL_TEST_PASSWORD)).toContain(id)
+    for (let device = 1; device <= 4; device++) {
+      __useDeviceId(`guessing-device-${device}`)
+      for (let i = 0; i < 5; i++) await expect(signIn(kind, email, "wrong password")).rejects.toThrow(WRONG)
+    }
+    __useDeviceId("guessing-device-5")
+    await expect(signIn(kind, email, LOCAL_TEST_PASSWORD)).rejects.toThrow("Too many tries. Wait 15 minutes")
+    __useDeviceId("their-own-phone")
+    expect(await signIn(kind, email, LOCAL_TEST_PASSWORD)).toContain(id)
+  }, 30_000)
   test("an unknown phone number is locked the same way (nothing tells whether it exists)", async () => {
     for (let i = 0; i < 5; i++) await expect(signIn(kind, "0788 000 009", "x")).rejects.toThrow(WRONG)
     await expect(signIn(kind, "0788 000 009", "x")).rejects.toThrow("Too many tries")
@@ -112,6 +139,9 @@ describe("forgot password", () => {
     await api.requestPasswordCode("0788 410 302", "customer")
     for (let i = 0; i < 5; i++) await expect(api.setPasswordWithCode({ login: "0788 410 302", code: "000000", password: "brand new pass", portal: "customer" })).rejects.toThrow("wrong or has expired")
     await expect(api.requestPasswordCode("0788 410 302", "customer")).rejects.toThrow("Too many tries")
+    // Step 18: another device can still ask for a code.
+    __useDeviceId("their-own-phone")
+    expect((await api.requestPasswordCode("0788 410 302", "customer")).sent).toBe(true)
   })
   test("invited staff with a phone set their password with a code to the invite email, then the phone works", async () => {
     await api.inviteAdmin({ name: "Grace", email: "grace@example.com", phone: "0788 555 901", role: "firm_admin", firmId: "firm-2" }, "admin-1")

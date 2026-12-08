@@ -67,11 +67,11 @@ select throws_ok($$select sign_in_check('0788 330 111', 'flyt-dev-only', 'driver
 select is(sign_in_check('driver-2@flyt.test', 'flyt-dev-only', 'driver'), 'driver-2@flyt.test', 'the email is its own login key');
 select pg_temp.as_runner();
 select is((select count(*)::int from sign_in_history where event = 'sign_in_locked' and at >= now() and email = '+250788330111'), 1, 'the lock is in the sign-in history');
-update app.sign_in_locks set locked_until = now() - interval '1 second' where login = '+250788330111';
+update app.sign_in_locks set locked_until = now() - interval '1 second' where login = '+250788330111|unknown';
 select pg_temp.as_anon();
 select is(sign_in_check('0788 330 111', 'flyt-dev-only', 'driver'), 'driver-2@flyt.test', 'after 15 minutes the right password works again');
 select pg_temp.as_runner();
-select is((select count(*)::int from app.sign_in_locks where login = '+250788330111'), 0, 'a right password clears the count');
+select is((select count(*)::int from app.sign_in_locks where login = '+250788330111|unknown'), 0, 'a right password clears the count');
 select pg_temp.as_anon();
 select is(sign_in_check('0788 000 009', 'x', 'customer') is null and sign_in_check('0788 000 009', 'x', 'customer') is null and sign_in_check('0788 000 009', 'x', 'customer') is null
   and sign_in_check('0788 000 009', 'x', 'customer') is null and sign_in_check('0788 000 009', 'x', 'customer') is null, true, 'an unknown phone counts wrong tries too');

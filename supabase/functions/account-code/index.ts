@@ -34,17 +34,19 @@ const waitMessage = (minutes: number) => `Too many tries. Wait ${minutes} minute
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: cors })
   if (request.method !== "POST") return reply({ error: "Method not allowed" }, 405)
-  const input = (await request.json().catch(() => ({}))) as { action?: string; login?: string; code?: string; portal?: string; agent?: string }
+  const input = (await request.json().catch(() => ({}))) as { action?: string; login?: string; code?: string; portal?: string; agent?: string; device?: string }
   const login = String(input.login ?? "").slice(0, 120)
   const portal = ["customer", "driver", "staff"].includes(String(input.portal)) ? String(input.portal) : "customer"
   const agent = input.agent ? String(input.agent).slice(0, 300) : null
+  // Step 18: wrong codes lock this device only (the browser's random id), never the login everywhere.
+  const device = input.device ? String(input.device).slice(0, 64) : null
   if (!login.trim()) return reply({ error: "Enter your phone number or email" }, 400)
 
   try {
-    const email = await rpc<string | null>("login_email_for", { p_login: login })
+    const email = await rpc<string | null>("login_email_for", { p_login: login, p_device: device })
 
     if (input.action === "send") {
-      const wait = await rpc<number>("note_code_attempt", { p_login: login, p_event: "reset_requested", p_portal: portal, p_agent: agent })
+      const wait = await rpc<number>("note_code_attempt", { p_login: login, p_event: "reset_requested", p_portal: portal, p_agent: agent, p_device: device })
       if (wait > 0) return reply({ error: waitMessage(wait) }, 429)
       // The same answer whether or not the phone or email has an account.
       if (email) {
@@ -61,10 +63,10 @@ Deno.serve(async (request) => {
       const response = email ? await auth("verify", { type: "email", email, token: code }) : undefined
       const session = response?.ok ? ((await response.json()) as { access_token?: string; refresh_token?: string }) : undefined
       if (!session?.access_token || !session.refresh_token) {
-        const wait = await rpc<number>("note_code_attempt", { p_login: login, p_event: "failed_sign_in", p_portal: portal, p_agent: agent })
+        const wait = await rpc<number>("note_code_attempt", { p_login: login, p_event: "failed_sign_in", p_portal: portal, p_agent: agent, p_device: device })
         return reply({ error: wait > 0 ? waitMessage(wait) : WRONG_CODE }, 400)
       }
-      await rpc("note_code_attempt", { p_login: login, p_event: "password_reset", p_portal: portal, p_agent: agent })
+      await rpc("note_code_attempt", { p_login: login, p_event: "password_reset", p_portal: portal, p_agent: agent, p_device: device })
       return reply({ access_token: session.access_token, refresh_token: session.refresh_token })
     }
 

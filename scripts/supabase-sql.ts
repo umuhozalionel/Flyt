@@ -70,7 +70,9 @@ export function seedPeople(seed: MockDb = buildSeed(SEED_REFERENCE)) {
 }
 
 export function testOtpToml(seed: MockDb = buildSeed(SEED_REFERENCE)) {
-  const phones = [...new Set(seedPeople(seed).map((person) => phoneDigits(person.phone)))]
+  // Local only: the start data's phones and the test data's (tests/db sign in some test-data people by phone code).
+  const people = [...seedPeople(seed), ...seedPeople(buildTestData(SEED_REFERENCE, { driversOnline: false }))]
+  const phones = [...new Set(people.map((person) => phoneDigits(person.phone)))]
   return phones.map((phone) => `${phone} = "${TEST_OTP}"`).join("\n")
 }
 

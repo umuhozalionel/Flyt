@@ -10,9 +10,9 @@ import { ThemeProvider } from "./theme"
 
 export function Providers({ children }: { children: ReactNode }) {
   // One service worker for the whole app: offline page, cached app files, and notifications.
-  // Only in production builds, so development always loads fresh files.
+  // Only in production builds; in development registerServiceWorker removes any old worker instead (Step 18).
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") void registerServiceWorker()
+    void registerServiceWorker()
   }, [])
   return (
     <I18nProvider>

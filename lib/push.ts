@@ -11,10 +11,36 @@ import type { AppNotification, Viewer } from "./types"
 
 export const pushSupported = () => typeof window !== "undefined" && "serviceWorker" in navigator && "Notification" in window
 
+/** Step 18: the build this page came from (next.config.mjs). The service worker names its cache after it. */
+export const buildId = process.env.NEXT_PUBLIC_BUILD_ID ?? ""
+/** Production only: the worker's address carries the build id, so a new build installs a new worker and drops old files. */
+export const serviceWorkerUrl = (id: string = buildId) => `/sw.js?build=${encodeURIComponent(id)}`
+const isProduction = () => process.env.NODE_ENV === "production"
+
+/**
+ * Step 18: in development the service worker is never registered, and any worker left from an earlier production run on
+ * this address (npm run start) is removed with its caches, so `next dev` always serves fresh files.
+ */
+export async function removeServiceWorkers() {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return 0
+  try {
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    await Promise.all(registrations.map((registration) => registration.unregister()))
+    if ("caches" in window) for (const key of await caches.keys()) if (key.startsWith("flyt-")) await caches.delete(key)
+    return registrations.length
+  } catch {
+    return 0
+  }
+}
+
 export async function registerServiceWorker() {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return undefined
+  if (!isProduction() || !buildId) {
+    await removeServiceWorkers()
+    return undefined
+  }
   try {
-    return await navigator.serviceWorker.register("/sw.js", { scope: "/" })
+    return await navigator.serviceWorker.register(serviceWorkerUrl(), { scope: "/" })
   } catch {
     return undefined
   }

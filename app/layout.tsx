@@ -6,6 +6,7 @@ import en from "@/lib/i18n/en"
 import "@fontsource-variable/inter"
 import "./globals.css"
 import { brand } from "@/lib/brand"
+import { devWorkerCleanupScript } from "@/lib/sw-dev"
 
 export const metadata: Metadata = {
   title: en["meta.title"],
@@ -42,6 +43,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Script id="flyt-theme" strategy="beforeInteractive">
           {themeScript}
         </Script>
+        {process.env.NODE_ENV !== "production" && (
+          <Script id="flyt-dev-sw-cleanup" strategy="beforeInteractive">
+            {devWorkerCleanupScript}
+          </Script>
+        )}
         <Providers>{children}</Providers>
       </body>
     </html>

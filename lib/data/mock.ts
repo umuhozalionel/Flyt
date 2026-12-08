@@ -16,6 +16,7 @@ import { PAUSE_ALERT_MINUTES, pauseAlertDue, totalPausedSeconds } from "../live-
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { CUSTOMER_KEY, DRIVER_KEY } from "../app-access"
 import { newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
+import { deviceId } from "../device-id"
 import { FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
 import { inRwanda } from "../rwanda-border"
 import { assertMove, reassignableStatuses } from "../trip-rules"
@@ -487,23 +488,47 @@ function codeEmailFor(login: string) {
   return accountForLogin(key)?.email ?? rowsWithPhone(key).map(({ row }) => row.email?.toLowerCase()).find(Boolean)
 }
 const locks = () => (store().signInLocks ??= {})
-/** Minutes still to wait after 5 wrong tries, or 0. */
-function lockWait(key: string) {
-  const until = locks()[key]?.lockedUntil
+/**
+ * Step 18 (same rules as Postgres app.device_wait): a login is locked on one device only, so nobody can keep someone
+ * else out by typing wrong passwords. 5 wrong tries lock that device for 15 minutes. 20 wrong tries from any devices
+ * make NEW devices wait 15 minutes; a device that signed in to this login before is never held up by that.
+ */
+const lockKey = (key: string) => `${key}|${deviceId()}`
+const guardKey = (key: string) => `${key}|new-devices`
+const knownKey = (key: string) => `${key}|known|${deviceId()}`
+function slotWait(slot: string) {
+  const until = locks()[slot]?.lockedUntil
   return until && Date.parse(until) > Date.now() ? Math.ceil((Date.parse(until) - Date.now()) / 60_000) : 0
 }
+/** Minutes this device must still wait for this login, or 0. */
+function lockWait(key: string) {
+  return Math.max(slotWait(lockKey(key)), locks()[knownKey(key)] ? 0 : slotWait(guardKey(key)))
+}
+/** Count one failure on a slot; `limit` within 15 minutes lock it for 15 minutes. True when this one locked it. */
+function countFailure(slot: string, limit: number) {
+  const now = Date.now()
+  const lock = locks()[slot]
+  const fresh = !lock || now - Date.parse(lock.firstAt) > 15 * 60_000 || (!!lock.lockedUntil && Date.parse(lock.lockedUntil) <= now)
+  const failures = fresh ? 1 : lock.failures + 1
+  if (failures >= limit) {
+    locks()[slot] = { failures: 0, firstAt: nowIso(), lockedUntil: new Date(now + 15 * 60_000).toISOString() }
+    return true
+  }
+  locks()[slot] = { failures, firstAt: fresh ? nowIso() : lock.firstAt }
+  return false
+}
+/** A right password or code: this device's count is cleared and it becomes a known device for this login. */
+function deviceOk(key: string) {
+  delete locks()[lockKey(key)]
+  locks()[knownKey(key)] = { failures: 0, firstAt: nowIso() }
+}
 const tooManyTries = (minutes: number) => new Error(`Too many tries. Wait ${minutes} minutes and try again`)
-/** One wrong try: 5 within 15 minutes lock the login for 15 minutes. Logged in the sign-in history. */
+/** One wrong try: 5 within 15 minutes lock this device for this login for 15 minutes. Logged in the sign-in history. */
 function failedTry(key: string, portal: AuthPortal) {
   logSignIn("failed_sign_in", key, portal)
-  const now = Date.now()
-  const lock = locks()[key]
-  const fresh = !lock || now - Date.parse(lock.firstAt) > 15 * 60_000 || (!!lock.lockedUntil && Date.parse(lock.lockedUntil) <= now)
-  const next = fresh ? { failures: 1, firstAt: nowIso() } : { ...lock, failures: lock.failures + 1 }
-  if (next.failures >= 5) {
-    locks()[key] = { failures: 0, firstAt: nowIso(), lockedUntil: new Date(now + 15 * 60_000).toISOString() }
-    logSignIn("sign_in_locked", key, portal)
-  } else locks()[key] = { failures: next.failures, firstAt: next.firstAt }
+  const locked = countFailure(lockKey(key), 5)
+  countFailure(guardKey(key), 20)
+  if (locked) logSignIn("sign_in_locked", key, portal)
   commit(["audit"])
 }
 function checkPassword(login: string, password: string, portal: AuthPortal): LocalAccount {
@@ -517,7 +542,7 @@ function checkPassword(login: string, password: string, portal: AuthPortal): Loc
     failedTry(key, portal)
     throw new Error(WRONG_LOGIN)
   }
-  delete locks()[key]
+  deviceOk(key)
   return account
 }
 /** A new login, or (same email, right password) the existing one. */
@@ -821,7 +846,7 @@ export const mockSource: DataSource = {
       throw new Error("That code is wrong or has expired")
     }
     sent.used = true
-    delete locks()[key]
+    deviceOk(key)
     let account = accountFor(address)
     if (!account) {
       account = newAccount(address, password, nowIso())

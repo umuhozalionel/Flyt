@@ -1,0 +1,4 @@
+// Step 18: development only. Runs before the app's own files load, so a service worker left from an earlier production
+// run on this address (npm run start) can't hand old cached /_next/static files to `next dev`. It removes every worker
+// and every Flyt cache, then reloads once if a worker was controlling the page.
+export const devWorkerCleanupScript = `(function(){try{if(!("serviceWorker" in navigator))return;var c=!!navigator.serviceWorker.controller;navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}).then(function(){return "caches" in window?caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf("flyt-")===0}).map(function(k){return caches.delete(k)}))}):null}).then(function(){if(c&&!sessionStorage.getItem("flyt-sw-cleared")){sessionStorage.setItem("flyt-sw-cleared","1");location.reload()}})}catch(e){}})()`

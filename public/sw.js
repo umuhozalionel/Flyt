@@ -2,24 +2,45 @@
  * - Browser notifications: shows pushes (Web Push with VAPID keys, free) and notifications the open app asks for.
  * - Offline: pages are fetched from the network first; without a connection the last copy or the offline page is shown.
  *   Built files (/_next/static) are cached once. Data (Supabase, map tiles) is never cached here.
+ * Step 18: the app registers /sw.js?build=<build id> in production only. The cache is named after that build, so a new
+ * build installs a new worker and deletes every older cache. A worker registered without a build id (older versions of
+ * Flyt, or a development run) removes itself and all Flyt caches, and reloads the open pages once.
  */
-const VERSION = "flyt-v3"
+const BUILD = new URL(self.location.href).searchParams.get("build")
+const VERSION = BUILD ? `flyt-${BUILD}` : ""
 const SHELL = ["/offline.html", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/icons/badge-72.png"]
 
+const flytCaches = () => caches.keys().then((keys) => keys.filter((key) => key.startsWith("flyt-")))
+
 self.addEventListener("install", (event) => {
+  if (!BUILD) {
+    event.waitUntil(self.skipWaiting())
+    return
+  }
   event.waitUntil(caches.open(VERSION).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()))
 })
 
 self.addEventListener("activate", (event) => {
+  if (!BUILD) {
+    // Old worker with no build id: clear everything and step aside.
+    event.waitUntil(
+      flytCaches()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .then(() => self.registration.unregister())
+        .then(() => self.clients.matchAll({ type: "window" }))
+        .then((clients) => Promise.all(clients.map((client) => client.navigate(client.url).catch(() => undefined)))),
+    )
+    return
+  }
   event.waitUntil(
-    caches
-      .keys()
+    flytCaches()
       .then((keys) => Promise.all(keys.filter((key) => key !== VERSION).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   )
 })
 
 self.addEventListener("fetch", (event) => {
+  if (!BUILD) return
   const request = event.request
   if (request.method !== "GET") return
   const url = new URL(request.url)
@@ -27,7 +48,7 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || url.pathname.startsWith("/fonts/")) {
     event.respondWith(
-      caches.match(request).then(
+      caches.match(request, { cacheName: VERSION }).then(
         (hit) =>
           hit ||
           fetch(request).then((response) => {
@@ -52,7 +73,7 @@ self.addEventListener("fetch", (event) => {
           }
           return response
         })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match("/offline.html"))),
+        .catch(() => caches.match(request, { cacheName: VERSION }).then((hit) => hit || caches.match("/offline.html", { cacheName: VERSION }))),
     )
   }
 })

@@ -3,6 +3,7 @@ import { isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
 import type { Database } from "../database.types"
 import { isEmailLogin, normalizePhone } from "../format"
 import { defaultSettings } from "../additions"
+import { deviceId } from "../device-id"
 import type {
   ArchiveKind,
   InvoiceCredit,
@@ -238,7 +239,7 @@ async function accountCode<T>(body: Record<string, unknown>): Promise<T> {
   const response = await fetch(`${supabaseUrl}/functions/v1/account-code`, {
     method: "POST",
     headers: { "content-type": "application/json", apikey: supabaseAnonKey },
-    body: JSON.stringify({ ...body, agent: typeof navigator === "undefined" ? undefined : navigator.userAgent.slice(0, 300) }),
+    body: JSON.stringify({ ...body, agent: typeof navigator === "undefined" ? undefined : navigator.userAgent.slice(0, 300), device: deviceId() }),
   }).catch(() => undefined)
   if (!response) throw new Error("Can't reach Flyt. Check your connection and try again")
   const data = (await response.json().catch(() => ({}))) as T & { error?: string }
@@ -252,14 +253,14 @@ async function logAuth(event: SignInEventType, email: string, portal: AuthPortal
 }
 /**
  * Step 11: Postgres checks the phone or email and the password first (sign_in_check): it counts wrong tries (5, then a
- * 15-minute wait) and logs them. A phone number is matched to its account there, never in the browser; only the right
+ * 15-minute wait, on this device only since Step 18) and logs them. A phone number is matched to its account there, never in the browser; only the right
  * password gets the login email back, to open the session.
  */
 async function passwordSignIn(login: string, password: string, portal: AuthPortal) {
   const key = cleanLogin(login)
   if (!password) throw new Error("Enter your password")
   const agent = typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300)
-  const { data: found, error: checkError } = await db().rpc("sign_in_check", { p_login: key, p_password: password, p_portal: portal, p_agent: agent ?? undefined })
+  const { data: found, error: checkError } = await db().rpc("sign_in_check", { p_login: key, p_password: password, p_portal: portal, p_agent: agent ?? undefined, p_device: deviceId() })
   if (checkError) throw new Error(/too many tries/i.test(checkError.message) ? checkError.message : authMessage(checkError.message))
   if (!found) throw new Error(WRONG_LOGIN)
   const address = String(found)
