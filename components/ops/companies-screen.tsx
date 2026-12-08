@@ -23,6 +23,7 @@ import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { InvoiceStatusBadge } from "./invoices-screen"
 import { Card, Facts, LoadError, Loading, matches, PageHeader, PlatformOnly } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, BulkArchive, ReasonAction, useShowArchived, withReason } from "./record-actions"
 import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 export function CompanyStatusBadge({ status }: { status: CompanyStatus }) {
@@ -57,6 +58,7 @@ export function CompaniesScreen() {
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
   const [adding, setAdding] = useState(false)
+  const archived = useShowArchived("companies")
   const table = useTable<Company, { query: string; status: string }>({
     id: "companies",
     getId: (company) => company.id,
@@ -76,7 +78,7 @@ export function CompaniesScreen() {
   if (!data) return <Loading />
   if (id) return <CompanyDetail companyId={id} data={data} onBack={() => router.push("/ops/companies")} />
   const { filters } = table
-  const rows = data.companies.filter((company) => (!filters.status || company.status === filters.status) && matches(filters.query, company.name, company.contactName, company.phone, company.joinCode))
+  const rows = data.companies.filter(archived.visible).filter((company) => (!filters.status || company.status === filters.status) && matches(filters.query, company.name, company.contactName, company.phone, company.joinCode))
   const view = table.view(rows)
   const csv = (list: Company[]) => {
     const csvTable = companiesCsv(list)
@@ -94,7 +96,10 @@ export function CompaniesScreen() {
           </Button>
         }
       />
-      <SavedFilters table={table} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SavedFilters table={table} />
+        {archived.toggle}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field id="company-search" label={t("table.search")} className="lg:col-span-2">
           <div className="relative">
@@ -138,7 +143,8 @@ export function CompaniesScreen() {
                 <Td>
                   <Link href={`/ops/companies?id=${company.id}`} className="font-semibold hover:underline py-3 -my-3">
                     {company.name}
-                  </Link>
+                  </Link>{" "}
+                  <ArchivedBadge at={company.archivedAt} />
                 </Td>
                 <Td>
                   {company.contactName}
@@ -171,6 +177,7 @@ export function CompaniesScreen() {
         <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
           <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
         </Button>
+        <BulkArchive kind="company" rows={view.picked} onDone={table.clearSelection} />
       </BulkBar>
       {adding && <CompanyDialog onClose={() => setAdding(false)} onSaved={(company) => router.push(`/ops/companies?id=${company.id}`)} />}
     </>
@@ -180,6 +187,7 @@ export function CompaniesScreen() {
 function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
   const router = useRouter()
+  const { toast } = useOps()
   const [editing, setEditing] = useState(false)
   const company = data.companies.find((item) => item.id === companyId)
   const back = (
@@ -197,13 +205,17 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
     <>
       <PageHeader
         title={company.name}
-        detail={t("ops.companies.detailHint")}
+        detail={company.archivedAt ? `${t("admin.archivedBadge")}: ${company.archiveReason ?? ""}` : t("ops.companies.detailHint")}
         action={
           <div className="flex flex-wrap gap-2">
             <ViewDashboardButton company={company} />
             <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>
+            {company.status === "pending" && !company.archivedAt && (
+              <ReasonAction label={t("admin.activate")} title={t("admin.activateTitle", { name: company.name })} reasonRequired={false} testId="company-activate" run={async (reason) => { await withReason(reason, () => api.updateCompany(company.id, { status: "active" })); toast(t("edit.saved", { name: company.name })) }} />
+            )}
+            <ArchiveAction kind="company" id={company.id} name={company.name} archivedAt={company.archivedAt} />
             {back}
           </div>
         }

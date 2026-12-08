@@ -20,6 +20,8 @@ import { useOpsData } from "./ops-data"
 import { LoadError, Loading, matches, PageHeader } from "./ops-ui"
 import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 import { TripDetail } from "./trip-detail"
+import { ArchivedBadge, BulkArchive, useShowArchived } from "./record-actions"
+import { Badge } from "@/components/ui/badge"
 
 const statuses: TripStatus[] = ["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress", "completed", "cancelled_by_rider", "cancelled_by_driver", "no_driver_found"]
 const types: TripType[] = ["private", "shared_commute", "hourly", "daily", "airport"]
@@ -30,6 +32,7 @@ export function TripsScreen() {
   const id = useSearchParams().get("id")
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
+  const archived = useShowArchived("trips")
   const table = useTable<Trip, { day: string; status: string; type: string; firm: string; company: string; query: string }>({
     id: "trips",
     getId: (trip) => trip.id,
@@ -52,7 +55,7 @@ export function TripsScreen() {
   if (!data) return <Loading />
   if (id) return <TripDetail tripId={id} data={data} onBack={() => router.push("/ops/trips")} />
 
-  const rows = data.trips.filter((trip) => {
+  const rows = data.trips.filter(archived.visible).filter((trip) => {
     const rider = data.riders.find((item) => item.id === trip.riderId)
     const driver = data.drivers.find((item) => item.id === trip.driverId)
     const car = data.cars.find((item) => item.id === trip.carId)
@@ -88,7 +91,11 @@ export function TripsScreen() {
           </Button>
         }
       />
-      <SavedFilters table={table} />
+      <EbmAlert trips={data.trips} onOpen={(tripId) => router.push(`/ops/trips?id=${tripId}`)} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SavedFilters table={table} />
+        {archived.toggle}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <Field id="trip-search" label={t("ops.trips.search")} className="lg:col-span-2">
           <div className="relative">
@@ -176,6 +183,8 @@ export function TripsScreen() {
                 <span className="flex flex-wrap gap-1">
                   <StatusBadge status={trip.status} />
                   <PausedBadge trip={trip} />
+                  {trip.voidedAt && <Badge variant="destructive">{t("admin.voidBadge")}</Badge>}
+                  <ArchivedBadge at={trip.archivedAt} />
                 </span>
               </Td>
               <Td className="text-right font-semibold tabular-nums">{formatMoney(trip.fare)}</Td>
@@ -195,7 +204,29 @@ export function TripsScreen() {
         <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
           <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
         </Button>
+        {/* Only cancelled trips with no receipt can be archived; money trips never. */}
+        <BulkArchive kind="trip" rows={view.picked.filter((trip) => ["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"].includes(trip.status) && !trip.receiptNo)} onDone={table.clearSelection} />
       </BulkBar>
     </>
+  )
+}
+
+/** Step 9: the Ops flag for voided trips that had a receipt: an EBM credit note is needed. */
+export function EbmAlert({ trips, onOpen }: { trips: Trip[]; onOpen: (tripId: string) => void }) {
+  const t = useT()
+  const waiting = trips.filter((trip) => trip.ebmCreditNoteNeeded)
+  if (!waiting.length) return null
+  return (
+    <div role="alert" data-testid="ebm-alert" className="mb-4 rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
+      <p className="font-semibold text-destructive">{t("admin.ebmAlert", { count: waiting.length })}</p>
+      <p className="mt-1 text-muted-foreground">{t("admin.ebmAlertDetail")}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {waiting.map((trip) => (
+          <Button key={trip.id} variant="outline" className="min-h-11" onClick={() => onOpen(trip.id)}>
+            {trip.id} · {trip.receiptNo}
+          </Button>
+        ))}
+      </div>
+    </div>
   )
 }

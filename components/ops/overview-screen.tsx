@@ -11,11 +11,14 @@ import { tripPlaceLabel } from "@/lib/places"
 import { useDriverPositions } from "@/lib/use-driver-position"
 import { Card, Kpi, LoadError, Loading, PageHeader } from "./ops-ui"
 import { useOpsData } from "./ops-data"
+import { useRouter } from "next/navigation"
+import { EbmAlert } from "./trips-screen"
 
 export function OverviewScreen() {
   const t = useT()
   const { data, error } = useOpsData()
   const gps = useDriverPositions()
+  const router = useRouter()
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
   const kpis = opsKpis(data.trips, data.drivers)
@@ -29,6 +32,7 @@ export function OverviewScreen() {
   return (
     <>
       <PageHeader title={t("ops.overview.title")} detail={t("ops.overview.detail")} />
+      <EbmAlert trips={data.trips} onOpen={(tripId) => router.push(`/ops/trips?id=${tripId}`)} />
       {/* Map first: the live map leads the overview. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.4fr_1fr]">
         <Card title={t("ops.overview.map")}>

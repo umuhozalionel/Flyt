@@ -24,6 +24,8 @@ import { Card, Facts, PageHeader } from "./ops-ui"
 import { tripEnd } from "@/lib/map"
 import { pauseText, pauseTimeline } from "@/lib/live-trip"
 import { PausedBadge } from "./paused-badge"
+import { ArchivedBadge } from "./record-actions"
+import { TripActionsCard } from "./trip-actions"
 
 export function TripDetail({ tripId, data, onBack }: { tripId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
@@ -50,7 +52,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
       <PageHeader title={t("ops.trips.detailTitle", { id: trip.id })} detail={`${t(`tripType.${trip.type}` as TranslationKey)} · ${tripPlaceLabel(trip, "pickup")} → ${tripPlaceLabel(trip, "dropoff")}`} action={back} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-4">
-          <Card title={t("ops.trips.summary")} action={<span className="flex gap-1"><StatusBadge status={trip.status} /><PausedBadge trip={trip} /></span>}>
+          <Card title={t("ops.trips.summary")} action={<span className="flex flex-wrap gap-1"><StatusBadge status={trip.status} /><PausedBadge trip={trip} />{trip.voidedAt && <Badge variant="destructive">{t("admin.voidBadge")}</Badge>}{trip.ebmCreditNoteNeeded && <Badge variant="destructive">{t("admin.ebmBadge")}</Badge>}<ArchivedBadge at={trip.archivedAt} /></span>}>
             <Facts
               rows={[
                 [t("ops.trips.rider"), rider ? `${rider.name} · ${formatPhone(rider.phone)}` : trip.riderId],
@@ -89,6 +91,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
           <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={!!driver} />
         </div>
         <div className="flex flex-col gap-4">
+          <TripActionsCard trip={trip} />
           <Card title={t("ops.trips.split")}>
             <dl className="text-sm">
               <div className="flex justify-between py-1.5">
@@ -106,7 +109,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
             </dl>
             <p className="mt-2 text-xs text-muted-foreground">{t("common.taxNote")}</p>
           </Card>
-          {(trip.corrections?.length || (isPlatform && trip.status === "completed")) && <FareCorrections trip={trip} canCorrect={isPlatform && trip.status === "completed"} />}
+          {(trip.corrections?.length || (isPlatform && trip.status === "completed")) && <FareCorrections trip={trip} canCorrect={isPlatform && trip.status === "completed" && !trip.voidedAt} />}
           <Card title={t("ops.trips.payment")}>
             <Facts
               rows={[

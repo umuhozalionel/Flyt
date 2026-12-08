@@ -17,6 +17,10 @@ import { errorText, useOps } from "./ops-context"
 import { useOpsData } from "./ops-data"
 import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
 import { TipsSwitch } from "./additions-settings"
+import { ReasonAction, ReasonDialog, withReason } from "./record-actions"
+import { useLive } from "@/lib/use-live"
+import { fromKigaliInput, kigaliInputValue } from "@/lib/time"
+import { formatDate } from "@/lib/format"
 
 function useRun() {
   const t = useT()
@@ -54,6 +58,7 @@ export function PricingScreen() {
         {pricing.plans.map((plan) => (
           <PlanCard key={`${plan.name}-${plan.firstKm}-${plan.perKm}-${plan.sharedSeatPercent}`} plan={plan} />
         ))}
+        <PriceChanges />
         <FarePreview pricing={pricing} />
         <FirmFees firms={data.firms} />
         <AirportZones key={JSON.stringify(pricing.airportZones) + activePlan(pricing).name} pricing={pricing} />
@@ -67,6 +72,9 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
   const { busy, run } = useRun()
   const [values, setValues] = useState({ firstKm: String(plan.firstKm), perKm: String(plan.perKm), sharedSeatPercent: String(plan.sharedSeatPercent) })
   const [confirming, setConfirming] = useState(false)
+  const [scheduling, setScheduling] = useState(false)
+  const [startsAt, setStartsAt] = useState("")
+  const { toast } = useOps()
   const set = (key: keyof typeof values) => (event: { target: { value: string } }) => setValues((current) => ({ ...current, [key]: event.target.value }))
   const changed = values.firstKm !== String(plan.firstKm) || values.perKm !== String(plan.perKm) || values.sharedSeatPercent !== String(plan.sharedSeatPercent)
   return (
@@ -86,7 +94,9 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
         className="grid grid-cols-1 gap-3 sm:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault()
-          void run(() => api.updatePlan(plan.name, { firstKm: Number(values.firstKm), perKm: Number(values.perKm), sharedSeatPercent: Number(values.sharedSeatPercent) }), t("ops.pricing.saved", { name: plan.name }))
+          // Step 9: a price change has a start time and a reason; trips already booked keep their price.
+          setStartsAt(kigaliInputValue(new Date()))
+          setScheduling(true)
         }}
       >
         <Field id={`${plan.name}-first`} label={t("ops.pricing.firstKm")}>
@@ -105,6 +115,24 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
           </Button>
         </div>
       </form>
+      {scheduling && (
+        <ReasonDialog
+          title={t("ops.pricing.plan", { name: plan.name })}
+          detail={t("admin.price.line", { plan: plan.name, first: formatMoney(Number(values.firstKm)), per: formatMoney(Number(values.perKm)), seat: values.sharedSeatPercent })}
+          confirmLabel={t("ops.pricing.save")}
+          onClose={() => setScheduling(false)}
+          onConfirm={async (reason) => {
+            const when = fromKigaliInput(startsAt)
+            if (!when) throw new Error(t("admin.price.startsHint"))
+            const change = await api.schedulePlanChange(plan.name, { firstKm: Number(values.firstKm), perKm: Number(values.perKm), sharedSeatPercent: Number(values.sharedSeatPercent) }, when, reason)
+            toast(t("admin.price.scheduled", { time: formatDate(change.startsAt) }))
+          }}
+        >
+          <Field id={`${plan.name}-starts`} label={t("admin.price.startsAt")} hint={t("admin.price.startsHint")}>
+            <Input id={`${plan.name}-starts`} type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+          </Field>
+        </ReasonDialog>
+      )}
       {confirming && (
         <Dialog title={t("ops.pricing.confirmTitle", { name: plan.name })} description={t("ops.pricing.confirmDetail")} onClose={() => setConfirming(false)} closeLabel={t("common.close")}>
           <div className="flex justify-end gap-2">
@@ -183,7 +211,8 @@ function FarePreview({ pricing }: { pricing: PricingConfig }) {
 
 function FirmFees({ firms }: { firms: { id: string; name: string; feePercent: PlatformFeePercent }[] }) {
   const t = useT()
-  const { busy, run } = useRun()
+  const { toast } = useOps()
+  const [pending, setPending] = useState<{ id: string; name: string; percent: PlatformFeePercent }>()
   return (
     <Card title={t("ops.pricing.fees")}>
       <p className="mb-3 text-xs text-muted-foreground">{t("ops.pricing.feesDetail")}</p>
@@ -193,7 +222,7 @@ function FirmFees({ firms }: { firms: { id: string; name: string; feePercent: Pl
             <label htmlFor={`fee-${firm.id}`} className="min-w-0 flex-1 font-medium">
               {firm.name}
             </label>
-            <Select id={`fee-${firm.id}`} className="w-24" disabled={busy} value={firm.feePercent} onChange={(event) => void run(() => api.setFirmFee(firm.id, Number(event.target.value) as PlatformFeePercent), t("ops.pricing.feeSaved", { name: firm.name, percent: event.target.value }))}>
+            <Select id={`fee-${firm.id}`} className="w-24" value={firm.feePercent} onChange={(event) => setPending({ id: firm.id, name: firm.name, percent: Number(event.target.value) as PlatformFeePercent })}>
               {platformFeeChoices.map((choice) => (
                 <option key={choice} value={choice}>
                   {choice}%
@@ -203,6 +232,18 @@ function FirmFees({ firms }: { firms: { id: string; name: string; feePercent: Pl
           </li>
         ))}
       </ul>
+      {pending && (
+        <ReasonDialog
+          title={t("admin.feeTitle", { name: pending.name, percent: pending.percent })}
+          detail={t("ops.pricing.feesDetail")}
+          confirmLabel={t("ops.pricing.save")}
+          onClose={() => setPending(undefined)}
+          onConfirm={async (reason) => {
+            await withReason(reason, () => api.setFirmFee(pending.id, pending.percent))
+            toast(t("ops.pricing.feeSaved", { name: pending.name, percent: pending.percent }))
+          }}
+        />
+      )}
     </Card>
   )
 }
@@ -289,5 +330,43 @@ function FirmPricing({ firm }: { firm?: Firm }) {
         </div>
       </div>
     </>
+  )
+}
+
+/** Step 9: price changes with their start time. A change waiting to start can be cancelled. */
+function PriceChanges() {
+  const t = useT()
+  const { toast } = useOps()
+  const changes = useLive(() => api.getPricingChanges(), ["pricing"])
+  const list = (changes.data ?? []).slice(0, 10)
+  return (
+    <Card title={t("admin.price.upcoming")} className="lg:col-span-2">
+      {list.length ? (
+        <ul className="divide-y text-sm" data-testid="price-changes">
+          {list.map((change) => (
+            <li key={change.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+              <span className="font-medium">{t("admin.price.line", { plan: change.planName, first: formatMoney(change.firstKm), per: formatMoney(change.perKm), seat: change.sharedSeatPercent })}</span>
+              <span className="text-muted-foreground">
+                {change.cancelledAt ? t("admin.price.cancelled") : change.appliedAt ? t("admin.price.applied", { time: formatDate(change.appliedAt) }) : t("admin.price.waiting", { time: formatDate(change.startsAt) })}
+              </span>
+              <span className="w-full text-xs text-muted-foreground">{change.reason}</span>
+              {!change.appliedAt && !change.cancelledAt && (
+                <ReasonAction
+                  label={t("admin.price.cancel")}
+                  title={t("admin.price.cancelTitle", { plan: change.planName, time: formatDate(change.startsAt) })}
+                  destructive
+                  run={async (reason) => {
+                    await api.cancelPlanChange(change.id, reason)
+                    toast(t("admin.done"))
+                  }}
+                />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("admin.price.none")}</p>
+      )}
+    </Card>
   )
 }

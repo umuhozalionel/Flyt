@@ -86,7 +86,7 @@ describe("trip flow", () => {
     await expect(api.respondOffer(offer.id, true)).rejects.toThrow("expired")
     vi.useRealTimers()
   })
-  test("reassign from assigned and driver_arriving only", async () => {
+  test("reassign from assigned and driver_arriving; platform admins also once the driver has arrived (Step 9)", async () => {
     const trip = await api.createBooking({ riderId: "rider-20", pickup: "remera", dropoff: "kcc", type: "private", paymentMethod: "momo" })
     const first = await onlineDriver(trip.firmId)
     await api.assignDriver(trip.id, first.id)
@@ -98,7 +98,9 @@ describe("trip flow", () => {
     await api.respondOffer((await pendingOffer(trip.id)).id, true)
     await api.driverArrived(trip.id)
     const third = await onlineDriver(trip.firmId)
-    await expect(api.reassignDriver(trip.id, third.id)).rejects.toThrow()
+    const again = await api.reassignDriver(trip.id, third.id)
+    expect(again).toMatchObject({ status: "assigned", driverId: third.id })
+    expect(again.arrivedAt).toBeUndefined()
   })
   test("cancel needs a reason and frees the driver", async () => {
     const trip = await api.createBooking({ riderId: "rider-20", pickup: "remera", dropoff: "kcc", type: "private", paymentMethod: "momo" })

@@ -7,6 +7,7 @@ import auth from "./en-auth"
 import points from "./en-points"
 import offers from "./en-offers"
 import live from "./en-live"
+import admin from "./en-admin"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
@@ -20,6 +21,7 @@ const en = {
   ...points,
   ...offers,
   ...live,
+  ...admin,
   "brand.name": "Flyt",
   "meta.title": "Flyt App — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",

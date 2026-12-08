@@ -14,7 +14,7 @@ export const companyStaff = (riders: Rider[], companyId: string) => riders.filte
 
 /** Company trips completed in a Kigali month, and what they cost the company. */
 export function companyMonth(trips: Trip[], companyId: string, period: string = kigaliMonth()) {
-  const rows = companyTrips(trips, companyId).filter((trip) => trip.status === "completed" && !!trip.completedAt && kigaliMonth(trip.completedAt) === period)
+  const rows = companyTrips(trips, companyId).filter((trip) => trip.status === "completed" && !trip.voidedAt && !!trip.completedAt && kigaliMonth(trip.completedAt) === period)
   return { trips: rows.length, spend: rows.reduce((sum, trip) => sum + trip.fare, 0) }
 }
 

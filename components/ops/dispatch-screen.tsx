@@ -66,6 +66,9 @@ function useDispatchKeys(onHelp: () => void, onOpen: (tripId: string) => void) {
   }, [onHelp, onOpen])
 }
 
+/** Step 9: platform admins can also reassign once the driver has arrived (the database checks the role). */
+const canReassign = (status: Trip["status"]) => reassignableStatuses.includes(status) || status === "driver_arrived"
+
 export function DispatchScreen() {
   const t = useT()
   const { data, error } = useOpsData()
@@ -112,7 +115,7 @@ export function DispatchScreen() {
   const waiting = data.trips.filter((trip) => trip.status === "requested").sort(byTime)
   const scheduled = data.trips.filter((trip) => trip.status === "scheduled").sort(byTime)
   const accepting = data.trips.filter((trip) => trip.status === "assigned").sort(byTime)
-  const arriving = data.trips.filter((trip) => trip.status === "driver_arriving").sort(byTime)
+  const arriving = data.trips.filter((trip) => trip.status === "driver_arriving" || trip.status === "driver_arrived").sort(byTime)
   // Step 7: trips paused by their driver (in progress), longest pause first. Shown only while there are some.
   const paused = data.trips.filter((trip) => trip.status === "in_progress" && trip.pausedAt).sort((a, b) => a.pausedAt!.localeCompare(b.pausedAt!))
 
@@ -128,8 +131,8 @@ export function DispatchScreen() {
       onAssign={(driverId) =>
         void run(
           `${trip.id}-${driverId}`,
-          () => (reassignableStatuses.includes(trip.status) ? api.reassignDriver(trip.id, driverId, admin?.id) : api.assignDriver(trip.id, driverId, admin?.id)),
-          t(reassignableStatuses.includes(trip.status) ? "ops.dispatch.reassigned" : "ops.dispatch.assigned", { id: trip.id }),
+          () => (canReassign(trip.status) ? api.reassignDriver(trip.id, driverId, admin?.id) : api.assignDriver(trip.id, driverId, admin?.id)),
+          t(canReassign(trip.status) ? "ops.dispatch.reassigned" : "ops.dispatch.assigned", { id: trip.id }),
         ).then((ok) => ok && setReassigning(undefined))
       }
       onCancel={() => setCancelling(trip.id)}
@@ -371,7 +374,7 @@ function DispatchCard(props: {
       )}
       {needsDriver && !props.canAssign && <p className="mt-3 rounded-xl bg-secondary p-3 text-sm text-muted-foreground">{t("ops.dispatch.openQueueNote")}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        {reassignableStatuses.includes(trip.status) && (props.canAssign || driver?.firmId === props.scopeFirm) && (
+        {((reassignableStatuses.includes(trip.status) && (props.canAssign || driver?.firmId === props.scopeFirm)) || (trip.status === "driver_arrived" && props.canAssign)) && (
           <Button variant="outline" className="min-h-11" disabled={!!props.busy} onClick={props.onReassignToggle} aria-expanded={props.reassigning} data-reassign aria-keyshortcuts="r">
             {props.reassigning ? t("ops.dispatch.hideReassign") : t("ops.dispatch.reassign")}
           </Button>

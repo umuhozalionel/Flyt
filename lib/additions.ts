@@ -143,7 +143,7 @@ export function pointsForFare(fare: number, perThousand: number) {
 
 export function rewardPoints(riderId: string, trips: Trip[], settings: AppSettings): RewardPoints {
   const entries = trips
-    .filter((trip) => trip.riderId === riderId && trip.status === "completed" && trip.completedAt)
+    .filter((trip) => trip.riderId === riderId && trip.status === "completed" && !trip.voidedAt && trip.completedAt)
     .map((trip) => ({ tripId: trip.id, points: pointsForFare(trip.fare, settings.pointsPer1000Rwf), reason: "Completed trip", createdAt: trip.completedAt! }))
     .filter((entry) => entry.points > 0)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -154,7 +154,7 @@ export function rewardPoints(riderId: string, trips: Trip[], settings: AppSettin
 export function bonusProgress(driver: Pick<Driver, "id" | "firmId">, targets: BonusTarget[], trips: Trip[], settings: AppSettings, now: Date = new Date()): BonusProgress[] {
   if (!settings.bonusesEnabled) return []
   const today = kigaliDay(now)
-  const done = trips.filter((trip) => trip.driverId === driver.id && trip.status === "completed" && trip.completedAt)
+  const done = trips.filter((trip) => trip.driverId === driver.id && trip.status === "completed" && !trip.voidedAt && trip.completedAt)
   const inPeriod = (trip: Trip, period: BonusTarget["period"]) => {
     const day = kigaliDay(trip.completedAt!)
     if (period === "day") return day === today
@@ -191,8 +191,8 @@ export function isVerifiedRider(rider: Pick<Rider, "companyId"> | undefined, com
 // ── Notifications ────────────────────────────────────────────────────────────────────────
 /** The types each person can get, for the mute settings. */
 export const notificationTypesFor: Record<"rider" | "driver" | "admin", NotificationType[]> = {
-  driver: ["offer_new", "trip_cancelled_by_rider", "trip_cancelled_by_ops", "scheduled_reminder", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed", "chat_message"],
-  rider: ["driver_assigned", "driver_arriving", "driver_arrived", "trip_started", "trip_cancelled_by_ops", "receipt_ready", "scheduled_reminder", "chat_message"],
+  driver: ["offer_new", "trip_cancelled_by_rider", "trip_cancelled_by_ops", "scheduled_reminder", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed", "trip_changed", "chat_message"],
+  rider: ["driver_assigned", "driver_arriving", "driver_arrived", "trip_started", "trip_cancelled_by_ops", "receipt_ready", "scheduled_reminder", "trip_changed", "chat_message"],
   admin: ["invoice_sent", "incident_opened", "request_waiting", "trip_paused_long", "chat_message"],
 }
 

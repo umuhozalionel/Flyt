@@ -1,6 +1,6 @@
 "use client"
 
-import { BellRing, Download, Flag, Pencil, Plus, Power, RotateCcw, Trash2 } from "lucide-react"
+import { BellRing, Download, Flag, Pencil, Plus, Power, RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ import { errorText, useOps } from "./ops-context"
 import { AdditionsSettings } from "./additions-settings"
 import { useOpsData } from "./ops-data"
 import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, useShowArchived } from "./record-actions"
 
 const roles: AdminRole[] = ["platform_admin", "firm_admin", "company_admin"]
 
@@ -30,14 +31,14 @@ export function SettingsScreen() {
   const { data, error } = useOpsData()
   const team = useLive(api.getAdmins, ["admins"])
   const [editing, setEditing] = useState<AdminUser | "new">()
-  const [removing, setRemoving] = useState<AdminUser>()
+  const archived = useShowArchived("team")
   const [switching, setSwitching] = useState<AdminUser>()
   const [busy, setBusy] = useState(false)
   if (!isPlatform) return <PlatformOnly />
   if ((error && !data) || team.error) return <LoadError error={error ?? team.error} />
   if (!data || !team.data) return <Loading />
   const where = (row: AdminUser) => (row.firmId ? data.allFirms.find((firm) => firm.id === row.firmId)?.name : row.companyId ? data.companies.find((company) => company.id === row.companyId)?.name : t("ops.settings.allOfFlyt"))
-  const sorted = [...team.data].sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || a.name.localeCompare(b.name))
+  const sorted = team.data.filter(archived.visible).sort((a, b) => Number(b.active !== false) - Number(a.active !== false) || a.name.localeCompare(b.name))
 
   async function act(action: () => Promise<unknown>, done: string, close: () => void) {
     setBusy(true)
@@ -63,7 +64,7 @@ export function SettingsScreen() {
           </Button>
         }
       />
-      <Card title={t("ops.settings.team", { count: team.data.filter((row) => row.active !== false).length })}>
+      <Card title={t("ops.settings.team", { count: team.data.filter((row) => row.active !== false).length })} action={archived.toggle}>
         <Table className="min-w-[640px]">
           <THead>
             <tr>
@@ -80,7 +81,7 @@ export function SettingsScreen() {
               return (
                 <Tr key={row.id} className={off ? "opacity-70" : ""}>
                   <Td>
-                    <span className="font-semibold">{row.name}</span>
+                    <span className="font-semibold">{row.name}</span> <ArchivedBadge at={row.archivedAt} />
                     {row.id === me?.id && <span className="ml-2 text-xs text-muted-foreground">{t("ops.settings.you")}</span>}
                     <span className="block text-xs text-muted-foreground">{row.email ?? (row.phone ? formatPhone(row.phone) : "")}</span>
                   </Td>
@@ -98,9 +99,7 @@ export function SettingsScreen() {
                         <Button size="sm" variant="outline" className="min-h-11" onClick={() => setSwitching(row)} aria-label={t(off ? "team.turnOnLabel" : "team.turnOffLabel", { name: row.name })}>
                           <Power className="size-4" /> {t(off ? "team.turnOn" : "team.turnOff")}
                         </Button>
-                        <Button size="sm" variant="outline" className="min-h-11" onClick={() => setRemoving(row)} aria-label={t("ops.settings.removeLabel", { name: row.name })}>
-                          <Trash2 className="size-4" /> {t("ops.settings.remove")}
-                        </Button>
+                        <ArchiveAction kind="admin" id={row.id} name={row.name} archivedAt={row.archivedAt} />
                       </span>
                     )}
                   </Td>
@@ -140,18 +139,6 @@ export function SettingsScreen() {
               onClick={() => void act(() => api.setAdminActive(switching.id, switching.active === false, me?.id), t(switching.active === false ? "team.turnedOn" : "team.turnedOff", { name: switching.name }), () => setSwitching(undefined))}
             >
               {t(switching.active === false ? "team.turnOn" : "team.turnOff")}
-            </Button>
-          </div>
-        </Dialog>
-      )}
-      {removing && (
-        <Dialog title={t("ops.settings.removeTitle", { name: removing.name })} description={t("ops.settings.removeDetail")} onClose={() => setRemoving(undefined)} closeLabel={t("common.close")}>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" className="min-h-11" onClick={() => setRemoving(undefined)}>
-              {t("ops.form.cancel")}
-            </Button>
-            <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void act(() => api.removeAdmin(removing.id, me?.id ?? ""), t("ops.settings.removed", { name: removing.name }), () => setRemoving(undefined))}>
-              {t("ops.settings.remove")}
             </Button>
           </div>
         </Dialog>

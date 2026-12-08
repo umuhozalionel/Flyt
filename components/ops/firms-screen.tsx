@@ -23,6 +23,7 @@ import type { Firm, FirmStatus, FirmType, PlatformFeePercent } from "@/lib/types
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, BulkArchive, BulkReasonAction, eachRecord, ReasonAction, ReasonField, useShowArchived, withReason } from "./record-actions"
 import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 function LicenceExpiry({ day }: { day: string }) {
@@ -43,6 +44,7 @@ export function FirmsScreen() {
   const { isPlatform } = useOps()
   const { data, error } = useOpsData()
   const [adding, setAdding] = useState(false)
+  const archived = useShowArchived("firms")
   const table = useTable<Firm, { query: string; status: string; type: string }>({
     id: "firms",
     getId: (firm) => firm.id,
@@ -61,7 +63,7 @@ export function FirmsScreen() {
   if (!data) return <Loading />
   if (id) return <FirmDetail firmId={id} data={data} onBack={() => router.push("/ops/firms")} />
   const { filters } = table
-  const rows = data.firms.filter(
+  const rows = data.firms.filter(archived.visible).filter(
     (firm) => (!filters.status || firm.status === filters.status) && (!filters.type || firm.type === filters.type) && matches(filters.query, firm.name, firm.ruraLicenceNo, firm.tin),
   )
   const view = table.view(rows)
@@ -83,7 +85,10 @@ export function FirmsScreen() {
           )
         }
       />
-      <SavedFilters table={table} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SavedFilters table={table} />
+        {archived.toggle}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field id="firm-search" label={t("table.search")} className="lg:col-span-2">
           <div className="relative">
@@ -132,7 +137,8 @@ export function FirmsScreen() {
               <Td>
                 <Link href={`/ops/firms?id=${firm.id}`} className="font-semibold hover:underline py-3 -my-3">
                   {firm.name}
-                </Link>
+                </Link>{" "}
+                <ArchivedBadge at={firm.archivedAt} />
                 <span className="block text-xs text-muted-foreground">{t(`ops.firmType.${firm.type}` as TranslationKey)}</span>
               </Td>
               <Td>{firm.ruraLicenceNo}</Td>
@@ -161,8 +167,29 @@ export function FirmsScreen() {
         <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
           <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
         </Button>
+        <FirmBulkStatus firms={view.picked} onDone={table.clearSelection} />
+        <BulkArchive kind="firm" rows={view.picked} onDone={table.clearSelection} />
       </BulkBar>
       {adding && <FirmDialog onClose={() => setAdding(false)} onSaved={(firm) => router.push(`/ops/firms?id=${firm.id}`)} />}
+    </>
+  )
+}
+
+/** Bulk suspend or activate, one reason for all. */
+function FirmBulkStatus({ firms, onDone }: { firms: Firm[]; onDone: () => void }) {
+  const t = useT()
+  const { toast } = useOps()
+  const run = (status: FirmStatus, list: Firm[]) => async (reason: string) => {
+    const failed = await eachRecord(list, (firm) => withReason(reason, () => api.updateFirm(firm.id, { status })))
+    toast(failed ? t("admin.bulkSomeFailed", { done: list.length - failed.count, failed: failed.count, why: failed.message }) : t("admin.bulkDone", { count: list.length }))
+    onDone()
+  }
+  const toSuspend = firms.filter((firm) => firm.status !== "suspended" && !firm.archivedAt)
+  const toActivate = firms.filter((firm) => firm.status !== "active" && !firm.archivedAt)
+  return (
+    <>
+      {toSuspend.length > 0 && <BulkReasonAction label={t("admin.bulkSuspend", { count: toSuspend.length })} title={t("admin.bulkSuspendTitle", { count: toSuspend.length })} destructive run={run("suspended", toSuspend)} />}
+      {toActivate.length > 0 && <BulkReasonAction label={t("admin.bulkActivate", { count: toActivate.length })} title={t("admin.bulkActivateTitle", { count: toActivate.length })} run={run("active", toActivate)} />}
     </>
   )
 }
@@ -174,7 +201,7 @@ export function FirmStatusBadge({ status }: { status: FirmStatus }) {
 
 function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
-  const { isPlatform } = useOps()
+  const { isPlatform, toast } = useOps()
   const [editing, setEditing] = useState(false)
   const firm = data.firms.find((item) => item.id === firmId)
   const back = (
@@ -192,7 +219,7 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
     <>
       <PageHeader
         title={firm.name}
-        detail={t(`ops.firmType.${firm.type}` as TranslationKey)}
+        detail={firm.archivedAt ? `${t("admin.archivedBadge")}: ${firm.archiveReason ?? ""}` : t(`ops.firmType.${firm.type}` as TranslationKey)}
         action={
           <div className="flex flex-wrap gap-2">
             {isPlatform && (
@@ -200,6 +227,13 @@ function FirmDetail({ firmId, data, onBack }: { firmId: string; data: OpsData; o
                 <Pencil className="size-4" aria-hidden /> {t("edit.firm")}
               </Button>
             )}
+            {!firm.archivedAt &&
+              (firm.status === "suspended" ? (
+                <ReasonAction label={t("admin.activate")} title={t("admin.activateTitle", { name: firm.name })} testId="firm-activate" run={async (reason) => { await withReason(reason, () => api.updateFirm(firm.id, { status: "active" })); toast(t("edit.saved", { name: firm.name })) }} />
+              ) : (
+                <ReasonAction label={t("admin.suspend")} title={t("admin.suspendTitle", { name: firm.name })} destructive testId="firm-suspend" run={async (reason) => { await withReason(reason, () => api.updateFirm(firm.id, { status: "suspended" })); toast(t("edit.saved", { name: firm.name })) }} />
+              ))}
+            {firm.type !== "flyt_direct" && <ArchiveAction kind="firm" id={firm.id} name={firm.name} archivedAt={firm.archivedAt} />}
             {back}
           </div>
         }
@@ -292,6 +326,8 @@ function FirmDialog({ firm: editing, onClose, onSaved }: { firm?: Firm; onClose:
     dailyRate: editing?.dailyRate?.toString() ?? "",
     status: editing?.status ?? ("pending_licence" as FirmStatus),
   })
+  const [reason, setReason] = useState("")
+  const feeChanged = !!editing && Number(form.feePercent) !== editing.feePercent
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
   async function submit(event: React.FormEvent) {
@@ -309,8 +345,9 @@ function FirmDialog({ firm: editing, onClose, onSaved }: { firm?: Firm; onClose:
         feePercent: Number(form.feePercent) as PlatformFeePercent,
         status: form.status,
       }
+      if (feeChanged && !reason.trim()) throw new Error(t("admin.feeReasonNeeded"))
       const firm = editing
-        ? await api.updateFirm(editing.id, { ...details, hourlyRate: optionalRwf(form.hourlyRate) ?? null, dailyRate: optionalRwf(form.dailyRate) ?? null })
+        ? await withReason(reason, () => api.updateFirm(editing.id, { ...details, hourlyRate: optionalRwf(form.hourlyRate) ?? null, dailyRate: optionalRwf(form.dailyRate) ?? null }))
         : await api.addFirm({ ...details, hourlyRate: optionalRwf(form.hourlyRate), dailyRate: optionalRwf(form.dailyRate) })
       toast(editing ? t("edit.saved", { name: firm.name }) : t("ops.firms.added", { name: firm.name }))
       onSaved(firm)
@@ -371,6 +408,7 @@ function FirmDialog({ firm: editing, onClose, onSaved }: { firm?: Firm; onClose:
         <Field id="firm-daily" label={t("ops.firms.daily")} hint={t("ops.firms.rateHint")}>
           <Input id="firm-daily" type="number" min={1} step={1} inputMode="numeric" value={form.dailyRate} onChange={set("dailyRate")} />
         </Field>
+        {editing && <ReasonField value={reason} onChange={setReason} required={feeChanged} />}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}

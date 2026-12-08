@@ -12,6 +12,7 @@ import type { Place, PlaceDistance } from "@/lib/types"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, useShowArchived } from "./record-actions"
 
 /** Places riders can pick, and the road distance between each pair (fares use these). Platform admins only. */
 export function PlacesScreen() {
@@ -21,11 +22,12 @@ export function PlacesScreen() {
   const [editing, setEditing] = useState<Place | "new">()
   const [distance, setDistance] = useState<Partial<PlaceDistance> | true>()
   const [search, setSearch] = useState("")
+  const archived = useShowArchived("places")
   const names = useMemo(() => new Map((data?.places ?? []).map((place) => [place.id, place.name])), [data])
   if (!isPlatform) return <PlatformOnly />
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
-  const sortedPlaces = [...data.places].sort((a, b) => a.name.localeCompare(b.name))
+  const sortedPlaces = data.places.filter(archived.visible).sort((a, b) => a.name.localeCompare(b.name))
   const query = search.trim().toLowerCase()
   const rows = data.distances
     .map((row) => ({ ...row, fromName: names.get(row.from) ?? row.from, toName: names.get(row.to) ?? row.to }))
@@ -44,6 +46,7 @@ export function PlacesScreen() {
           </Button>
         }
       />
+      <div className="mb-3 flex justify-end">{archived.toggle}</div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Card title={t("places.list", { count: data.places.length })}>
           <Table className="min-w-[420px]">
@@ -59,14 +62,19 @@ export function PlacesScreen() {
                 <Tr key={place.id}>
                   <Td>
                     <span className="flex items-center gap-2 font-semibold">
-                      <MapPin className="size-4 text-foreground" aria-hidden /> {place.name}
+                      <MapPin className="size-4 text-foreground" aria-hidden /> {place.name} <ArchivedBadge at={place.archivedAt} />
                     </span>
                   </Td>
                   <Td className="tabular-nums text-muted-foreground">{place.lat != null && place.lng != null ? `${place.lat.toFixed(4)}, ${place.lng.toFixed(4)}` : t("places.noPosition")}</Td>
                   <Td className="text-right">
-                    <Button variant="ghost" className="min-h-11" aria-label={t("places.editLabel", { name: place.name })} onClick={() => setEditing(place)}>
-                      <Pencil className="size-4" aria-hidden /> {t("common.edit")}
-                    </Button>
+                    <span className="inline-flex flex-wrap justify-end gap-1">
+                      {!place.archivedAt && (
+                        <Button variant="ghost" className="min-h-11" aria-label={t("places.editLabel", { name: place.name })} onClick={() => setEditing(place)}>
+                          <Pencil className="size-4" aria-hidden /> {t("common.edit")}
+                        </Button>
+                      )}
+                      <ArchiveAction kind="place" id={place.id} name={place.name} archivedAt={place.archivedAt} />
+                    </span>
                   </Td>
                 </Tr>
               ))}

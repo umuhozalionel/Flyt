@@ -6,7 +6,7 @@ export type Language = "en" | "rw" | "fr"
 /** A place id: one of our places (the 10 Kigali places to start with; Ops can add more). */
 export type PlaceId = string
 
-export interface Place { id: PlaceId; name: string; lat?: number; lng?: number }
+export interface Place { id: PlaceId; name: string; lat?: number; lng?: number; archivedAt?: string; archiveReason?: string }
 export interface PlaceDistance { from: PlaceId; to: PlaceId; km: number }
 
 /** flyt_direct: Flyt Ltd's own firm record, for sole drivers (behind the privateOwnerCars flag). */
@@ -78,9 +78,15 @@ export interface Rider {
   emergencyContacts: EmergencyContact[]
   consentAt?: string
   createdAt: string
+  /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
+  archivedAt?: string
+  archiveReason?: string
+  /** Step 9: suspended by a platform admin: cannot book. */
+  suspendedAt?: string
+  suspendReason?: string
 }
 
-export interface Company { id: string; name: string; contactName: string; phone: string; staffCount: number; status: CompanyStatus; joinCode: string }
+export interface Company { id: string; name: string; contactName: string; phone: string; staffCount: number; status: CompanyStatus; joinCode: string; archivedAt?: string; archiveReason?: string }
 
 export interface Firm {
   id: string
@@ -99,6 +105,9 @@ export interface Firm {
   tipsEnabled?: boolean
   /** Automatic offers go to this firm's drivers. On unless Ops switched it off. */
   autoOffer?: boolean
+  /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
+  archivedAt?: string
+  archiveReason?: string
 }
 
 export interface Driver {
@@ -122,6 +131,9 @@ export interface Driver {
   tipMomoNumber?: string
   /** Step 6: when the driver's app was last seen (heartbeat, GPS or going online). Unseen for 2 minutes = no automatic offers. */
   lastSeenAt?: string
+  /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
+  archivedAt?: string
+  archiveReason?: string
 }
 
 export interface Car {
@@ -137,6 +149,9 @@ export interface Car {
   availability: CarAvailability
   zone: PlaceId
   documents: ComplianceDocument[]
+  /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
+  archivedAt?: string
+  archiveReason?: string
 }
 
 /** A point the customer picked on the map (Step 4), with the address shown to them when they booked. */
@@ -195,11 +210,22 @@ export interface Trip {
   pausedAt?: string
   /** Step 7: total seconds of pauses that have ended. */
   pausedSeconds?: number
+  /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
+  archivedAt?: string
+  archiveReason?: string
+  /** Step 9: a note from Ops. */
+  opsNote?: string
+  /** Step 9: voided by a platform admin (fare 0, record kept, never archived). */
+  voidedAt?: string
+  voidReason?: string
+  /** Step 9: the trip had an EBM receipt, so the firm must issue an EBM credit note. */
+  ebmCreditNoteNeeded?: boolean
+  ebmCreditNoteAt?: string
 }
 
 export interface JobOffer { id: string; tripId: string; driverId: string; status: OfferStatus; createdAt: string; expiresAt: string; /** Sent by the system (automatic offers), not by a person. */ auto?: boolean }
 
-export interface CommuteRoute { id: string; companyId: string; name: string; stops: PlaceId[]; departureTimes: string[]; seatsPerCar: number; riderIds: string[] }
+export interface CommuteRoute { id: string; companyId: string; name: string; stops: PlaceId[]; departureTimes: string[]; seatsPerCar: number; riderIds: string[]; archivedAt?: string; archiveReason?: string; /** Step 9: paused: no new seats can be booked. */ paused?: boolean }
 
 /** One trip on an invoice, at its fare and platform fee when the invoice was made. */
 export interface InvoiceLine { tripId: string; fare: number; fee: number }
@@ -208,15 +234,16 @@ export interface InvoiceLine { tripId: string; fare: number; fee: number }
  * Sent invoices never change, so the difference goes on the next invoice as an adjustment line.
  * fare and fee are the differences (negative when the trip now costs less).
  */
-export interface InvoiceAdjustment { tripId: string; fromPeriod: string; fare: number; fee: number; reason: string }
+/** A correction of a trip on an earlier sent invoice (tripId, fromPeriod), or a credit line added by a platform admin (creditId, Step 9). */
+export interface InvoiceAdjustment { tripId?: string; fromPeriod?: string; creditId?: string; fare: number; fee: number; reason: string }
 /** Issued by Flyt Ltd to a firm for its platform fees. period is "YYYY-MM" in Kigali time. Totals include the adjustment lines. */
 export interface FeeInvoice { id: string; firmId: string; period: string; tripCount: number; faresTotal: number; feeTotal: number; status: InvoiceStatus; lines: InvoiceLine[]; adjustments: InvoiceAdjustment[] }
 export interface CompanyInvoice { id: string; companyId: string; period: string; tripCount: number; total: number; status: InvoiceStatus; lines: InvoiceLine[]; adjustments: InvoiceAdjustment[] }
 
 /** A platform admin's correction to a completed trip's fare. A fare of 0 voids the trip. Kept as a record on the trip. */
-export interface FareCorrection { at: string; byAdminId: string; fromFare: number; toFare: number; reason: string; /** The trip's fee rate, kept so a voided trip can be corrected again. */ feePercent: number }
+export interface FareCorrection { at: string; byAdminId: string; fromFare: number; toFare: number; reason: string; /** The trip's fee rate, kept so a voided trip can be corrected again. */ feePercent: number; /** Set when the trip was voided. */ void?: boolean }
 
-export interface Incident { id: string; tripId?: string; type: IncidentType; description: string; status: IncidentStatus; notes: string[]; reportedBy?: string; createdAt: string }
+export interface Incident { id: string; tripId?: string; type: IncidentType; description: string; status: IncidentStatus; notes: string[]; reportedBy?: string; createdAt: string; archivedAt?: string; archiveReason?: string }
 
 export interface PricingPlan { name: PlanName; firstKm: number; perKm: number; sharedSeatPercent: number; isActive: boolean }
 /** Fixed price for a trip between the airport and a place. No price means the private-ride formula is used. */
@@ -236,6 +263,9 @@ export interface AdminUser {
   /** false: access is turned off. */
   active?: boolean
   deactivatedAt?: string
+  /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
+  archivedAt?: string
+  archiveReason?: string
 }
 
 /** One audit log row: who changed what and when. Written by the database (or the local store), never edited. */
@@ -270,6 +300,7 @@ export interface PushSettings { functionUrl?: string; secretSet: boolean; subscr
 
 export type NotificationType =
   | "offer_new"
+  | "trip_changed"
   | "trip_cancelled_by_rider"
   | "trip_cancelled_by_ops"
   | "scheduled_reminder"
@@ -403,3 +434,12 @@ export interface TipDetails { driverFirstName: string; momoNumber: string; until
 export interface Tip { id: string; tripId: string; riderId: string; driverId: string; amount: number; riderSentAt: string; /** The driver marked it received. */ driverReceivedAt?: string }
 
 export interface PushSubscriptionInput { endpoint: string; p256dh: string; auth: string }
+
+/** Step 9: the kinds of record a platform admin can archive and restore. */
+export type ArchiveKind = "firm" | "driver" | "car" | "customer" | "company" | "route" | "place" | "incident" | "trip" | "admin"
+/** Step 9: what Ops can change on a trip. Fare stays as booked. */
+export interface TripEdit { scheduledFor?: string; pickup?: PlaceId; dropoff?: PlaceId; opsNote?: string }
+/** Step 9: a credit (negative) or charge line a platform admin adds to a firm's fee invoice or a company invoice. */
+export interface InvoiceCredit { id: string; kind: "fee" | "company"; targetId: string; period: string; fare: number; fee: number; reason: string; createdAt: string; createdBy?: string }
+/** Step 9: a price plan change that starts at a set time. */
+export interface PricingChange { id: string; planName: PlanName; firstKm: number; perKm: number; sharedSeatPercent: number; startsAt: string; reason: string; createdAt: string; createdBy?: string; appliedAt?: string; cancelledAt?: string }

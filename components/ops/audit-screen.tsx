@@ -27,13 +27,16 @@ function show(value: unknown): string {
 
 /** "fee_percent: 12 → 15" for a change, "name: Kigali Cabs" for an add or remove. */
 export function describeChanges(entry: AuditEntry): string[] {
-  return Object.entries(entry.changes).map(([field, value]) => {
+  // Step 9: the reason given for the change is its own line, first.
+  const reason = (entry.changes as Record<string, unknown>)._reason
+  const lines = Object.entries(entry.changes).filter(([field]) => field !== "_reason").map(([field, value]) => {
     if (entry.action === "changed" && value && typeof value === "object" && "to" in value) {
       const change = value as { from?: unknown; to?: unknown }
       return `${field}: ${show(change.from)} → ${show(change.to)}`
     }
     return `${field}: ${show(value)}`
   })
+  return typeof reason === "string" && reason ? [`Reason: ${reason}`, ...lines] : lines
 }
 
 /** Who changed what and when. Written by the database, never edited. Platform admins only. */

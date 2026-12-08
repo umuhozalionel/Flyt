@@ -4,6 +4,9 @@ import type { Database } from "../database.types"
 import { normalizePhone } from "../format"
 import { defaultSettings } from "../additions"
 import type {
+  ArchiveKind,
+  InvoiceCredit,
+  PricingChange,
   AdminUser,
   AuditEntry,
   EventExportRow,
@@ -256,6 +259,12 @@ async function claimStaff() {
 }
 async function loadDriver(id: string, fallback: Driver): Promise<Driver> {
   return (await loadDrivers()).find((driver) => driver.id === id) ?? { ...fallback, documents: [] }
+}
+
+/** Step 9: what to reload after archiving or restoring each kind of record. */
+const archiveTopics: Record<ArchiveKind, Topic[]> = {
+  firm: ["firms"], driver: ["drivers"], car: ["cars", "drivers"], customer: ["riders"], company: ["companies"], route: ["routes"],
+  place: ["places"], incident: ["incidents"], trip: ["trips"], admin: ["admins"],
 }
 
 export const supabaseSource: DataSource = {
@@ -805,4 +814,30 @@ export const supabaseSource: DataSource = {
     await write(["drivers"], () => rpc("set_tip_settings", { p_opt_in: optIn, p_number: momoNumber ?? null }))
     return (await loadDrivers()).find((driver) => driver.id === driverId)!
   },
+
+  // ── Step 9: platform-admin controls (Postgres checks the role and every rule) ──
+  setChangeReason: async (reason) => void (await rpc("set_change_reason", { p_reason: reason })),
+  archiveRecord: (kind, id, reason) => write([...archiveTopics[kind], "audit"], async () => void (await rpc("archive_record", { p_kind: kind, p_id: id, p_reason: reason }))),
+  restoreRecord: (kind, id, reason) => write([...archiveTopics[kind], "audit"], async () => void (await rpc("restore_record", { p_kind: kind, p_id: id, p_reason: reason }))),
+  opsUpdateCustomer: (riderId, update, reason) =>
+    write(["riders", "audit"], async () => one<Rider>(await rpc("ops_update_customer", { p_rider: riderId, p_name: update.name, p_phone: update.phone, p_language: update.language, p_reason: reason ?? null }))),
+  setCustomerSuspended: (riderId, suspended, reason) => write(["riders", "audit"], async () => one<Rider>(await rpc("set_customer_suspended", { p_rider: riderId, p_suspended: suspended, p_reason: reason }))),
+  unlinkCustomerCompany: (riderId, reason) => write(["riders", "companies", "audit"], async () => one<Rider>(await rpc("unlink_customer_company", { p_rider: riderId, p_reason: reason }))),
+  opsEditTrip: (tripId, edit, reason) => write(["trips", "audit"], async () => one<Trip>(await rpc("ops_edit_trip", { p_trip: tripId, p: edit, p_reason: reason }))),
+  opsEndTrip: (tripId, reason) => write(["trips", "drivers", "cars", "audit"], async () => one<Trip>(await rpc("ops_end_trip", { p_trip: tripId, p_reason: reason }))),
+  opsSetPayment: (tripId, status, reason) => write(["trips", "audit"], async () => one<Trip>(await rpc("ops_set_payment", { p_trip: tripId, p_status: status, p_reason: reason }))),
+  opsBookAgain: (tripId, reason) => write(["trips"], async () => one<Trip>(await rpc("ops_book_again", { p_trip: tripId, p_reason: reason }))),
+  voidTrip: (tripId, reason) => write(["trips", "invoices", "audit"], async () => one<Trip>(await rpc("void_trip", { p_trip: tripId, p_reason: reason }))),
+  markCreditNoteIssued: (tripId) => write(["trips", "audit"], async () => one<Trip>(await rpc("mark_credit_note_issued", { p_trip: tripId }))),
+  getInvoiceCredits: () => select<InvoiceCredit>("invoice_credits"),
+  addInvoiceCredit: (kind, targetId, fare, fee, reason) =>
+    write(["invoices", "audit"], async () => one<InvoiceCredit>(await rpc("add_invoice_credit", { p_kind: kind, p_target: targetId, p_fare: fare, p_fee: fee, p_reason: reason }))),
+  getPricingChanges: async () => (await select<PricingChange>("pricing_changes")).sort((a, b) => b.startsAt.localeCompare(a.startsAt)),
+  schedulePlanChange: (name, values, startsAt, reason) =>
+    write(["pricing", "audit"], async () =>
+      one<PricingChange>(await rpc("schedule_plan_change", { p_name: name, p_first_km: values.firstKm, p_per_km: values.perKm, p_shared_seat_percent: values.sharedSeatPercent, p_starts_at: startsAt, p_reason: reason })),
+    ),
+  cancelPlanChange: (id, reason) => write(["pricing", "audit"], async () => void (await rpc("cancel_plan_change", { p_id: id, p_reason: reason }))),
+  moveToFirm: (kind, id, firmId, reason) => write(["drivers", "cars", "audit"], async () => void (await rpc("move_to_firm", { p_kind: kind, p_id: id, p_firm: firmId, p_reason: reason }))),
+  setRoutePaused: (routeId, paused, reason) => write(["routes", "audit"], async () => void (await rpc("set_route_paused", { p_route: routeId, p_paused: paused, p_reason: reason }))),
 }

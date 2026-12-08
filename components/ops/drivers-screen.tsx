@@ -26,6 +26,7 @@ import { Presence } from "./not-seen"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, BulkArchive, BulkReasonAction, eachRecord, MoveFirmAction, useShowArchived } from "./record-actions"
 import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 export function ApprovalBadge({ approval }: { approval: DriverApproval }) {
@@ -42,6 +43,7 @@ export function DriversScreen() {
   const [adding, setAdding] = useState(false)
   const [suspending, setSuspending] = useState<Driver[] | undefined>()
   const [busy, setBusy] = useState(false)
+  const archived = useShowArchived("drivers")
   const table = useTable<Driver, { query: string; approval: string; presence: string; firm: string }>({
     id: "drivers",
     getId: (driver) => driver.id,
@@ -60,7 +62,7 @@ export function DriversScreen() {
   if (!data) return <Loading />
   if (id) return <DriverDetail driverId={id} data={data} onBack={() => router.push("/ops/drivers")} />
   const { filters } = table
-  const rows = data.drivers.filter(
+  const rows = data.drivers.filter(archived.visible).filter(
     (driver) =>
       (!filters.approval || driver.approval === filters.approval) &&
       (!filters.presence || driver.status === filters.presence) &&
@@ -102,7 +104,10 @@ export function DriversScreen() {
           </Button>
         }
       />
-      <SavedFilters table={table} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SavedFilters table={table} />
+        {archived.toggle}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field id="driver-search" label={t("table.search")} className="lg:col-span-2">
           <div className="relative">
@@ -163,7 +168,8 @@ export function DriversScreen() {
               <Td>
                 <Link href={`/ops/drivers?id=${driver.id}`} className="font-semibold hover:underline py-3 -my-3">
                   {driver.name}
-                </Link>
+                </Link>{" "}
+                <ArchivedBadge at={driver.archivedAt} />
                 <span className="block text-xs text-muted-foreground">{formatPhone(driver.phone)}</span>
               </Td>
               <Td>{data.allFirms.find((firm) => firm.id === driver.firmId)?.name}</Td>
@@ -203,6 +209,19 @@ export function DriversScreen() {
         >
           <Ban className="size-4" aria-hidden /> {t("table.suspendSelected")}
         </Button>
+        {isPlatform && view.picked.some((driver) => driver.approval !== "approved" && !driver.archivedAt) && (
+          <BulkReasonAction
+            label={t("admin.bulkActivate", { count: view.picked.filter((driver) => driver.approval !== "approved" && !driver.archivedAt).length })}
+            title={t("admin.bulkActivateTitle", { count: view.picked.filter((driver) => driver.approval !== "approved" && !driver.archivedAt).length })}
+            run={async (reason) => {
+              const list = view.picked.filter((driver) => driver.approval !== "approved" && !driver.archivedAt)
+              const failed = await eachRecord(list, (driver) => api.setChangeReason(reason).then(() => api.setDriverApproval(driver.id, "approved")))
+              toast(failed ? t("admin.bulkSomeFailed", { done: list.length - failed.count, failed: failed.count, why: failed.message }) : t("admin.bulkDone", { count: list.length }))
+              table.clearSelection()
+            }}
+          />
+        )}
+        <BulkArchive kind="driver" rows={view.picked} onDone={table.clearSelection} />
       </BulkBar>
       {suspending && (
         <Dialog title={t("table.suspendSelected")} description={t("table.suspendConfirm", { count: suspending.length })} onClose={() => setSuspending(undefined)} closeLabel={t("common.close")}>
@@ -260,7 +279,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
     <>
       <PageHeader
         title={driver.name}
-        detail={firm?.name}
+        detail={driver.archivedAt ? `${t("admin.archivedBadge")}: ${driver.archiveReason ?? ""}` : firm?.name}
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
@@ -277,6 +296,8 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
                 {t("ops.drivers.suspend")}
               </Button>
             )}
+            {isPlatform && !driver.archivedAt && <MoveFirmAction kind="driver" id={driver.id} name={driver.name} firmId={driver.firmId} firms={data.allFirms} />}
+            <ArchiveAction kind="driver" id={driver.id} name={driver.name} archivedAt={driver.archivedAt} />
             {back}
           </div>
         }

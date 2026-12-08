@@ -15,6 +15,7 @@ import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { AiSuggestion } from "./ai-suggestion"
 import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, useShowArchived } from "./record-actions"
 
 const statuses: IncidentStatus[] = ["open", "investigating", "closed"]
 
@@ -28,14 +29,16 @@ export function IncidentsScreen() {
   const t = useT()
   const { data, error } = useOpsData()
   const [filter, setFilter] = useState<IncidentStatus | "">("")
+  const archived = useShowArchived("incidents")
   const lost = useLive(() => api.getLostItems(), ["extras", "incidents"])
   if (error && !data) return <LoadError error={error} />
   if (!data) return <Loading />
-  const rows = data.incidents.filter((incident) => !filter || incident.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const rows = data.incidents.filter(archived.visible).filter((incident) => !filter || incident.status === filter).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   return (
     <>
       <PageHeader title={t("ops.incidents.title")} detail={t("ops.incidents.detail", { open: data.incidents.filter((incident) => incident.status !== "closed").length })} />
-      <div className="mb-4 max-w-xs">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      <div className="w-full max-w-xs">
         <Field id="incident-filter" label={t("ops.incidents.filter")}>
           <Select id="incident-filter" value={filter} onChange={(event) => setFilter(event.target.value as IncidentStatus | "")}>
             <option value="">{t("ops.incidents.all")}</option>
@@ -46,6 +49,8 @@ export function IncidentsScreen() {
             ))}
           </Select>
         </Field>
+      </div>
+      {archived.toggle}
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {rows.length ? rows.map((incident) => <IncidentCard key={incident.id} incident={incident} data={data} lostItem={lost.data?.find((item) => item.incidentId === incident.id)} />) : <p className="text-sm text-muted-foreground">{t("ops.incidents.none")}</p>}
@@ -78,7 +83,13 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
   }
 
   return (
-    <Card title={`${incident.id} · ${t(`incident.type.${incident.type}` as TranslationKey)}`} action={<IncidentStatusBadge status={incident.status} />}>
+    <Card title={`${incident.id} · ${t(`incident.type.${incident.type}` as TranslationKey)}`} action={
+        <span className="flex flex-wrap items-center gap-2">
+          <ArchivedBadge at={incident.archivedAt} />
+          <IncidentStatusBadge status={incident.status} />
+          {(incident.status === "closed" || incident.archivedAt) && <ArchiveAction kind="incident" id={incident.id} name={incident.id} archivedAt={incident.archivedAt} />}
+        </span>
+      }>
       <p className="text-sm">{incident.description}</p>
       <p className="mt-2 text-xs text-muted-foreground">
         {formatDate(incident.createdAt)}

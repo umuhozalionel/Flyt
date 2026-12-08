@@ -1,21 +1,26 @@
 "use client"
 
-import { ArrowLeft, Download, Search } from "lucide-react"
+import { ArrowLeft, Download, Pencil, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useState } from "react"
 import { TripCard } from "@/components/shared/trip-card"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
+import * as api from "@/lib/api"
 import { downloadCsv } from "@/lib/csv"
 import { riderForDriver } from "@/lib/driver"
 import { ridersCsv } from "@/lib/exports"
 import { formatDay, formatMoney, formatPhone } from "@/lib/format"
-import { useT } from "@/lib/i18n"
-import type { Rider, Trip } from "@/lib/types"
-import { useOps } from "./ops-context"
+import { languages, useT } from "@/lib/i18n"
+import type { Language, Rider, Trip } from "@/lib/types"
+import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader, PlatformOnly } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, BulkArchive, BulkReasonAction, eachRecord, ReasonAction, ReasonField, useShowArchived } from "./record-actions"
 import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 function riderStats(rider: Rider, trips: Trip[]) {
@@ -30,8 +35,9 @@ export function RidersScreen() {
   const t = useT()
   const router = useRouter()
   const id = useSearchParams().get("id")
-  const { isPlatform } = useOps()
+  const { isPlatform, toast } = useOps()
   const { data, error } = useOpsData()
+  const archived = useShowArchived("riders")
   const companyName = (companyId?: string) => data?.companies.find((company) => company.id === companyId)?.name
   const table = useTable<Rider, { query: string; company: string }>({
     id: "riders",
@@ -50,7 +56,7 @@ export function RidersScreen() {
   if (!data) return <Loading />
   if (id) return <RiderDetail riderId={id} data={data} onBack={() => router.push("/ops/riders")} />
   const { filters } = table
-  const rows = data.riders.filter(
+  const rows = data.riders.filter(archived.visible).filter(
     (rider) =>
       (!filters.company || (filters.company === "none" ? !rider.companyId : rider.companyId === filters.company)) &&
       matches(filters.query, rider.name, rider.phone, companyName(rider.companyId)),
@@ -64,7 +70,10 @@ export function RidersScreen() {
   return (
     <>
       <PageHeader title={t("ops.riders.title")} detail={t("ops.riders.detail", { count: data.riders.length })} />
-      <SavedFilters table={table} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SavedFilters table={table} />
+        {archived.toggle}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field id="rider-search" label={t("table.search")} className="lg:col-span-2">
           <div className="relative">
@@ -104,7 +113,9 @@ export function RidersScreen() {
                 <Td>
                   <Link href={`/ops/riders?id=${rider.id}`} className="font-semibold hover:underline py-3 -my-3">
                     {rider.name}
-                  </Link>
+                  </Link>{" "}
+                  <ArchivedBadge at={rider.archivedAt} />
+                  {rider.suspendedAt && <Badge variant="destructive">{t("admin.suspendedBadge")}</Badge>}
                   <span className="block text-xs text-muted-foreground">{formatPhone(rider.phone)}</span>
                 </Td>
                 <Td>{companyName(rider.companyId) ?? "—"}</Td>
@@ -128,6 +139,24 @@ export function RidersScreen() {
         <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
           <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
         </Button>
+        {(["suspend", "activate"] as const).map((action) => {
+          const list = view.picked.filter((rider) => !rider.archivedAt && (action === "suspend" ? !rider.suspendedAt : !!rider.suspendedAt))
+          if (!list.length) return null
+          return (
+            <BulkReasonAction
+              key={action}
+              label={t(action === "suspend" ? "admin.bulkSuspend" : "admin.bulkActivate", { count: list.length })}
+              title={t(action === "suspend" ? "admin.bulkSuspendTitle" : "admin.bulkActivateTitle", { count: list.length })}
+              destructive={action === "suspend"}
+              run={async (reason) => {
+                const failed = await eachRecord(list, (rider) => api.setCustomerSuspended(rider.id, action === "suspend", reason))
+                toast(failed ? t("admin.bulkSomeFailed", { done: list.length - failed.count, failed: failed.count, why: failed.message }) : t("admin.bulkDone", { count: list.length }))
+                table.clearSelection()
+              }}
+            />
+          )
+        })}
+        <BulkArchive kind="customer" rows={view.picked} onDone={table.clearSelection} />
       </BulkBar>
     </>
   )
@@ -136,6 +165,8 @@ export function RidersScreen() {
 function RiderDetail({ riderId, data, onBack }: { riderId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
   const router = useRouter()
+  const { toast } = useOps()
+  const [editing, setEditing] = useState(false)
   const rider = data.riders.find((item) => item.id === riderId)
   const back = (
     <Button variant="outline" className="min-h-11" onClick={onBack}>
@@ -147,7 +178,36 @@ function RiderDetail({ riderId, data, onBack }: { riderId: string; data: OpsData
   const company = data.companies.find((item) => item.id === rider.companyId)
   return (
     <>
-      <PageHeader title={rider.name} detail={formatPhone(rider.phone)} action={back} />
+      <PageHeader
+        title={rider.name}
+        detail={rider.archivedAt ? `${t("admin.archivedBadge")}: ${rider.archiveReason ?? ""}` : formatPhone(rider.phone)}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {!rider.archivedAt && (
+              <Button variant="outline" className="min-h-11" data-testid="customer-edit" onClick={() => setEditing(true)}>
+                <Pencil className="size-4" aria-hidden /> {t("admin.customer.edit")}
+              </Button>
+            )}
+            {!rider.archivedAt &&
+              (rider.suspendedAt ? (
+                <ReasonAction label={t("admin.activate")} title={t("admin.activateTitle", { name: rider.name })} detail={t("admin.customer.activateDetail")} testId="customer-activate" run={async (reason) => { await api.setCustomerSuspended(rider.id, false, reason); toast(t("edit.saved", { name: rider.name })) }} />
+              ) : (
+                <ReasonAction label={t("admin.suspend")} title={t("admin.suspendTitle", { name: rider.name })} detail={t("admin.customer.suspendDetail")} destructive testId="customer-suspend" run={async (reason) => { await api.setCustomerSuspended(rider.id, true, reason); toast(t("edit.saved", { name: rider.name })) }} />
+              ))}
+            {company && (
+              <ReasonAction label={t("admin.customer.unlink")} title={t("admin.customer.unlinkTitle", { name: rider.name, company: company.name })} detail={t("admin.customer.unlinkDetail")} testId="customer-unlink" run={async (reason) => { await api.unlinkCustomerCompany(rider.id, reason); toast(t("edit.saved", { name: rider.name })) }} />
+            )}
+            <ArchiveAction kind="customer" id={rider.id} name={rider.name} archivedAt={rider.archivedAt} />
+            {back}
+          </div>
+        }
+      />
+      {editing && <EditCustomerDialog rider={rider} onClose={() => setEditing(false)} />}
+      {rider.suspendedAt && (
+        <p role="status" className="mb-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
+          {t("admin.customer.suspended", { reason: rider.suspendReason ?? "" })}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <Card title={t("ops.riders.profile")}>
           <Facts
@@ -169,5 +229,62 @@ function RiderDetail({ riderId, data, onBack }: { riderId: string; data: OpsData
         </Card>
       </div>
     </>
+  )
+}
+
+/** Platform admins edit a customer's name, phone and language (email is theirs to change). */
+function EditCustomerDialog({ rider, onClose }: { rider: Rider; onClose: () => void }) {
+  const t = useT()
+  const { toast } = useOps()
+  const [name, setName] = useState(rider.name)
+  const [phone, setPhone] = useState(rider.phone ?? "")
+  const [language, setLanguage] = useState<Language>(rider.language)
+  const [reason, setReason] = useState("")
+  const [busy, setBusy] = useState(false)
+  return (
+    <Dialog title={t("admin.customer.editTitle", { name: rider.name })} onClose={onClose} closeLabel={t("common.close")}>
+      <form
+        className="grid gap-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          setBusy(true)
+          api
+            .opsUpdateCustomer(rider.id, { name, phone, language }, reason)
+            .then((saved) => {
+              toast(t("edit.saved", { name: saved.name }))
+              onClose()
+            })
+            .catch((caught) => {
+              toast(errorText(caught, t("ops.actionFailed")))
+              setBusy(false)
+            })
+        }}
+      >
+        <Field id="customer-name" label={t("ops.riders.name")}>
+          <Input id="customer-name" required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field id="customer-phone" label={t("ops.riders.phone")}>
+          <Input id="customer-phone" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} />
+        </Field>
+        <Field id="customer-language" label={t("driver.profile.language")}>
+          <Select id="customer-language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+            {languages.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <ReasonField value={reason} onChange={setReason} />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
+            {t("ops.form.cancel")}
+          </Button>
+          <Button type="submit" className="min-h-11" disabled={busy}>
+            {busy ? t("common.saving") : t("ops.firms.save")}
+          </Button>
+        </div>
+      </form>
+    </Dialog>
   )
 }

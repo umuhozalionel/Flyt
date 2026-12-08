@@ -15,7 +15,9 @@ import { useT, type TranslationKey } from "@/lib/i18n"
 import { kigaliMonth } from "@/lib/time"
 import type { InvoiceStatus } from "@/lib/types"
 import { errorText, useOps } from "./ops-context"
-import { useOpsData } from "./ops-data"
+import { useOpsData, type OpsData } from "./ops-data"
+import { BulkReasonAction, eachRecord, ReasonAction, withReason } from "./record-actions"
+import { useLive } from "@/lib/use-live"
 import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
 
 export function InvoiceStatusBadge({ status }: { status: InvoiceStatus }) {
@@ -132,8 +134,9 @@ export function InvoicesScreen() {
         )}
       </div>
       {isPlatform && <p className="mb-4 text-xs text-muted-foreground">{t("ops.invoices.rules")}</p>}
+      {isPlatform && <CreditLines data={data} />}
       <div className="grid grid-cols-1 gap-4">
-        <Card title={t("ops.invoices.feeTitle")}>
+        <Card title={t("ops.invoices.feeTitle")} action={isPlatform && <BulkMarkPaid kind="fee" ids={fees.filter((invoice) => invoice.status === "sent").map((invoice) => invoice.id)} />}>
           {fees.length ? (
             <Table>
               <THead>
@@ -177,7 +180,7 @@ export function InvoicesScreen() {
           )}
         </Card>
         {isPlatform && (
-          <Card title={t("ops.invoices.companyTitle")}>
+          <Card title={t("ops.invoices.companyTitle")} action={<BulkMarkPaid kind="company" ids={bills.filter((invoice) => invoice.status === "sent").map((invoice) => invoice.id)} />}>
             {bills.length ? (
               <Table>
                 <THead>
@@ -219,5 +222,102 @@ export function InvoicesScreen() {
         )}
       </div>
     </>
+  )
+}
+
+/** Mark every sent invoice shown here paid, with one reason. */
+function BulkMarkPaid({ kind, ids }: { kind: "fee" | "company"; ids: string[] }) {
+  const t = useT()
+  const { toast } = useOps()
+  if (!ids.length) return null
+  return (
+    <BulkReasonAction
+      label={t("admin.bulkMarkPaid", { count: ids.length })}
+      title={t("admin.bulkMarkPaidTitle", { count: ids.length })}
+      run={async (reason) => {
+        const failed = await eachRecord(ids, (id) => withReason(reason, () => api.setInvoiceStatus(kind, id, "paid")))
+        toast(failed ? t("admin.bulkSomeFailed", { done: ids.length - failed.count, failed: failed.count, why: failed.message }) : t("admin.bulkDone", { count: ids.length }))
+      }}
+    />
+  )
+}
+
+/** Step 9: credit (or charge) lines a platform admin adds; they go on the next invoice that is not sent yet. */
+function CreditLines({ data }: { data: OpsData }) {
+  const t = useT()
+  const { toast } = useOps()
+  const credits = useLive(() => api.getInvoiceCredits(), ["invoices"])
+  const [kind, setKind] = useState<"fee" | "company">("fee")
+  const [target, setTarget] = useState("")
+  const [fare, setFare] = useState("")
+  const [fee, setFee] = useState("")
+  const targets = kind === "fee" ? data.allFirms.filter((firm) => !firm.archivedAt) : data.companies.filter((company) => !company.archivedAt)
+  const chosen = targets.some((item) => item.id === target) ? target : (targets[0]?.id ?? "")
+  const name = (credit: { kind: "fee" | "company"; targetId: string }) => (credit.kind === "fee" ? data.allFirms : data.companies).find((item) => item.id === credit.targetId)?.name ?? credit.targetId
+  const billed = new Set([...data.feeInvoices, ...data.companyInvoices].flatMap((invoice) => invoice.adjustments.map((row) => row.creditId).filter(Boolean)))
+  const waiting = (credits.data ?? []).filter((credit) => !billed.has(credit.id))
+  const fareValue = Number(fare)
+  const feeValue = kind === "fee" ? Number(fee || 0) : 0
+  const valid = fare.trim() !== "" && Number.isInteger(fareValue) && fareValue !== 0 && Number.isInteger(feeValue) && !!chosen
+  return (
+    <Card
+      title={t("admin.invoice.creditPending")}
+      className="mb-4"
+      action={
+        <ReasonAction
+          label={t("admin.invoice.credit")}
+          title={t("admin.invoice.creditTitle", { name: targets.find((item) => item.id === chosen)?.name ?? "" })}
+          detail={t("admin.invoice.creditDetail")}
+          testId="invoice-credit"
+          run={async (reason) => {
+            if (!valid) throw new Error(t("ops.actionFailed"))
+            const credit = await api.addInvoiceCredit(kind, chosen, fareValue, feeValue, reason)
+            toast(t("admin.invoice.creditAdded", { period: credit.period }))
+            setFare("")
+            setFee("")
+          }}
+        >
+          <Field id="credit-kind" label={t("admin.invoice.creditFor")}>
+            <Select id="credit-kind" value={kind} onChange={(event) => setKind(event.target.value as "fee" | "company")}>
+              <option value="fee">{t("ops.invoices.feeTitle")}</option>
+              <option value="company">{t("ops.invoices.companyTitle")}</option>
+            </Select>
+          </Field>
+          <Field id="credit-target" label={kind === "fee" ? t("ops.invoices.firm") : t("ops.invoices.company")}>
+            <Select id="credit-target" value={chosen} onChange={(event) => setTarget(event.target.value)}>
+              {targets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="credit-fare" label={t("admin.invoice.creditFare")}>
+            <Input id="credit-fare" type="number" step={1} required inputMode="numeric" value={fare} onChange={(event) => setFare(event.target.value)} />
+          </Field>
+          {kind === "fee" && (
+            <Field id="credit-fee" label={t("admin.invoice.creditFee")}>
+              <Input id="credit-fee" type="number" step={1} inputMode="numeric" value={fee} onChange={(event) => setFee(event.target.value)} />
+            </Field>
+          )}
+        </ReasonAction>
+      }
+    >
+      {waiting.length ? (
+        <ul className="divide-y text-sm" data-testid="credit-lines">
+          {waiting.map((credit) => (
+            <li key={credit.id} className="flex flex-wrap items-baseline gap-x-3 py-2">
+              <span className="font-medium">{name(credit)}</span>
+              <span className="text-muted-foreground">{credit.period}</span>
+              <span className="tabular-nums">{formatMoneyChange(credit.fare)}</span>
+              {credit.kind === "fee" && <span className="tabular-nums text-muted-foreground">{t("ops.invoices.fee")}: {formatMoneyChange(credit.fee)}</span>}
+              <span className="w-full text-muted-foreground">{credit.reason}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t("ops.invoices.none")}</p>
+      )}
+    </Card>
   )
 }

@@ -5,6 +5,8 @@ import { defaultSettings } from "./additions"
 import { defaultPlaceData } from "./places"
 import { addSignInData, type SignInData } from "./local-accounts"
 import type {
+  InvoiceCredit,
+  PricingChange,
   DriverPosition,
   FlytEvent,
   RoutePoint,
@@ -89,6 +91,9 @@ export interface MockDb extends SignInData {
   routePoints?: RoutePoint[]
   /** Phase 13: the events log, newest first. Optional so older samples still load. */
   events?: FlytEvent[]
+  /** Step 9: credit lines and price changes added from Ops. Optional so older local data still loads. */
+  invoiceCredits?: InvoiceCredit[]
+  pricingChanges?: PricingChange[]
   /** Phase 13: the key behind the export codes, made once per browser. */
   exportKey?: string
 }

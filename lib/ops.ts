@@ -35,7 +35,7 @@ export interface OpsKpis {
 }
 
 export function opsKpis(trips: Trip[], drivers: Driver[], today: string = kigaliDay()): OpsKpis {
-  const doneToday = trips.filter((trip) => trip.status === "completed" && trip.completedAt && kigaliDay(trip.completedAt) === today)
+  const doneToday = trips.filter((trip) => trip.status === "completed" && !trip.voidedAt && trip.completedAt && kigaliDay(trip.completedAt) === today)
   return {
     activeTrips: trips.filter((trip) => activeStatuses.includes(trip.status)).length,
     onlineDrivers: drivers.filter((driver) => driver.status === "online" || driver.status === "on_trip").length,

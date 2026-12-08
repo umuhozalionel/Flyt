@@ -22,6 +22,7 @@ import { DocumentInputs, DocumentList } from "./document-list"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { Card, Facts, LoadError, Loading, matches, PageHeader } from "./ops-ui"
+import { ArchiveAction, ArchivedBadge, BulkArchive, MoveFirmAction, ReasonAction, useShowArchived, withReason } from "./record-actions"
 import { BulkBar, Pager, SavedFilters, SelectAllTh, SelectCell, SortTh, useTable } from "./table-tools"
 
 function AvailabilityBadge({ availability }: { availability: CarAvailability }) {
@@ -47,6 +48,7 @@ export function CarsScreen() {
   const { data, error } = useOpsData()
   const { isPlatform } = useOps()
   const [adding, setAdding] = useState(false)
+  const archived = useShowArchived("cars")
   const docExpiry = (car: Car, type: DocumentType) => car.documents.find((item) => item.type === type)?.expiryDate
   const table = useTable<Car, { query: string; availability: string; power: string; firm: string }>({
     id: "cars",
@@ -66,7 +68,7 @@ export function CarsScreen() {
   if (!data) return <Loading />
   if (id) return <CarDetail carId={id} data={data} onBack={() => router.push("/ops/cars")} />
   const { filters } = table
-  const rows = data.cars.filter(
+  const rows = data.cars.filter(archived.visible).filter(
     (car) =>
       (!filters.availability || car.availability === filters.availability) &&
       (!filters.power || car.power === filters.power) &&
@@ -90,7 +92,10 @@ export function CarsScreen() {
           </Button>
         }
       />
-      <SavedFilters table={table} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <SavedFilters table={table} />
+        {archived.toggle}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Field id="car-search" label={t("table.search")} className="lg:col-span-2">
           <div className="relative">
@@ -151,7 +156,8 @@ export function CarsScreen() {
               <Td>
                 <Link href={`/ops/cars?id=${car.id}`} className="font-semibold hover:underline py-3 -my-3">
                   {car.plate}
-                </Link>
+                </Link>{" "}
+                <ArchivedBadge at={car.archivedAt} />
               </Td>
               <Td>
                 {car.make} {car.model}
@@ -184,6 +190,7 @@ export function CarsScreen() {
         <Button variant="outline" className="min-h-11" onClick={() => csv(view.picked)}>
           <Download className="size-4" aria-hidden /> {t("table.csvSelected")}
         </Button>
+        <BulkArchive kind="car" rows={view.picked} onDone={table.clearSelection} />
       </BulkBar>
       {adding && <CarDialog data={data} onClose={() => setAdding(false)} onSaved={(car) => router.push(`/ops/cars?id=${car.id}`)} />}
     </>
@@ -193,6 +200,7 @@ export function CarsScreen() {
 function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
   const router = useRouter()
+  const { isPlatform, toast } = useOps()
   const [editing, setEditing] = useState(false)
   const car = data.cars.find((item) => item.id === carId)
   const back = (
@@ -208,12 +216,20 @@ function CarDetail({ carId, data, onBack }: { carId: string; data: OpsData; onBa
     <>
       <PageHeader
         title={car.plate}
-        detail={`${car.colour} ${car.make} ${car.model}`}
+        detail={car.archivedAt ? `${t("admin.archivedBadge")}: ${car.archiveReason ?? ""}` : `${car.colour} ${car.make} ${car.model}`}
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" className="min-h-11" onClick={() => setEditing(true)}>
               <Pencil className="size-4" aria-hidden /> {t("common.edit")}
             </Button>
+            {!car.archivedAt &&
+              (car.availability === "out_of_service" ? (
+                <ReasonAction label={t("admin.backInService")} title={t("admin.backInServiceTitle", { name: car.plate })} anyone testId="car-in-service" run={async (reason) => { await withReason(reason, () => api.updateCar(car.id, { availability: "available" })); toast(t("edit.saved", { name: car.plate })) }} />
+              ) : (
+                <ReasonAction label={t("admin.outOfService")} title={t("admin.outOfServiceTitle", { name: car.plate })} anyone destructive testId="car-out-of-service" run={async (reason) => { await withReason(reason, () => api.updateCar(car.id, { availability: "out_of_service" })); toast(t("edit.saved", { name: car.plate })) }} />
+              ))}
+            {isPlatform && !car.archivedAt && <MoveFirmAction kind="car" id={car.id} name={car.plate} firmId={car.firmId} firms={data.allFirms} />}
+            <ArchiveAction kind="car" id={car.id} name={car.plate} archivedAt={car.archivedAt} />
             {back}
           </div>
         }

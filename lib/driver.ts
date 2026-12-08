@@ -34,7 +34,7 @@ export function driverEarnings(trips: Trip[], driverId: string, now: Date = new 
   const today = kigaliDay(now)
   const monday = weekStart(today)
   const month = kigaliMonth(now)
-  const done = trips.filter((trip) => trip.driverId === driverId && trip.status === "completed" && trip.completedAt)
+  const done = trips.filter((trip) => trip.driverId === driverId && trip.status === "completed" && !trip.voidedAt && trip.completedAt)
   const mine = tips.filter((tip) => tip.driverId === driverId)
   const inToday = (at: string) => kigaliDay(at) === today
   const inWeek = (at: string) => kigaliDay(at) >= monday && kigaliDay(at) <= today

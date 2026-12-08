@@ -26,7 +26,7 @@ export function PickScreen(props: {
   const locationOff = props.location === "denied" || props.location === "unavailable" || props.location === "outside"
   // Saved places first, then our places: tapping one moves the map there (the pin then sets the exact spot).
   const saved = (props.rider?.savedPlaces ?? []).map((item) => ({ key: `saved-${item.id}`, label: item.label, placeId: item.placeId }))
-  const quick = [...saved, ...places.map((place) => ({ key: place.id, label: place.name, placeId: place.id }))]
+  const quick = [...saved, ...places.filter((place) => !place.archivedAt).map((place) => ({ key: place.id, label: place.name, placeId: place.id }))]
 
   return (
     <div className="px-5 pb-4 pt-2">

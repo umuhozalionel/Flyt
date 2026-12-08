@@ -75,7 +75,7 @@ export function DriverPreferencesCard({ driver, toast }: { driver: Driver; toast
           <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
             <select aria-label={t("prefs.homeArea")} value={zone} onChange={(event) => setZone(event.target.value as PlaceId | "")} className="min-h-11 rounded-xl border bg-background px-2 text-sm">
               <option value="">{t("prefs.homeArea")}</option>
-              {places.map((place) => (
+              {places.filter((place) => !place.archivedAt).map((place) => (
                 <option key={place.id} value={place.id}>
                   {place.name}
                 </option>

@@ -4,7 +4,7 @@ import { pickupEtas, pickupMinutes } from "../eta"
 import { driverKmToPickup, type GpsContext } from "../gps"
 import { makeJoinCode } from "../company"
 import { canInvoicePeriod, generateInvoices, nextInvoiceStatus } from "../invoices"
-import { kigaliDay } from "../time"
+import { kigaliDay, kigaliMonth } from "../time"
 import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
@@ -20,7 +20,7 @@ import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSe
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
-import type { AdminUser, AppNotification, AppSettings, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, JobOffer, NotificationType, Rider, Trip, TripStatus, Viewer } from "../types"
+import type { AdminUser, AppNotification, AppSettings, ArchiveKind, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, InvoiceCredit, JobOffer, NotificationType, PricingChange, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { AdminPortal, AuthPortal, DataSource, QuoteInput, RideQuote, SignInEventType, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -369,6 +369,7 @@ function checkDriverCanTake(trip: Trip, driver: Driver) {
 }
 
 function attach(trip: Trip, driver: Driver) {
+  if (driver.archivedAt) throw new Error("This driver is archived")
   const { car, firm } = checkDriverCanTake(trip, driver)
   trip.driverId = driver.id
   trip.carId = car.id
@@ -488,6 +489,54 @@ function driverFor(account: LocalAccount) {
   const added = s.drivers.find((driver) => driver.email?.toLowerCase() === account.email && !accounts().some((other) => other.driverId === driver.id))
   if (added) account.driverId = added.id
   return added
+}
+
+// ── Step 9 helpers ──
+/** Only platform admins (in the browser, the signed-in staff member; tests run without one). */
+function platformOnly() {
+  const admin = isBrowser ? actingAdmin() : undefined
+  if (isBrowser && admin?.role !== "platform_admin") throw new Error("Only platform admins can do this")
+}
+function findRider(id: string) {
+  const rider = store().riders.find((item) => item.id === id)
+  if (!rider) throw new Error("Customer not found")
+  return rider
+}
+type Archivable = { archivedAt?: string; archiveReason?: string }
+function archiveTarget(kind: ArchiveKind, id: string): Archivable {
+  const s = store()
+  const lists: Record<ArchiveKind, Archivable[] & { id?: string }[]> = {
+    firm: s.firms, driver: s.drivers, car: s.cars, customer: s.riders, company: s.companies, route: s.commuteRoutes,
+    place: s.places, incident: s.incidents, trip: s.trips, admin: s.admins,
+  }
+  const found = (lists[kind] as (Archivable & { id: string })[]).find((item) => item.id === id)
+  if (!found) throw new Error("Not found")
+  return found
+}
+const archiveTopicsLocal: Record<ArchiveKind, Topic[]> = {
+  firm: ["firms"], driver: ["drivers"], car: ["cars", "drivers"], customer: ["riders"], company: ["companies"], route: ["routes"],
+  place: ["places"], incident: ["incidents"], trip: ["trips"], admin: ["admins"],
+}
+function onAnyInvoice(tripId: string) {
+  const s = store()
+  return [...s.feeInvoices, ...s.companyInvoices].some((invoice) => [...invoice.lines, ...invoice.adjustments].some((line) => line.tripId === tripId))
+}
+function nextMonth(period: string) {
+  const [year, month] = period.split("-").map(Number)
+  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`
+}
+/** Price changes whose start time has come. Trips already booked keep their fare. */
+function applyPricingChanges() {
+  const s = store()
+  let changed = false
+  for (const change of [...(s.pricingChanges ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    if (change.appliedAt || change.cancelledAt || Date.parse(change.startsAt) > Date.now()) continue
+    const plan = s.pricing.plans.find((item) => item.name === change.planName)
+    if (plan) Object.assign(plan, { firstKm: change.firstKm, perKm: change.perKm, sharedSeatPercent: change.sharedSeatPercent })
+    change.appliedAt = nowIso()
+    changed = true
+  }
+  if (changed && db) writeStorage(db)
 }
 
 export const mockSource: DataSource = {
@@ -776,7 +825,11 @@ export const mockSource: DataSource = {
     const points = input.pickupAt && input.dropoffAt ? { pickup: storedPoint(input.pickupAt), dropoff: storedPoint(input.dropoffAt) } : undefined
     if (!points && input.pickup === input.dropoff && input.type !== "hourly" && input.type !== "daily") throw new FareError("Choose different pickup and drop-off places")
     if ((input.type === "shared_commute" || input.paymentMethod === "company_account") && !rider.companyId) throw new Error("Only company staff can book this")
+    // Step 9: the same rules as the Postgres booking guard.
+    if (rider.archivedAt || rider.suspendedAt) throw new Error("This account cannot book rides. Contact Flyt support")
+    if (s.places.some((place) => (place.id === input.pickup || place.id === input.dropoff) && place.archivedAt)) throw new Error("This place is no longer available")
     const paymentMethod = input.type === "shared_commute" ? "company_account" : input.paymentMethod
+    if (paymentMethod === "company_account" && s.companies.some((company) => company.id === rider.companyId && (company.archivedAt || company.status !== "active"))) throw new Error("Your company account cannot be used right now")
     // The fare is calculated here from the active plan, never taken from the screen.
     const priced = quote(input)
     const firm = findFirm(priced.firmId)
@@ -785,6 +838,7 @@ export const mockSource: DataSource = {
     const pickup = priced.pickupPlace ?? input.pickup
     const dropoff = priced.dropoffPlace ?? input.dropoff
     const route = input.type === "shared_commute" ? s.commuteRoutes.find((item) => item.companyId === rider.companyId && item.stops.includes(pickup) && item.stops.includes(dropoff)) : undefined
+    if (route && (route.archivedAt || route.paused)) throw new Error("This route is paused")
     const trip: Trip = {
       id: `FLT-${Date.now().toString().slice(-6)}`,
       type: input.type,
@@ -834,7 +888,9 @@ export const mockSource: DataSource = {
   async reassignDriver(tripId, driverId, byAdminId) {
     await delay()
     const trip = findTrip(tripId)
-    if (!reassignableStatuses.includes(trip.status)) throw new Error("This trip can no longer be reassigned")
+    // Step 9: platform admins may also move a trip whose driver has arrived.
+    const platform = (byAdminId ? store().admins.find((item) => item.id === byAdminId) : actingAdmin())?.role !== "firm_admin"
+    if (!reassignableStatuses.includes(trip.status) && !(trip.status === "driver_arrived" && platform)) throw new Error("This trip can no longer be reassigned")
     if (trip.driverId === driverId) throw new Error("This driver already has the trip")
     const next = findDriver(driverId)
     checkDispatch(trip, next, byAdminId)
@@ -844,6 +900,7 @@ export const mockSource: DataSource = {
     // Back to assigned for the new driver, who gets a fresh offer.
     trip.status = "assigned"
     trip.acceptedAt = undefined
+    trip.arrivedAt = undefined
     trip.autoOfferEnded ??= "ops"
     attach(trip, next)
     trip.updatedAt = nowIso()
@@ -1217,7 +1274,7 @@ export const mockSource: DataSource = {
     await delay(300)
     if (!canInvoicePeriod(period)) throw new Error("Pick this month or an earlier month")
     const s = store()
-    const result = generateInvoices(period, s.firms, s.companies, s.trips, s.feeInvoices, s.companyInvoices)
+    const result = generateInvoices(period, s.firms, s.companies, s.trips, s.feeInvoices, s.companyInvoices, s.invoiceCredits ?? [])
     s.feeInvoices = result.feeInvoices
     s.companyInvoices = result.companyInvoices
     commit(["invoices"])
@@ -1245,6 +1302,7 @@ export const mockSource: DataSource = {
     const admin = s.admins.find((item) => item.id === adminId)
     if (admin?.role !== "platform_admin") throw new Error("Only platform admins can correct a fare")
     const trip = findTrip(tripId)
+    if (trip.voidedAt) throw new Error("This trip is void. Its fare cannot change")
     if (trip.status !== "completed") throw new Error("Only a completed trip's fare can be corrected")
     if (!Number.isInteger(fare) || fare < 0) throw new Error("The fare must be a whole Rwf amount (0 voids the trip)")
     if (fare === trip.fare) throw new Error("The fare is already this amount")
@@ -1333,6 +1391,7 @@ export const mockSource: DataSource = {
     await delay()
     const driver = findDriver(driverId)
     if (driver.status === "on_trip") throw new Error("Finish the current trip first")
+    if (presence === "online" && driver.archivedAt) throw new Error("This driver is archived")
     if (presence === "online" && driver.approval !== "approved") throw new Error("Your account is not approved yet")
     if (presence === "online" && driver.documents.some((doc) => documentBlocks(doc))) throw new Error("A document is expired, missing or rejected. Send a new one before going online")
     driver.status = presence
@@ -2071,6 +2130,324 @@ export const mockSource: DataSource = {
     }
   },
 
+  // ── Step 9: platform-admin controls (the same rules as 20261208000300_admin_controls.sql) ──
+  async setChangeReason(reason) {
+    changeReason = reason.trim() ? { text: reason.trim().slice(0, 300), at: Date.now() } : undefined
+  },
+
+  async archiveRecord(kind, id, reason) {
+    await delay()
+    platformOnly()
+    const s = store()
+    const why = needReason(reason)
+    const busy = (trip: Trip) => ["assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status)
+    const record = archiveTarget(kind, id)
+    if (record.archivedAt) throw new Error("Not found, or already archived")
+    if (kind === "trip") {
+      const trip = record as Trip
+      if (trip.status === "completed" || trip.voidedAt || trip.receiptNo || onAnyInvoice(trip.id)) throw new Error("A completed trip, or a trip on a receipt or invoice, is never archived")
+      if (!["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"].includes(trip.status)) throw new Error("Only a cancelled trip can be archived")
+    } else if (kind === "driver") {
+      if (s.trips.some((trip) => trip.driverId === id && busy(trip))) throw new Error("This driver has a trip going on. Archive them after it ends")
+      ;(record as Driver).status = "offline"
+    } else if (kind === "car") {
+      if (s.trips.some((trip) => trip.carId === id && busy(trip))) throw new Error("This car is on a trip. Archive it after the trip ends")
+      for (const driver of s.drivers) if (driver.carId === id) driver.carId = undefined
+      ;(record as Car).availability = "out_of_service"
+    } else if (kind === "firm") {
+      if (s.drivers.some((driver) => driver.firmId === id && !driver.archivedAt) || s.cars.some((car) => car.firmId === id && !car.archivedAt)) throw new Error("Archive or move this firm's drivers and cars first")
+      if ((record as Firm).type === "flyt_direct") throw new Error("Flyt Ltd cannot be archived")
+      ;(record as Firm).status = "suspended"
+    } else if (kind === "customer") {
+      if (s.trips.some((trip) => trip.riderId === id && (busy(trip) || trip.status === "requested" || trip.status === "scheduled"))) throw new Error("This customer has a trip booked or going on")
+    } else if (kind === "incident") {
+      if ((record as { status: string }).status !== "closed") throw new Error("Close the incident first")
+    } else if (kind === "admin") {
+      if (actingAdmin()?.id === id) throw new Error("You cannot archive yourself")
+      const admin = record as AdminUser
+      admin.active = false
+      admin.deactivatedAt ??= nowIso()
+    }
+    record.archivedAt = nowIso()
+    record.archiveReason = why
+    commit([...archiveTopicsLocal[kind], "audit"])
+  },
+
+  async restoreRecord(kind, id, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const record = archiveTarget(kind, id)
+    if (!record.archivedAt) throw new Error("Not found, or not archived")
+    record.archivedAt = undefined
+    record.archiveReason = undefined
+    commit([...archiveTopicsLocal[kind], "audit"])
+  },
+
+  async opsUpdateCustomer(riderId, update, reason) {
+    await delay()
+    platformOnly()
+    if (reason?.trim()) needReason(reason)
+    const rider = findRider(riderId)
+    if (!update.name.trim()) throw new Error("Enter a name")
+    rider.name = update.name.trim().slice(0, 120)
+    rider.phone = update.phone.trim()
+    rider.language = update.language
+    commit(["riders", "audit"])
+    return clone(rider)
+  },
+
+  async setCustomerSuspended(riderId, suspended, reason) {
+    await delay()
+    platformOnly()
+    const why = needReason(reason)
+    const rider = findRider(riderId)
+    rider.suspendedAt = suspended ? (rider.suspendedAt ?? nowIso()) : undefined
+    rider.suspendReason = suspended ? why : undefined
+    commit(["riders", "audit"])
+    return clone(rider)
+  },
+
+  async unlinkCustomerCompany(riderId, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const rider = findRider(riderId)
+    if (!rider.companyId) throw new Error("This customer is not linked to a company")
+    rider.companyId = undefined
+    commit(["riders", "companies", "audit"])
+    return clone(rider)
+  },
+
+  async opsEditTrip(tripId, edit, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const s = store()
+    const trip = findTrip(tripId)
+    const what: string[] = []
+    const place = (id: string) => {
+      const found = s.places.find((item) => item.id === id && !item.archivedAt)
+      if (!found) throw new Error("Choose a place from the list")
+      return found
+    }
+    if (edit.scheduledFor !== undefined) {
+      if (trip.status !== "scheduled") throw new Error("Only a scheduled ride's time can change")
+      if (Date.parse(edit.scheduledFor) < Date.now()) throw new Error("Pick a time in the future")
+      trip.scheduledFor = new Date(edit.scheduledFor).toISOString()
+      what.push("time")
+    }
+    if (edit.pickup !== undefined) {
+      if (!["requested", "scheduled", "assigned", "driver_arriving"].includes(trip.status)) throw new Error("The pickup can change only until the driver arrives")
+      const pl = place(edit.pickup)
+      if (pl.id === trip.dropoff && !trip.dropoffAt) throw new Error("Choose different pickup and drop-off places")
+      trip.pickup = pl.id
+      trip.pickupAt = pl.lat != null && pl.lng != null ? { lat: pl.lat, lng: pl.lng } : undefined
+      what.push("pickup")
+    }
+    if (edit.dropoff !== undefined) {
+      if (!["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status)) throw new Error("The drop-off can change only until the trip ends")
+      const pl = place(edit.dropoff)
+      trip.dropoff = pl.id
+      trip.dropoffAt = pl.lat != null && pl.lng != null ? { lat: pl.lat, lng: pl.lng } : undefined
+      what.push("drop-off")
+    }
+    if (edit.opsNote !== undefined) trip.opsNote = edit.opsNote.trim().slice(0, 500) || undefined
+    trip.updatedAt = nowIso()
+    const live = ["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status)
+    if (live && what.length) {
+      const stamp = Date.now()
+      notify(riderKey(trip), "trip_changed", "Trip changed", `Flyt changed your trip ${trip.id} (${what.join(", ")}).`, `trip:${trip.id}:changed:${stamp}`, trip.id)
+      notify(driverKey(trip.driverId), "trip_changed", "Trip changed", `Flyt changed trip ${trip.id} (${what.join(", ")}).`, `trip:${trip.id}:changed:${stamp}`, trip.id)
+    }
+    commit(["notifications", "trips", "audit"])
+    return clone(trip)
+  },
+
+  async opsEndTrip(tripId, reason) {
+    await delay()
+    platformOnly()
+    const why = needReason(reason)
+    const trip = findTrip(tripId)
+    if (trip.status !== "in_progress") throw new Error("Only a trip in progress can be ended")
+    move(trip, "completed")
+    trip.completedAt = nowIso()
+    trip.receiptNo = `EBM-${trip.completedAt.slice(0, 4)}-${String(Math.floor(10000 + Math.random() * 89999))}`
+    trip.opsNote = [trip.opsNote, `Ended by Ops: ${why}`].filter(Boolean).join(" · ").slice(0, 500)
+    release(trip)
+    commit(["notifications", "trips", "drivers", "cars", "audit"])
+    return clone(trip)
+  },
+
+  async opsSetPayment(tripId, status, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const trip = findTrip(tripId)
+    if (trip.status !== "completed") throw new Error("Only a completed trip's payment can be marked")
+    if (trip.paymentMethod === "company_account") throw new Error("Company trips are paid on the company invoice")
+    if (trip.paymentStatus === status) throw new Error("The payment is already marked this way")
+    trip.paymentStatus = status
+    trip.updatedAt = nowIso()
+    commit(["trips", "audit"])
+    return clone(trip)
+  },
+
+  async opsBookAgain(tripId, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const s = store()
+    const old = findTrip(tripId)
+    if (!["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"].includes(old.status)) throw new Error("Only a cancelled trip can be booked again")
+    const now = nowIso()
+    const trip: Trip = {
+      id: `FLT-${Date.now().toString().slice(-6)}`,
+      type: old.type,
+      riderId: old.riderId,
+      companyId: old.companyId,
+      firmId: old.firmId,
+      pickup: old.pickup,
+      dropoff: old.dropoff,
+      pickupAt: old.pickupAt,
+      dropoffAt: old.dropoffAt,
+      distanceKm: old.distanceKm,
+      hireQuantity: old.hireQuantity,
+      fare: old.fare,
+      platformFee: old.platformFee,
+      planName: old.planName,
+      status: "requested",
+      paymentMethod: old.paymentMethod,
+      paymentStatus: old.paymentMethod === "company_account" ? "billed_to_company" : "pending",
+      commuteRouteId: old.commuteRouteId,
+      opsNote: `Booked again by Ops from ${old.id}`,
+      createdAt: now,
+      updatedAt: now,
+    }
+    s.trips.unshift(trip)
+    s.pins[trip.id] = { pin: String(Math.floor(Math.random() * 10_000)).padStart(4, "0"), wrongTries: 0 }
+    autoOffer(trip)
+    commit(["notifications", "trips", "offers", "drivers"])
+    return clone(trip)
+  },
+
+  async voidTrip(tripId, reason) {
+    await delay()
+    platformOnly()
+    const why = needReason(reason)
+    const trip = findTrip(tripId)
+    if (trip.voidedAt) throw new Error("This trip is already void")
+    if (trip.status !== "completed") throw new Error("Only a completed trip can be voided. Cancel a trip that has not ended")
+    const percent = trip.corrections?.[0]?.feePercent ?? feePercentOf(trip)
+    trip.corrections = [...(trip.corrections ?? []), { at: nowIso(), byAdminId: actingAdmin()?.id ?? "", fromFare: trip.fare, toFare: 0, reason: `Void: ${why}`.slice(0, 200), feePercent: percent, void: true }]
+    trip.fare = 0
+    trip.platformFee = 0
+    trip.voidedAt = nowIso()
+    trip.voidReason = why
+    trip.ebmCreditNoteNeeded = !!trip.receiptNo
+    trip.updatedAt = nowIso()
+    commit(["trips", "invoices", "audit"])
+    return clone(trip)
+  },
+
+  async markCreditNoteIssued(tripId) {
+    await delay()
+    platformOnly()
+    const trip = findTrip(tripId)
+    if (!trip.ebmCreditNoteNeeded) throw new Error("No EBM credit note is waiting for this trip")
+    trip.ebmCreditNoteNeeded = false
+    trip.ebmCreditNoteAt = nowIso()
+    commit(["trips", "audit"])
+    return clone(trip)
+  },
+
+  async getInvoiceCredits() {
+    return clone(store().invoiceCredits ?? [])
+  },
+
+  async addInvoiceCredit(kind, targetId, fare, fee, reason) {
+    await delay()
+    platformOnly()
+    const why = needReason(reason)
+    const s = store()
+    if (!Number.isInteger(fare) || fare === 0) throw new Error("Enter an amount in whole Rwf")
+    if (!Number.isInteger(fee)) throw new Error("Enter an amount in whole Rwf")
+    if (kind === "fee" && !s.firms.some((firm) => firm.id === targetId)) throw new Error("Firm not found")
+    if (kind === "company" && !s.companies.some((company) => company.id === targetId)) throw new Error("Company not found")
+    let period = kigaliMonth(new Date())
+    const sent = kind === "fee" ? s.feeInvoices.some((invoice) => invoice.firmId === targetId && invoice.period === period && invoice.status !== "draft") : s.companyInvoices.some((invoice) => invoice.companyId === targetId && invoice.period === period && invoice.status !== "draft")
+    if (sent) period = nextMonth(period)
+    const credit: InvoiceCredit = { id: `credit-${Date.now()}`, kind, targetId, period, fare, fee: kind === "fee" ? fee : 0, reason: why.slice(0, 200), createdAt: nowIso(), createdBy: actingAdmin()?.id }
+    ;(s.invoiceCredits ??= []).push(credit)
+    commit(["invoices", "audit"])
+    return clone(credit)
+  },
+
+  async getPricingChanges() {
+    applyPricingChanges()
+    return clone([...(store().pricingChanges ?? [])].sort((a, b) => b.startsAt.localeCompare(a.startsAt)))
+  },
+
+  async schedulePlanChange(name, values, startsAt, reason) {
+    await delay()
+    platformOnly()
+    const why = needReason(reason)
+    const s = store()
+    if (!s.pricing.plans.some((plan) => plan.name === name)) throw new Error("Unknown plan")
+    if (![values.firstKm, values.perKm].every((value) => Number.isInteger(value) && value > 0)) throw new Error("Prices must be whole Rwf amounts above 0")
+    if (!Number.isInteger(values.sharedSeatPercent) || values.sharedSeatPercent < 1 || values.sharedSeatPercent > 100) throw new Error("The shared seat share must be 1 to 100%")
+    const starts = Date.parse(startsAt)
+    if (!Number.isFinite(starts) || starts < Date.now() - 60_000) throw new Error("Pick a start time from now on")
+    const change: PricingChange = { id: `price-${Date.now()}`, planName: name, ...values, startsAt: new Date(Math.max(starts, Date.now())).toISOString(), reason: why, createdAt: nowIso(), createdBy: actingAdmin()?.id }
+    ;(s.pricingChanges ??= []).push(change)
+    applyPricingChanges()
+    commit(["pricing", "audit"])
+    return clone(s.pricingChanges.find((item) => item.id === change.id)!)
+  },
+
+  async cancelPlanChange(id, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const change = store().pricingChanges?.find((item) => item.id === id && !item.appliedAt && !item.cancelledAt)
+    if (!change) throw new Error("This change has already started or was cancelled")
+    change.cancelledAt = nowIso()
+    commit(["pricing", "audit"])
+  },
+
+  async setRoutePaused(routeId, paused, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const route = store().commuteRoutes.find((item) => item.id === routeId)
+    if (!route) throw new Error("Route not found")
+    route.paused = paused
+    commit(["routes", "audit"])
+  },
+
+  async moveToFirm(kind, id, firmId, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const s = store()
+    if (!s.firms.some((firm) => firm.id === firmId && !firm.archivedAt)) throw new Error("Firm not found")
+    const busy = (match: (trip: Trip) => boolean) => s.trips.some((trip) => match(trip) && ["assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status))
+    if (kind === "driver") {
+      const driver = s.drivers.find((item) => item.id === id)
+      if (!driver || driver.firmId === firmId) throw new Error("Not found, or already in that firm")
+      if (busy((trip) => trip.driverId === id)) throw new Error("This driver has a trip going on. Move them after it ends")
+      driver.firmId = firmId
+      if (driver.carId && s.cars.find((car) => car.id === driver.carId)?.firmId !== firmId) driver.carId = undefined
+    } else {
+      const car = s.cars.find((item) => item.id === id)
+      if (!car || car.firmId === firmId) throw new Error("Not found, or already in that firm")
+      if (busy((trip) => trip.carId === id)) throw new Error("This car is on a trip. Move it after the trip ends")
+      for (const driver of s.drivers) if (driver.carId === id && driver.firmId !== firmId) driver.carId = undefined
+      car.firmId = firmId
+    }
+    commit(["drivers", "cars", "audit"])
+  },
+
   async resetLocalData() {
     await delay()
     db = buildSeed(new Date(), { driversOnline: false })
@@ -2130,9 +2507,23 @@ function checkAdminScope(role: AdminUser["role"], firmId?: string, companyId?: s
   if (role === "company_admin" && !s.companies.some((company) => company.id === companyId)) throw new Error("Pick the company")
 }
 
+/** Step 9: the reason for the change being made (kept 2 minutes, like change_reasons in Postgres). */
+let changeReason: { text: string; at: number } | undefined
+function currentReason() {
+  return changeReason && Date.now() - changeReason.at < 120_000 ? changeReason.text : undefined
+}
+function needReason(reason: string) {
+  const text = reason.trim().slice(0, 300)
+  if (!text) throw new Error("Give a reason")
+  changeReason = { text, at: Date.now() }
+  return text
+}
+
 function recordAudit(action: AuditEntry["action"], entity: string, entityId: string, changes: Record<string, unknown>, actorName?: string, actorRole?: string) {
   const s = store()
   const admin = actingAdmin()
+  const why = currentReason()
+  if (why) changes = { ...changes, _reason: why }
   s.audit.unshift({ id: `audit-${Date.now()}-${s.audit.length}`, at: nowIso(), actorName: actorName ?? admin?.name ?? "Someone", actorRole: actorRole ?? admin?.role ?? "system", action, entity, entityId, changes })
   if (s.audit.length > 1000) s.audit.length = 1000
 }
@@ -2147,8 +2538,12 @@ function auditSnapshot(): Record<string, Rows> {
   const documents = [...s.drivers.flatMap((driver) => driver.documents.map((doc) => ({ ...doc, owner: driver.id }))), ...s.cars.flatMap((car) => car.documents.map((doc) => ({ ...doc, owner: car.id })))]
   return {
     firms: byKey(s.firms, (row) => row.id),
-    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber"]),
-    cars: byKey(s.cars, (row) => row.id, ["firmId", "plate", "make", "model", "colour", "year", "seats", "power", "zone"]),
+    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber", "email", "archivedAt"]),
+    cars: byKey(s.cars, (row) => row.id, ["firmId", "plate", "make", "model", "colour", "year", "seats", "power", "zone", "archivedAt"]),
+    riders: byKey(s.riders, (row) => row.id, ["name", "phone", "email", "language", "companyId", "archivedAt", "suspendedAt"]),
+    incidents: byKey(s.incidents, (row) => row.id, ["type", "status", "notes", "archivedAt"]),
+    invoice_credits: byKey(s.invoiceCredits ?? [], (row) => row.id),
+    pricing_changes: byKey(s.pricingChanges ?? [], (row) => row.id),
     documents: byKey(documents, (row) => `${row.owner}:${row.type}`, ["expiryDate", "review", "rejectReason"]),
     admins: byKey(s.admins, (row) => row.id),
     companies: byKey(s.companies, (row) => row.id),
@@ -2161,7 +2556,7 @@ function auditSnapshot(): Record<string, Rows> {
     bonus_targets: byKey(s.bonusTargets, (row) => row.id),
     pricing_plans: byKey(s.pricing.plans, (row) => row.name),
     airport_zones: byKey(s.pricing.airportZones, (row) => row.placeId),
-    trips: byKey(s.trips, (row) => row.id, ["fare", "platformFee", "paymentStatus", "paymentMethod", "corrections"]),
+    trips: byKey(s.trips, (row) => row.id, ["fare", "platformFee", "paymentStatus", "paymentMethod", "corrections", "archivedAt", "voidedAt", "voidReason", "ebmCreditNoteAt", "scheduledFor", "pickup", "dropoff", "pickupAt", "dropoffAt", "opsNote"]),
   }
 }
 
@@ -2174,7 +2569,7 @@ function auditDiff(before: Record<string, Rows>, after: Record<string, Rows>) {
     for (const [id, row] of Object.entries(now)) {
       if (!(id in was)) {
         // New trips are bookings, not admin changes: only money changes on trips are logged.
-        if (entity !== "trips") recordAudit("added", entity, id, row)
+        if (entity !== "trips" && entity !== "riders" && entity !== "incidents") recordAudit("added", entity, id, row)
         continue
       }
       const changes: Record<string, { from: unknown; to: unknown }> = {}

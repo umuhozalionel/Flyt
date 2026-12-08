@@ -39,3 +39,16 @@ export function partOfDay(hour: number): "morning" | "afternoon" | "evening" {
   if (hour >= 12 && hour < 18) return "afternoon"
   return "evening"
 }
+
+/** Kigali is UTC+2 all year (no summer time). A time as a datetime-local value in Kigali, e.g. "2026-12-08T14:30". */
+export function kigaliInputValue(value: string | Date) {
+  const at = new Date(new Date(value).getTime() + 2 * 3_600_000)
+  return at.toISOString().slice(0, 16)
+}
+
+/** A datetime-local value typed as Kigali time, back to an ISO time. Undefined when it is not a time. */
+export function fromKigaliInput(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return undefined
+  const at = Date.parse(`${value}:00+02:00`)
+  return Number.isFinite(at) ? new Date(at).toISOString() : undefined
+}

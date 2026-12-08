@@ -49,7 +49,7 @@ export function SavedPlacesScreen({ rider, busy, onSave }: { rider: Rider; busy:
           {t("rider.places.place")}
         </label>
         <select id="place-id" value={placeId} onChange={(event) => setPlaceId(event.target.value as PlaceId)} className="mt-2 min-h-12 w-full rounded-xl border bg-background px-3">
-          {places.map((place) => (
+          {places.filter((place) => !place.archivedAt).map((place) => (
             <option key={place.id} value={place.id}>
               {place.name}
             </option>

@@ -16,6 +16,7 @@ import { placeName, places } from "@/lib/places"
 import type { CommuteRoute, Rider, Trip } from "@/lib/types"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
+import { ArchiveAction, ArchivedBadge, ReasonAction, useShowArchived } from "./record-actions"
 import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
 
 /** One commute route: stops, times, who rides it, and seats filled on each run. Shared with the company portal. */
@@ -29,6 +30,8 @@ export function RouteCard({ route, riders, trips, companyName, riderHref, action
       action={
         (companyName || action) && (
           <span className="flex items-center gap-2">
+            {route.paused && <Badge variant="destructive">{t("admin.pausedBadge")}</Badge>}
+            <ArchivedBadge at={route.archivedAt} />
             {companyName && <Badge variant="outline">{companyName}</Badge>}
             {action}
           </span>
@@ -91,8 +94,9 @@ export function RouteCard({ route, riders, trips, companyName, riderHref, action
 
 export function CommutesScreen() {
   const t = useT()
-  const { isPlatform } = useOps()
+  const { isPlatform, toast } = useOps()
   const { data, error } = useOpsData()
+  const archived = useShowArchived("routes")
   const [editing, setEditing] = useState<CommuteRoute | "new">()
   if (!isPlatform) return <PlatformOnly />
   if (error && !data) return <LoadError error={error} />
@@ -108,8 +112,9 @@ export function CommutesScreen() {
           </Button>
         }
       />
+      <div className="mb-3 flex justify-end">{archived.toggle}</div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {data.routes.map((route) => (
+        {data.routes.filter(archived.visible).map((route) => (
           <RouteCard
             key={route.id}
             route={route}
@@ -118,9 +123,26 @@ export function CommutesScreen() {
             companyName={data.companies.find((company) => company.id === route.companyId)?.name}
             riderHref={(id) => `/ops/riders?id=${id}`}
             action={
-              <Button variant="ghost" className="min-h-11" aria-label={t("route.editLabel", { name: route.name })} onClick={() => setEditing(route)}>
-                <Pencil className="size-4" aria-hidden /> {t("common.edit")}
-              </Button>
+              <span className="flex flex-wrap items-center gap-1">
+                {!route.archivedAt && (
+                  <Button variant="ghost" className="min-h-11" aria-label={t("route.editLabel", { name: route.name })} onClick={() => setEditing(route)}>
+                    <Pencil className="size-4" aria-hidden /> {t("common.edit")}
+                  </Button>
+                )}
+                {!route.archivedAt && (
+                  <ReasonAction
+                    label={route.paused ? t("admin.resume") : t("admin.pause")}
+                    title={route.paused ? t("admin.resumeTitle", { name: route.name }) : t("admin.pauseTitle", { name: route.name })}
+                    detail={route.paused ? undefined : t("admin.pauseDetail")}
+                    testId="route-pause"
+                    run={async (reason) => {
+                      await api.setRoutePaused(route.id, !route.paused, reason)
+                      toast(t("edit.saved", { name: route.name }))
+                    }}
+                  />
+                )}
+                <ArchiveAction kind="route" id={route.id} name={route.name} archivedAt={route.archivedAt} />
+              </span>
             }
           />
         ))}

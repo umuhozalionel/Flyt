@@ -65,7 +65,7 @@ export const waitMinutes = (trip: Trip) => (trip.arrivedAt ? (Date.parse(trip.ar
 
 export function planFigures(period: PlanPeriod, trips: Trip[], carCount: number, routes: CommuteRoute[], incidents: Incident[]): PlanFigures {
   const rows = trips.filter((trip) => trip.planName === period.plan)
-  const done = rows.filter((trip) => trip.status === "completed")
+  const done = rows.filter((trip) => trip.status === "completed" && !trip.voidedAt)
   const cancelled = rows.filter((trip) => cancelledStatuses.includes(trip.status))
   const fares = done.reduce((sum, trip) => sum + trip.fare, 0)
   const carDays = carCount * period.days
@@ -101,7 +101,7 @@ export function perCar(carIds: string[], trips: Trip[], periods: PlanPeriod[]): 
   return carIds.map((carId) => {
     const byPlan: CarRow["byPlan"] = {}
     for (const period of periods) {
-      const done = trips.filter((trip) => trip.carId === carId && trip.status === "completed" && trip.planName === period.plan)
+      const done = trips.filter((trip) => trip.carId === carId && trip.status === "completed" && !trip.voidedAt && trip.planName === period.plan)
       const fares = done.reduce((sum, trip) => sum + trip.fare, 0)
       byPlan[period.plan] = { trips: done.length, fares, tripsPerDay: round2(done.length / period.days), faresPerDay: Math.round(fares / period.days) }
     }
@@ -115,7 +115,7 @@ export function tripsPerDay(trips: Trip[], periods: PlanPeriod[]) {
   for (const period of periods) {
     for (let i = 0; i < period.days; i++) {
       const day = kigaliDay(addDays(new Date(`${period.from}T12:00:00Z`), i))
-      rows.push({ day, plan: period.plan, completed: trips.filter((trip) => trip.status === "completed" && trip.completedAt && kigaliDay(trip.completedAt) === day).length })
+      rows.push({ day, plan: period.plan, completed: trips.filter((trip) => trip.status === "completed" && !trip.voidedAt && trip.completedAt && kigaliDay(trip.completedAt) === day).length })
     }
   }
   return rows

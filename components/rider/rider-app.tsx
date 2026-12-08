@@ -132,7 +132,7 @@ export default function RiderApp() {
   const company = companies.data?.find((item) => item.id === rider?.companyId)
   const current = assignment.data?.trip.id === tripId ? assignment.data : undefined
   const bannerTrip = trips.data?.find((trip) => trip.status === "requested" || activeStatuses.includes(trip.status))
-  const route = draft.type === "shared_commute" ? routes.data?.find((item) => item.companyId === company?.id && item.stops.includes(draft.pickup) && item.stops.includes(draft.dropoff)) : undefined
+  const route = draft.type === "shared_commute" ? routes.data?.find((item) => item.companyId === company?.id && !item.archivedAt && !item.paused && item.stops.includes(draft.pickup) && item.stops.includes(draft.dropoff)) : undefined
 
   // After a refresh or an app restart, a trip that is still going opens again, with its PIN (Part 1, 2026-11-21).
   // Set during render (once per rider, after their trips load) so the first screen is already the trip.

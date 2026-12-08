@@ -1,6 +1,10 @@
 import type { RiderForDriver } from "../driver"
 import type { FareQuote } from "../pricing"
 import type {
+  ArchiveKind,
+  InvoiceCredit,
+  PricingChange,
+  TripEdit,
   DriverPosition,
   GeoPoint,
   PositionInput,
@@ -442,4 +446,26 @@ export interface DataSource {
 
   /** Local data only: put every record back to the start data. */
   resetLocalData?(): Promise<void>
+  // ── Step 9: platform-admin controls (each checked in the database) ──
+  /** The reason for the next change, kept for 2 minutes and written to the audit log with it. Empty clears it. */
+  setChangeReason(reason: string): Promise<void>
+  archiveRecord(kind: ArchiveKind, id: string, reason: string): Promise<void>
+  restoreRecord(kind: ArchiveKind, id: string, reason: string): Promise<void>
+  opsUpdateCustomer(riderId: string, update: Pick<Rider, "name" | "phone" | "language">, reason?: string): Promise<Rider>
+  setCustomerSuspended(riderId: string, suspended: boolean, reason: string): Promise<Rider>
+  unlinkCustomerCompany(riderId: string, reason: string): Promise<Rider>
+  opsEditTrip(tripId: string, edit: TripEdit, reason: string): Promise<Trip>
+  opsEndTrip(tripId: string, reason: string): Promise<Trip>
+  opsSetPayment(tripId: string, status: "paid" | "failed", reason: string): Promise<Trip>
+  opsBookAgain(tripId: string, reason: string): Promise<Trip>
+  voidTrip(tripId: string, reason: string): Promise<Trip>
+  markCreditNoteIssued(tripId: string): Promise<Trip>
+  getInvoiceCredits(): Promise<InvoiceCredit[]>
+  addInvoiceCredit(kind: "fee" | "company", targetId: string, fare: number, fee: number, reason: string): Promise<InvoiceCredit>
+  getPricingChanges(): Promise<PricingChange[]>
+  schedulePlanChange(name: PlanName, values: Pick<PricingPlan, "firstKm" | "perKm" | "sharedSeatPercent">, startsAt: string, reason: string): Promise<PricingChange>
+  cancelPlanChange(id: string, reason: string): Promise<void>
+  setRoutePaused(routeId: string, paused: boolean, reason: string): Promise<void>
+  /** Platform admins only: move a driver or a car to another firm (not while on a trip). */
+  moveToFirm(kind: "driver" | "car", id: string, firmId: string, reason: string): Promise<void>
 }

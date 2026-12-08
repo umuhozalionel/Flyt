@@ -1,5 +1,5 @@
 import { kigaliMonth } from "./time"
-import type { CompanyInvoice, FeeInvoice, Firm, InvoiceAdjustment, InvoiceLine, InvoiceStatus, Trip } from "./types"
+import type { CompanyInvoice, FeeInvoice, Firm, InvoiceAdjustment, InvoiceCredit, InvoiceLine, InvoiceStatus, Trip } from "./types"
 
 // Invoice totals. Postgres generate_invoices() uses the same rules.
 // A fee invoice counts a firm's completed trips in the period (by completion time, Kigali month).
@@ -38,10 +38,17 @@ export function adjustmentsFor(trips: Trip[], period: string, others: AnyInvoice
 
 const lineOf = (trip: Trip): InvoiceLine => ({ tripId: trip.id, fare: trip.fare, fee: trip.platformFee })
 
-export function feeInvoiceFor(firm: Pick<Firm, "id">, trips: Trip[], period: string, others: AnyInvoice[] = []): Omit<FeeInvoice, "id" | "status"> {
+/** Step 9: credit (or charge) lines a platform admin added for this firm or company and month. */
+export const creditsFor = (credits: InvoiceCredit[], kind: InvoiceCredit["kind"], targetId: string, period: string): InvoiceAdjustment[] =>
+  credits
+    .filter((credit) => credit.kind === kind && credit.targetId === targetId && credit.period === period)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((credit) => ({ creditId: credit.id, fare: credit.fare, fee: credit.fee, reason: credit.reason }))
+
+export function feeInvoiceFor(firm: Pick<Firm, "id">, trips: Trip[], period: string, others: AnyInvoice[] = [], credits: InvoiceCredit[] = []): Omit<FeeInvoice, "id" | "status"> {
   const mine = trips.filter((trip) => trip.firmId === firm.id)
   const lines = mine.filter((trip) => completedIn(trip, period) && trip.fare > 0).map(lineOf)
-  const adjustments = adjustmentsFor(mine, period, others)
+  const adjustments = [...adjustmentsFor(mine, period, others), ...creditsFor(credits, "fee", firm.id, period)]
   return {
     firmId: firm.id,
     period,
@@ -55,10 +62,10 @@ export function feeInvoiceFor(firm: Pick<Firm, "id">, trips: Trip[], period: str
 
 export const isBilledToCompany = (trip: Trip, companyId: string) => trip.companyId === companyId && trip.paymentMethod === "company_account"
 
-export function companyInvoiceFor(companyId: string, trips: Trip[], period: string, others: AnyInvoice[] = []): Omit<CompanyInvoice, "id" | "status"> {
+export function companyInvoiceFor(companyId: string, trips: Trip[], period: string, others: AnyInvoice[] = [], credits: InvoiceCredit[] = []): Omit<CompanyInvoice, "id" | "status"> {
   const mine = trips.filter((trip) => isBilledToCompany(trip, companyId))
   const lines = mine.filter((trip) => completedIn(trip, period) && trip.fare > 0).map(lineOf)
-  const adjustments = adjustmentsFor(mine, period, others)
+  const adjustments = [...adjustmentsFor(mine, period, others), ...creditsFor(credits, "company", companyId, period)]
   return { companyId, period, tripCount: lines.length, total: sum(lines, "fare") + sum(adjustments, "fare"), lines, adjustments }
 }
 
@@ -77,7 +84,7 @@ export interface GeneratedInvoices { feeInvoices: FeeInvoice[]; companyInvoices:
  * A new invoice starts as a draft. A draft is recalculated; a sent or paid invoice is never changed.
  * Firms and companies with nothing to bill in the period get no invoice.
  */
-export function generateInvoices(period: string, firms: Pick<Firm, "id" | "status">[], companies: { id: string }[], trips: Trip[], feeInvoices: FeeInvoice[], companyInvoices: CompanyInvoice[]): GeneratedInvoices {
+export function generateInvoices(period: string, firms: Pick<Firm, "id" | "status">[], companies: { id: string }[], trips: Trip[], feeInvoices: FeeInvoice[], companyInvoices: CompanyInvoice[], credits: InvoiceCredit[] = []): GeneratedInvoices {
   let created = 0
   let refreshed = 0
   const fees = [...feeInvoices]
@@ -85,7 +92,7 @@ export function generateInvoices(period: string, firms: Pick<Firm, "id" | "statu
     const index = fees.findIndex((invoice) => invoice.firmId === firm.id && invoice.period === period)
     if (index >= 0 && fees[index].status !== "draft") continue
     const others = fees.filter((invoice, i) => invoice.firmId === firm.id && i !== index)
-    const totals = feeInvoiceFor(firm, trips, period, others)
+    const totals = feeInvoiceFor(firm, trips, period, others, credits)
     if (index >= 0) {
       fees[index] = { ...fees[index], ...totals }
       refreshed++
@@ -99,7 +106,7 @@ export function generateInvoices(period: string, firms: Pick<Firm, "id" | "statu
     const index = bills.findIndex((invoice) => invoice.companyId === company.id && invoice.period === period)
     if (index >= 0 && bills[index].status !== "draft") continue
     const others = bills.filter((invoice, i) => invoice.companyId === company.id && i !== index)
-    const totals = companyInvoiceFor(company.id, trips, period, others)
+    const totals = companyInvoiceFor(company.id, trips, period, others, credits)
     if (index >= 0) {
       bills[index] = { ...bills[index], ...totals }
       refreshed++
