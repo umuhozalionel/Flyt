@@ -4,7 +4,7 @@ begin;
 -- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
 \ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(31);
 update drivers set status = 'online' where id in ('driver-2', 'driver-4');
 delete from driver_positions;
 update job_offers set expires_at = now() - interval '1 second' where status = 'pending';
@@ -27,7 +27,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
   perform set_config('role', 'anon', true);
 end $$;
-create temp table t (name text primary key, id text, fare integer, token text);
+create temp table t (name text primary key, id text, fare integer, token text, km numeric);
 grant all on t to authenticated, anon;
 create function pg_temp.trip(name text) returns text language sql as $$ select id from pg_temp.t where t.name = trip.name $$;
 
@@ -123,13 +123,19 @@ select pg_temp.act_as('rider-20');
 update t set token = create_trip_share(pg_temp.trip('a')) where name = 'a';
 select pg_temp.as_runner();
 insert into driver_positions (driver_id, lat, lng, speed_mps, at) values ('driver-2', -1.955, 30.10, 8.5, now());
+update t set km = (select distance_km from trips where id = pg_temp.trip('a')) where name = 'a';
 select pg_temp.as_anon();
 select isnt((shared_trip((select token from t where name = 'a'))->>'pausedAt'), null, 'signed out, the share link shows the pause');
 select is((shared_trip((select token from t where name = 'a'))->'position'->>'speedMps')::real, 8.5::real, '... and the car''s live position and speed');
+select is((shared_trip((select token from t where name = 'a'))->>'distanceKm')::numeric, (select km from t where name = 'a'), '... and the trip''s km (Step 19)');
 select pg_temp.as_runner();
 update driver_positions set at = now() - interval '3 minutes' where driver_id = 'driver-2';
 select pg_temp.as_anon();
-select is(shared_trip((select token from t where name = 'a'))->'position', 'null'::jsonb, '... but not a position older than 2 minutes');
+select isnt(shared_trip((select token from t where name = 'a'))->'position', 'null'::jsonb, '... a 3-minute-old position is still shown (as an estimate, Step 19)');
+select pg_temp.as_runner();
+update driver_positions set at = now() - interval '11 minutes' where driver_id = 'driver-2';
+select pg_temp.as_anon();
+select is(shared_trip((select token from t where name = 'a'))->'position', 'null'::jsonb, '... but not a position older than 10 minutes');
 select pg_temp.as_runner();
 
 -- End while paused (the last pause was moved back 16 minutes).

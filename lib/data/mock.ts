@@ -12,7 +12,7 @@ import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { isEmailLogin, normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
 import { autoOfferApplies, countdownText, pickAutoDriver, seenRecently } from "../auto-offer"
-import { PAUSE_ALERT_MINUTES, pauseAlertDue, totalPausedSeconds } from "../live-trip"
+import { LAST_POSITION_MS, PAUSE_ALERT_MINUTES, pauseAlertDue, totalPausedSeconds } from "../live-trip"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { CUSTOMER_KEY, DRIVER_KEY } from "../app-access"
 import { newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
@@ -1826,7 +1826,7 @@ export const mockSource: DataSource = {
     const driver = s.drivers.find((item) => item.id === trip.driverId)
     const car = s.cars.find((item) => item.id === trip.carId)
     const eta = driver && trip.status === "driver_arriving" ? pickupMinutes(driverKmToPickup(driver, trip, gpsContext(s)).km) : undefined
-    const position = (s.positions ?? []).find((item) => item.driverId === trip.driverId && Date.now() - Date.parse(item.at) < 2 * 60_000)
+    const position = (s.positions ?? []).find((item) => item.driverId === trip.driverId && Date.now() - Date.parse(item.at) < LAST_POSITION_MS)
     return clone({
       status: trip.status,
       type: trip.type,
@@ -1838,6 +1838,7 @@ export const mockSource: DataSource = {
       arrivedAt: trip.arrivedAt,
       startedAt: trip.startedAt,
       pickupEtaMinutes: eta,
+      distanceKm: trip.distanceKm,
       driverFirstName: driver?.name.split(/\s+/)[0],
       car: car ? { plate: car.plate, make: car.make, model: car.model, colour: car.colour } : undefined,
       pausedAt: trip.pausedAt,

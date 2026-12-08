@@ -2,8 +2,8 @@
 
 import "maplibre-gl/dist/maplibre-gl.css"
 import type { Map as MapLibreMap, Marker, StyleSpecification } from "maplibre-gl"
-import { CarFront, MapPin } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { CarFront, LocateFixed, MapPin } from "lucide-react"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { brand } from "@/lib/brand"
 import { mapStyleDarkUrl, mapStyleUrl } from "@/lib/config"
 import { useT } from "@/lib/i18n"
@@ -62,6 +62,13 @@ export interface MapViewProps {
   center?: LngLat
   /** Change it to fit the map again (for example a "centre on me" button). */
   focus?: number
+  /**
+   * Step 19: keep the car (and the stop it is heading to) in view as it moves. Moving or zooming the map by hand stops
+   * following and shows a "Re-centre" button that starts it again.
+   */
+  follow?: boolean
+  /** Step 19: shown at the top left of the map (the live trip's "Live" or "Estimated position"). */
+  badge?: ReactNode
   className?: string
   label?: string
 }
@@ -125,7 +132,7 @@ function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { 
   })
 }
 
-export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, toward, cars, me, searching = false, full = false, padding, focus = 0, center, className = "", label }: MapViewProps) {
+export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, toward, cars, me, searching = false, full = false, padding, focus = 0, center, className = "", label, follow = false, badge }: MapViewProps) {
   const t = useT()
   const dark = useMapDark()
   // While picking a point, the trip's pins and route are hidden: the centre pin is the point.
@@ -142,6 +149,9 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
   const pins = useRef<{ pickup?: Marker; dropoff?: Marker; me?: Marker; pulse?: Marker; places: Marker[] }>({ places: [] })
   const carMarkers = useRef(new Map<string, { marker: Marker; from: LngLat; to: LngLat; start: number }>())
   const frame = useRef(0)
+  // Step 19: following the car until the person moves the map by hand.
+  const [following, setFollowing] = useState(true)
+  const [recentred, setRecentred] = useState(0)
 
   // The trip's car: near the pickup when no position is given (drivers share their zone, not GPS).
   const tripCar: MapCar | undefined = useMemo(() => {
@@ -208,6 +218,12 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
           fallbackRef.current = true
           map.setStyle(fallbackStyle(darkRef.current))
         }
+        // Step 19: a drag, pinch or wheel by the person (not our own moves) stops following the car.
+        const byHand = (event: { originalEvent?: unknown }) => {
+          if (event.originalEvent) setFollowing(false)
+        }
+        map.on("dragstart", byHand)
+        map.on("zoomstart", byHand)
         // Step 4: tell the picker where the centre is each time the map stops.
         map.on("moveend", () => {
           const center = map.getCenter()
@@ -297,6 +313,27 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey, mode])
 
+  // Step 19: follow the car: keep it and its next stop in view each time it moves (and when the sheet changes size).
+  const carSpot = Array.isArray(car) ? car : undefined
+  const followKey = follow && following && carSpot && !pick ? `${carSpot.map((value) => value.toFixed(5)).join(",")}|${spotKey(toward)}|${Math.round((padding?.bottom ?? 0) / 40)}|${recentred}` : ""
+  useEffect(() => {
+    const map = mapRef.current
+    if (!followKey || !map || !carSpot || mode === "loading" || mode === "static") return
+    const keep = { top: PICK_TOP + (padding?.top ?? 0), bottom: PICK_BOTTOM + (padding?.bottom ?? 0), left: 48 + (padding?.left ?? 0), right: 48 + (padding?.right ?? 0) }
+    const height = map.getContainer().clientHeight
+    if (height > 0 && keep.top + keep.bottom > height - 96) keep.bottom = Math.max(PICK_BOTTOM, height - 96 - keep.top)
+    const duration = reducedMotion() ? 0 : 800
+    const target = toward ? toLngLat(toward) : undefined
+    try {
+      map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 })
+      if (target && !sameSpot(carSpot, target)) map.fitBounds(boundsOf([carSpot, target])!, { padding: keep, duration, maxZoom: 16 })
+      else map.easeTo({ center: carSpot, zoom: Math.max(map.getZoom(), 15), padding: keep, duration })
+    } catch {
+      // A container with no size yet: the next position fits it.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- followKey stands for the car, the stop and the padding
+  }, [followKey, mode])
+
   // The searching pulse at the pickup.
   useEffect(() => {
     const map = mapRef.current
@@ -360,7 +397,10 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
   return (
     <div className={`${frameClass} isolate bg-[var(--map-land)] ${className}`} role="region" aria-label={name} data-map-mode={mode}>
       {mode === "static" ? (
-        <StaticMap pickup={pickup && spotName(pickup)} dropoff={dropoff && spotName(dropoff)} car={!!car} />
+        <>
+          <StaticMap pickup={pickup && spotName(pickup)} dropoff={dropoff && spotName(dropoff)} car={!!car} />
+          {badge && <div className="absolute left-3 top-3 z-[5]">{badge}</div>}
+        </>
       ) : (
         <>
           {/* Inline position: MapLibre's own CSS sets its container to position: relative. */}
@@ -372,10 +412,24 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, t
               <MapPin className={`size-10 drop-shadow-lg ${pick.outside ? "fill-destructive text-white" : pick.kind === "pickup" ? "fill-primary text-white" : "fill-foreground text-background"}`} strokeWidth={1.5} />
             </div>
           )}
-          {mode === "fallback" && (
-            <p className="pointer-events-none absolute left-3 top-3 max-w-[45%] rounded-xl bg-background/90 px-3 py-1.5 text-[11px] leading-tight text-muted-foreground shadow">
-              {t("map.simple")}
-            </p>
+          {follow && !following && carSpot && (
+            <button
+              type="button"
+              onClick={() => {
+                setFollowing(true)
+                setRecentred((value) => value + 1)
+              }}
+              className="absolute right-3 top-3 z-[5] flex min-h-11 items-center gap-2 rounded-full bg-background px-4 text-sm font-semibold shadow-lg"
+              data-testid="map-recentre"
+            >
+              <LocateFixed className="size-4" aria-hidden /> {t("map.recentre")}
+            </button>
+          )}
+          {(badge || mode === "fallback") && (
+            <div className="pointer-events-none absolute left-3 top-3 z-[5] flex max-w-[60%] flex-col items-start gap-2">
+              {badge}
+              {mode === "fallback" && <p className="rounded-xl bg-background/90 px-3 py-1.5 text-[11px] leading-tight text-muted-foreground shadow">{t("map.simple")}</p>}
+            </div>
           )}
         </>
       )}

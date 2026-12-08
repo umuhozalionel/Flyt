@@ -70,6 +70,9 @@ function placePoint(id: PlaceId): GeoPoint {
 const lngLatOf = (point: GeoPoint): LngLat => [point.lng, point.lat]
 const samePoint = (a: LngLat, b: LngLat) => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6
 
+
+/** Step 19: the lowered trip sheet still shows the heading, the ETA and the km left. */
+const TRIP_PEEK = 150
 export default function RiderApp() {
   const t = useT()
   const { setLanguage } = useLanguage()
@@ -512,7 +515,7 @@ export default function RiderApp() {
               sheetHeight={sheetHeight}
               pick={shown === "pick" ? { at: pickTarget.at, version: pickTarget.version, kind: picking, outside: !inRwanda(pickCenter), onMove: onPickMove } : undefined}
             />
-            <MapSheet key={shown === "home" ? "home" : shown === "pick" ? "pick" : "trip"} label={t(`rider.sheet.${shown}` as TranslationKey)} maxShare={shown === "home" ? 0.6 : shown === "pick" ? 0.62 : 0.7} onHeight={setSheetHeight}>
+            <MapSheet key={shown === "home" || shown === "pick" || shown === "trip" ? shown : "book"} label={t(`rider.sheet.${shown}` as TranslationKey)} maxShare={shown === "home" ? 0.6 : shown === "pick" ? 0.62 : 0.7} onHeight={setSheetHeight} startLowered={shown === "trip"} peek={shown === "trip" ? TRIP_PEEK : undefined}>
               {animated}
             </MapSheet>
           </div>

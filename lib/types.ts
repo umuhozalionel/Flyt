@@ -434,7 +434,9 @@ export interface SharedTripView {
   /** Step 7: paused now, and the pauses so far. */
   pausedAt?: string
   pausedSeconds?: number
-  /** Step 7: the driver's live position, while fresh (2 minutes). */
+  /** Step 19: the trip's km, to estimate where the car is when there is no GPS. */
+  distanceKm?: number
+  /** Steps 7 and 19: the driver's last position, up to 10 minutes old ("Live" only while under 30 seconds). */
   position?: { lat: number; lng: number; speedMps?: number; at: string }
 }
 

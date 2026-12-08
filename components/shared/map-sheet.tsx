@@ -9,11 +9,13 @@ import { haptic } from "@/lib/haptics"
  * The bottom sheet over a full-screen map. Drag the handle (or tap it) to lower the sheet and see more of the map,
  * and drag it up again. The content scrolls inside when it is taller than the space.
  */
-export function MapSheet({ children, label, peek = 132, maxShare = 0.82, onHeight }: { children: ReactNode; label: string; peek?: number; maxShare?: number; onHeight?: (visible: number) => void }) {
+export function MapSheet({ children, label, peek = 132, maxShare = 0.82, onHeight, startLowered = false }: { children: ReactNode; label: string; peek?: number; maxShare?: number; onHeight?: (visible: number) => void; startLowered?: boolean }) {
   const t = useT()
   const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
   const [height, setHeight] = useState(0)
-  const [lowered, setLowered] = useState(false)
+  // Step 19: the live trip starts with the sheet lowered, so the map is the main view.
+  const [lowered, setLowered] = useState(startLowered)
   const y = useMotionValue(0)
   const controls = useDragControls()
   const dragged = useRef(false)
@@ -30,6 +32,8 @@ export function MapSheet({ children, label, peek = 132, maxShare = 0.82, onHeigh
   useEffect(() => {
     void animate(y, lowered ? travel : 0, { type: "spring", stiffness: 420, damping: 40 })
     onHeight?.(lowered ? Math.min(peek, height) : height)
+    // Lowered, the sheet shows its top part (on a trip: the heading, ETA and km left).
+    if (lowered) inner.current?.scrollTo({ top: 0 })
   }, [lowered, travel, y, height, peek, onHeight])
 
   function settle(goDown: boolean) {
@@ -42,6 +46,7 @@ export function MapSheet({ children, label, peek = 132, maxShare = 0.82, onHeigh
     <motion.section
       ref={box}
       aria-label={label}
+      data-lowered={lowered ? "true" : "false"}
       style={{ y, maxHeight: `${maxShare * 100}%` }}
       drag="y"
       dragListener={false}
@@ -66,7 +71,7 @@ export function MapSheet({ children, label, peek = 132, maxShare = 0.82, onHeigh
       >
         <span className="h-1.5 w-11 rounded-full bg-foreground/20" />
       </button>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      <div ref={inner} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
     </motion.section>
   )
 }

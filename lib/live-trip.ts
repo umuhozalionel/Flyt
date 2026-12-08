@@ -33,6 +33,24 @@ export function liveEta(from: LngLat, to: LngLat, speedMps?: number, roadFactor 
   return { km, minutes }
 }
 
+/**
+ * Step 19: "Live" only while the driver's GPS is this fresh (the driver app sends a position about every 10 seconds).
+ * Older than this, the customer sees "Estimated position" and the reason.
+ */
+export const LIVE_FRESH_MS = 30_000
+/** A last position older than this is not drawn at all; the car's place is then estimated from the trip's timeline. */
+export const LAST_POSITION_MS = 10 * 60_000
+
+/** How the car's place on the map is known: from fresh GPS, or estimated (old GPS or the trip's timeline). */
+export type CarSource = "live" | "estimated"
+
+/** "Live" or "estimated", and how many seconds ago the last GPS position came (undefined when none). */
+export function carSource(position: { at: string } | undefined, now: number): { source: CarSource; ageSeconds?: number } {
+  if (!position) return { source: "estimated" }
+  const age = Math.max(0, now - Date.parse(position.at))
+  return { source: age <= LIVE_FRESH_MS ? "live" : "estimated", ageSeconds: Math.floor(age / 1000) }
+}
+
 /** Ops is alerted once a pause passes this many minutes (pilot decision 6). */
 export const PAUSE_ALERT_MINUTES = 15
 

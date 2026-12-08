@@ -17,6 +17,15 @@ const live = {
   "ops.timeline.resumed": "Resumed ({time})",
   "notify.type.trip_paused_long": "Trip paused over 15 minutes",
   "share.paused": "Paused for a stop · {time}",
+  // Step 19: map-first live trip view.
+  "map.recentre": "Re-centre",
+  "trip.source.live": "Live",
+  "trip.source.estimated": "Estimated position",
+  "trip.source.reason": "Driver's location not updating",
+  "trip.source.reasonAge": "Driver's location not updating · last seen {time} ago",
+  "trip.left.toPickup": "{km} km to pickup",
+  "trip.left.toDropoff": "{km} km left",
+  "trip.left.eta": "{min} min",
 } as const
 
 export default live

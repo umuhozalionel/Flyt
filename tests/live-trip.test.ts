@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { __peekTripPin, __resetMockStore, mockSource as api } from "@/lib/data/mock"
-import { CITY_KMH, currentPauseSeconds, etaSpeedKmh, liveEta, nextStop, pauseAlertDue, pauseText, pauseTimeline, totalPausedSeconds } from "@/lib/live-trip"
+import { carSource, CITY_KMH, currentPauseSeconds, LIVE_FRESH_MS, etaSpeedKmh, liveEta, nextStop, pauseAlertDue, pauseText, pauseTimeline, totalPausedSeconds } from "@/lib/live-trip"
+import { tripCarPosition, tripEnd } from "@/lib/map"
+import { liveTripFrom } from "@/lib/use-live-trip"
 import { buildTestData } from "./fixtures/test-data"
 import type { FlytEvent } from "@/lib/types"
 
@@ -151,5 +153,66 @@ describe("pause and resume", () => {
     const view = await api.getSharedTrip(token)
     expect(view?.pausedAt).toBeTruthy()
     expect(view?.pausedSeconds ?? 0).toBe(0)
+  })
+})
+
+// Step 19 (2026-12-08): map-first live trip view for the customer and the share link.
+describe("live or estimated position", () => {
+  const now = Date.parse("2026-12-08T10:00:00Z")
+  const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString()
+  const base = { status: "in_progress" as const, pickup: "remera", dropoff: "kcc", acceptedAt: ago(900), startedAt: ago(300), distanceKm: 4 }
+
+  test("Live while the GPS is at most 30 seconds old, then Estimated with how old it is", () => {
+    expect(carSource(undefined, now)).toEqual({ source: "estimated" })
+    expect(carSource({ at: ago(5) }, now)).toEqual({ source: "live", ageSeconds: 5 })
+    expect(carSource({ at: ago(30) }, now)).toEqual({ source: "live", ageSeconds: 30 })
+    expect(carSource({ at: ago(31) }, now)).toEqual({ source: "estimated", ageSeconds: 31 })
+    expect(LIVE_FRESH_MS).toBe(30_000)
+  })
+
+  test("draws the car at its GPS position with a line, ETA and km left to the next stop", () => {
+    const live = liveTripFrom(base, undefined, { lat: -1.95, lng: 30.08, speedMps: 10, at: ago(4) }, now)
+    expect(live).toMatchObject({ source: "live", live: true, stop: "dropoff", car: [30.08, -1.95], toward: tripEnd(base, "dropoff") })
+    expect(live.eta).toEqual(liveEta([30.08, -1.95], tripEnd(base, "dropoff"), 10))
+  })
+
+  test("GPS lost: keeps the last position (no live speed) and says Estimated", () => {
+    const live = liveTripFrom(base, undefined, { lat: -1.95, lng: 30.08, speedMps: 10, at: ago(120) }, now)
+    expect(live).toMatchObject({ source: "estimated", live: false, ageSeconds: 120, car: [30.08, -1.95] })
+    expect(live.eta).toEqual(liveEta([30.08, -1.95], tripEnd(base, "dropoff"))) // city average, not the old speed
+  })
+
+  test("no GPS for 10 minutes: the car is estimated from the trip's timeline, still with an ETA and km left", () => {
+    const live = liveTripFrom(base, undefined, { lat: -1.95, lng: 30.08, at: ago(11 * 60) }, now)
+    expect(live.source).toBe("estimated")
+    expect(live.car).toEqual(tripCarPosition(base, undefined, now))
+    expect(live.eta?.km).toBeGreaterThan(0)
+  })
+
+  test("before the driver arrives: heads to the pickup; once arrived: no ETA", () => {
+    const coming = liveTripFrom({ ...base, status: "driver_arriving", startedAt: undefined }, "kacyiru", { lat: -1.94, lng: 30.09, at: ago(2) }, now)
+    expect(coming).toMatchObject({ stop: "pickup", toward: tripEnd(base, "pickup"), source: "live" })
+    expect(coming.eta?.minutes).toBeGreaterThan(0)
+    const here = liveTripFrom({ ...base, status: "driver_arrived", startedAt: undefined }, "kacyiru", { lat: -1.94, lng: 30.09, at: ago(2) }, now)
+    expect(here.eta).toBeUndefined()
+    expect(liveTripFrom({ ...base, status: "completed" }, undefined, undefined, now)).toEqual({ source: "estimated", live: false })
+  })
+
+  test("the share link gets the trip's km and the last position up to 10 minutes old", async () => {
+    const trip = await started()
+    const token = await api.createTripShare(trip.id)
+    await api.reportPosition("driver-2", { lat: -1.955, lng: 30.1, speed: 8 })
+    const fresh = await api.getSharedTrip(token)
+    expect(fresh?.distanceKm).toBe(trip.distanceKm)
+    expect(fresh?.position).toMatchObject({ lat: -1.955, lng: 30.1 })
+    expect(liveTripFrom({ ...fresh!, distanceKm: fresh!.distanceKm ?? 0 }, undefined, fresh!.position, Date.now()).source).toBe("live")
+    // Three minutes later: still shown, now as an estimate.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(Date.now() + 3 * 60_000)
+    const old = await api.getSharedTrip(token)
+    expect(old?.position).toBeTruthy()
+    expect(liveTripFrom({ ...old!, distanceKm: old!.distanceKm ?? 0 }, undefined, old!.position, Date.now()).source).toBe("estimated")
+    vi.setSystemTime(Date.now() + 8 * 60_000)
+    expect((await api.getSharedTrip(token))?.position).toBeUndefined()
   })
 })

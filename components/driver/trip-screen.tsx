@@ -59,7 +59,7 @@ export function DriverTripScreen({ job, driver, busy, onArrived, onStart, onEnd,
       </div>
       <TripSteps status={trip.status} />
       <div className="mt-4 overflow-hidden rounded-3xl border">
-        <MapView className="h-52" pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={live.car ?? true} toward={live.live ? live.toward : undefined} label={t("driver.trip.mapLabel")} />
+        <MapView className="h-52" pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={live.car ?? true} toward={live.toward} label={t("driver.trip.mapLabel")} />
       </div>
       {live.eta && !paused && (
         <p data-testid="driver-trip-eta" className="mt-2 text-sm text-muted-foreground">

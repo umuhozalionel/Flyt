@@ -2,6 +2,7 @@
 
 import { LocateFixed, MapPinOff } from "lucide-react"
 import { useState } from "react"
+import { LiveBadge } from "@/components/shared/live-badge"
 import { MapView, type MapCar, type MapPick } from "@/components/shared/map-view"
 import * as api from "@/lib/api"
 import { useT } from "@/lib/i18n"
@@ -25,14 +26,14 @@ export function RiderMap({ screen, draft, current, me, location, onLocate, sheet
   const onTrip = screen === "trip" && trip
   const pickup = (onTrip || screen === "finding") && trip ? tripEnd(trip, "pickup") : screen === "book" ? ([draft.pickupAt.lng, draft.pickupAt.lat] as LngLat) : undefined
   const dropoff = (onTrip || screen === "finding") && trip ? tripEnd(trip, "dropoff") : screen === "book" ? ([draft.dropoffAt.lng, draft.dropoffAt.lat] as LngLat) : undefined
-  // Step 7: the driver's live GPS during the customer's own active trip (else an estimate from the timeline), and the
-  // line from the car to its next stop.
+  // Steps 7 and 19: the driver's live GPS during the customer's own active trip (else an estimated position), the line
+  // from the car to its next stop, and the map following the car until the customer moves it.
   const live = useLiveTrip(onTrip ? trip : undefined, current?.driver, now)
   const tripCar = onTrip ? live.car : undefined
 
   return (
     <>
-      <MapView full pickup={pickup} dropoff={dropoff} pick={pick} cars={onTrip ? [] : cars} car={tripCar} toward={live.live ? live.toward : undefined} me={me} searching={screen === "finding" && trip?.status === "requested"} padding={{ bottom: sheetHeight }} focus={focus} />
+      <MapView full pickup={pickup} dropoff={dropoff} pick={pick} cars={onTrip ? [] : cars} car={tripCar} toward={onTrip ? live.toward : undefined} follow={!!onTrip && !!tripCar} badge={onTrip && tripCar ? <LiveBadge source={live.source} ageSeconds={live.ageSeconds} /> : undefined} me={me} searching={screen === "finding" && trip?.status === "requested"} padding={{ bottom: sheetHeight }} focus={focus} />
       {screen === "home" && (
         <div className="absolute right-3 top-3 z-[5]">
           {location === "on" ? (
