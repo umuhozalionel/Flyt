@@ -2,19 +2,20 @@
 
 import { ArrowRight, MapPin, ReceiptText } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { formatDate, formatMoney } from "@/lib/format"
+import { formatDate } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { tripPlaceLabel } from "@/lib/places"
+import { FareSplit } from "@/components/shared/fare-split"
 import type { TripAssignment } from "./types"
 
-export function ReceiptScreen({ assignment, onDone, toast }: { assignment: TripAssignment; onDone: () => void; toast: (message: string) => void }) {
+export function ReceiptScreen({ assignment, companyName, onDone, toast }: { assignment: TripAssignment; companyName?: string; onDone: () => void; toast: (message: string) => void }) {
   const t = useT()
   const { trip, firm } = assignment
   return (
     <div className="px-5 pb-8 pt-6">
       <p className="text-center text-xs font-semibold tracking-widest text-muted-foreground">{t("rider.receipt.heading")}</p>
       <h1 className="mt-2 text-center text-2xl font-semibold">{firm?.name ?? "—"}</h1>
-      <p className="mt-1 text-center text-sm text-muted-foreground">{t("rider.receipt.issuedBy")}</p>
+      <p className="mt-1 text-center text-sm text-muted-foreground">{firm?.type === "flyt_direct" ? t("rider.receipt.issuedBySole") : t("rider.receipt.issuedBy")}</p>
       <div className="my-5 border-t border-dashed" />
       <div className="space-y-3 text-sm">
         <div className="flex justify-between">
@@ -46,9 +47,8 @@ export function ReceiptScreen({ assignment, onDone, toast }: { assignment: TripA
           </p>
         </div>
       </div>
-      <div className="mt-5 flex justify-between border-t pt-4 text-lg font-bold">
-        <span>{t("rider.receipt.total")}</span>
-        <span>{formatMoney(trip.fare)}</span>
+      <div className="mt-5 border-t pt-4">
+        <FareSplit trip={trip} firm={firm} companyName={companyName} />
       </div>
       <p className="mt-2 text-xs text-muted-foreground">{t("rider.receipt.taxNote")}</p>
       <div className="mt-6 grid grid-cols-2 gap-2">

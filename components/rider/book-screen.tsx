@@ -35,6 +35,16 @@ export function BookScreen(props: {
   etas?: Partial<Record<TripType, number>>
   company?: Company
   routeName?: string
+  /** Step 10: the route found is public (any customer, customer pays). */
+  publicRoute?: boolean
+  /** Step 10: shared commute can be booked (company staff, or public routes are open). */
+  sharedAvailable?: boolean
+  /** Step 10: seats left on the departure nearest to the booking time. */
+  seatsLeft?: number
+  /** Step 10: who pays what for the selected ride, from the customer's staff group (fixed when they book). */
+  split?: { companyPays: number; customerPays: number }
+  /** Step 10: the company pays the whole ride, so "Company account" can be picked. */
+  companyAccountOk?: boolean
   offline: boolean
   busy: boolean
   /** Not signed in yet: booking asks for the phone number first. */
@@ -44,8 +54,9 @@ export function BookScreen(props: {
   const { draft, setDraft, quotes, company, busy } = props
   const airport = touchesAirport([draft.pickupAt.lng, draft.pickupAt.lat], [draft.dropoffAt.lng, draft.dropoffAt.lat])
   // Shared commute is only for company staff; airport only when one end is at the airport.
-  const options = rideOptions.filter((option) => (option.type !== "airport" || airport) && (option.type !== "shared_commute" || !!company))
-  const shared = draft.type === "shared_commute"
+  const options = rideOptions.filter((option) => (option.type !== "airport" || airport) && (option.type !== "shared_commute" || !!props.sharedAvailable))
+  // A seat on a company route is paid by the company; a seat on a public route by the customer.
+  const shared = draft.type === "shared_commute" && !props.publicRoute
   const selected = quotes?.[draft.type]
   const isHire = draft.type === "hourly" || draft.type === "daily"
 
@@ -101,7 +112,12 @@ export function BookScreen(props: {
           )
         })}
       </div>
-      {shared && <p className="mt-2 text-xs text-muted-foreground">{props.routeName ? t("rider.book.sharedRoute", { route: props.routeName }) : t("rider.book.sharedNoRoute")}</p>}
+      {draft.type === "shared_commute" && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {props.routeName ? t("rider.book.sharedRoute", { route: props.routeName }) : t("rider.book.sharedNoRoute")}
+          {props.routeName && props.seatsLeft != null && <span className="ml-1 font-semibold text-foreground" data-testid="seats-left">{props.seatsLeft > 0 ? t("seats.left", { count: props.seatsLeft }) : t("seats.full")}</span>}
+        </p>
+      )}
       {isHire && (
         <div className="mt-3 flex min-h-12 items-center justify-between rounded-xl border bg-card px-4 text-sm">
           <span>{draft.type === "hourly" ? t("rider.book.hours") : t("rider.book.days")}</span>
@@ -133,7 +149,7 @@ export function BookScreen(props: {
             key={method.id}
             onClick={() => setDraft({ payment: method.id })}
             aria-pressed={(shared ? "company_account" : draft.payment) === method.id}
-            disabled={(method.id === "company_account" && !company) || (shared && method.id !== "company_account")}
+            disabled={(method.id === "company_account" && !(company && props.companyAccountOk) && !shared) || (shared && method.id !== "company_account") || (draft.type === "shared_commute" && !shared && method.id === "company_account")}
             className={`min-h-[64px] rounded-xl border px-2 text-xs font-semibold ${(shared ? "company_account" : draft.payment) === method.id ? "border-primary bg-primary-soft" : "bg-card"} disabled:cursor-not-allowed disabled:opacity-40`}
           >
             <span className="block">{method.mark}</span>
@@ -141,7 +157,12 @@ export function BookScreen(props: {
           </button>
         ))}
       </div>
-      {(shared || draft.payment === "company_account") && company && <p className="mt-2 text-xs text-muted-foreground">{t("rider.book.billedTo", { company: company.name })}</p>}
+      {(shared || (draft.payment === "company_account" && props.companyAccountOk) || (props.split && props.split.companyPays > 0 && props.split.customerPays === 0)) && company && <p className="mt-2 text-xs text-muted-foreground">{t("rider.book.billedTo", { company: company.name })}</p>}
+      {!shared && props.split && props.split.companyPays > 0 && props.split.customerPays > 0 && company && (
+        <p className="mt-2 rounded-xl bg-primary-soft px-3 py-2 text-sm font-medium" data-testid="booking-split">
+          {t("split.line", { company: company.name, part: formatMoney(props.split.companyPays), you: formatMoney(props.split.customerPays) })}
+        </p>
+      )}
       <div className="mt-5 rounded-xl bg-secondary px-4 py-3">
         <div className="flex justify-between text-sm">
           <span>{selected && !("error" in selected) ? t("rider.book.estimate", { km: selected.distanceKm }) : t("rider.book.estimateNoKm")}</span>
@@ -155,8 +176,8 @@ export function BookScreen(props: {
         </p>
       )}
       <div className="sticky bottom-0 -mx-5 mt-4 border-t bg-background/95 px-5 pb-4 pt-3 backdrop-blur">
-        <Button onClick={props.onConfirm} disabled={busy || props.offline || !selected || "error" in selected} className="min-h-14 w-full rounded-2xl text-base">
-          {busy ? t("rider.book.finding") : selected && !("error" in selected) ? t("rider.book.confirm", { fare: formatMoney(selected.fare) }) : t("rider.book.confirmPlain")}
+        <Button onClick={props.onConfirm} disabled={busy || props.offline || !selected || "error" in selected || (draft.type === "shared_commute" && props.seatsLeft != null && props.seatsLeft <= 0)} className="min-h-14 w-full rounded-2xl text-base">
+          {busy ? t("rider.book.finding") : selected && !("error" in selected) ? t("rider.book.confirm", { fare: formatMoney(props.split && !shared && props.split.customerPays > 0 ? props.split.customerPays : selected.fare) }) : t("rider.book.confirmPlain")}
         </Button>
         <p className="mt-2 text-center text-xs text-muted-foreground">{t("rider.book.payDirect")}</p>
       </div>

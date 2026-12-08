@@ -24,6 +24,8 @@ import type {
   ChatMessage,
   CommuteRoute,
   Company,
+  CompanyBenefit,
+  CompanyInvite,
   CompanyInvoice,
   ComplianceDocument,
   Driver,
@@ -185,6 +187,8 @@ const settingKeys: Record<keyof AppSettings, string> = {
   offerSeconds: "offer_seconds",
   autoOfferMaxTries: "auto_offer_max_tries",
   offlineWhenUnseen: "offline_when_unseen",
+  vatRate: "vat_rate",
+  vatIncluded: "vat_included",
 }
 
 async function loadSettings(): Promise<AppSettings> {
@@ -840,4 +844,31 @@ export const supabaseSource: DataSource = {
   cancelPlanChange: (id, reason) => write(["pricing", "audit"], async () => void (await rpc("cancel_plan_change", { p_id: id, p_reason: reason }))),
   moveToFirm: (kind, id, firmId, reason) => write(["drivers", "cars", "audit"], async () => void (await rpc("move_to_firm", { p_kind: kind, p_id: id, p_firm: firmId, p_reason: reason }))),
   setRoutePaused: (routeId, paused, reason) => write(["routes", "audit"], async () => void (await rpc("set_route_paused", { p_route: routeId, p_paused: paused, p_reason: reason }))),
+
+  // ── Step 10: companies, staff groups, invites, seats, VAT (Postgres checks every rule) ──
+  applyCompany: async (input) =>
+    String(
+      await rpc("apply_company", {
+        p_name: input.name,
+        p_tin: input.tin,
+        p_contact: input.contactName,
+        p_email: input.contactEmail,
+        p_phone: input.phone,
+        p_staff_count: input.staffCount,
+        p_consent: input.consent,
+      }),
+    ),
+  decideCompany: (companyId, approve, reason) => write(["companies", "admins", "audit"], async () => one<Company>(await rpc("decide_company", { p_company: companyId, p_approve: approve, p_reason: reason ?? null }))),
+  setCompanySuspended: (companyId, suspended, reason) => write(["companies", "audit"], async () => one<Company>(await rpc("set_company_suspended", { p_company: companyId, p_suspended: suspended, p_reason: reason }))),
+  getBenefits: () => select<CompanyBenefit>("company_benefits"),
+  saveBenefit: (input) => write(["companies", "audit"], async () => one<CompanyBenefit>(await rpc("save_benefit", { p: input }))),
+  setStaffBenefit: (riderId, benefitId) => write(["riders", "audit"], async () => one<Rider>(await rpc("set_staff_benefit", { p_rider: riderId, p_benefit: benefitId ?? null }))),
+  inviteStaff: (companyId, emails, benefitId) => write(["companies", "audit"], async () => Number(await rpc("invite_staff", { p_company: companyId, p_emails: emails, p_benefit: benefitId ?? null }))),
+  getInvites: async () => (await select<CompanyInvite>("company_invites")).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+  revokeInvite: (inviteId) => write(["companies", "audit"], async () => void (await rpc("revoke_invite", { p_invite: inviteId }))),
+  acceptInvite: (inviteId) => write(["companies", "riders", "routes"], async () => one<Rider>(await rpc("accept_invite", { p_invite: inviteId }))),
+  declineInvite: (inviteId) => write(["companies"], async () => void (await rpc("decline_invite", { p_invite: inviteId }))),
+  leaveCompany: () => write(["companies", "riders", "routes"], async () => one<Rider>(await rpc("leave_company", {}))),
+  getSeatsLeft: async (routeId, at) => Number(await rpc("seats_left", { p_route: routeId, p_at: at })),
+  setFirmVat: (firmId, registered) => write(["firms", "audit"], async () => one<Firm>(await rpc("set_firm_vat", { p_firm: firmId, p_registered: registered }))),
 }

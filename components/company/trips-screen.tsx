@@ -6,6 +6,7 @@ import { ChatPanel } from "@/components/shared/chat-panel"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Field, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
+import { companyPart } from "@/lib/benefits"
 import { formatDate, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripDay } from "@/lib/ops"
@@ -31,7 +32,7 @@ export function CompanyTrips() {
   const name = (riderId: string) => data.people.find((rider) => rider.id === riderId)?.name ?? "—"
   return (
     <>
-      <PageHeader title={t("company.trips.title")} detail={t("company.trips.detail", { count: completed.length, total: formatMoney(completed.reduce((sum, trip) => sum + trip.fare, 0)) })} />
+      <PageHeader title={t("company.trips.title")} detail={t("company.trips.detail", { count: completed.length, total: formatMoney(completed.reduce((sum, trip) => sum + companyPart(trip), 0)) })} />
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field id="company-month" label={t("company.trips.month")}>
           <Select id="company-month" value={month} onChange={(event) => setMonth(event.target.value)}>
@@ -63,7 +64,7 @@ export function CompanyTrips() {
                 <Th>{t("company.trips.person")}</Th>
                 <Th>{t("company.trips.route")}</Th>
                 <Th>{t("company.trips.type")}</Th>
-                <Th className="text-right">{t("company.trips.fare")}</Th>
+                <Th className="text-right">{t("split.companyPays")}</Th>
                 <Th>{t("company.trips.status")}</Th>
               </tr>
             </THead>
@@ -79,7 +80,10 @@ export function CompanyTrips() {
                     {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                   </Td>
                   <Td>{t(`tripType.${trip.type}` as TranslationKey)}</Td>
-                  <Td className="text-right font-semibold tabular-nums">{formatMoney(trip.fare)}</Td>
+                  <Td className="text-right font-semibold tabular-nums">
+                    {formatMoney(companyPart(trip))}
+                    {companyPart(trip) < trip.fare && <span className="block text-xs font-normal text-muted-foreground">{t("split.ofFare", { fare: formatMoney(trip.fare) })}</span>}
+                  </Td>
                   <Td>
                     <StatusBadge status={trip.status} />
                     {admin && trip.paymentMethod === "company_account" && trip.driverId && ["assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status) && (

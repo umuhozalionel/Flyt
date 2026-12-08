@@ -192,20 +192,14 @@ describe("Phase 5 writes", () => {
     expect((await api.getDrivers()).find((item) => item.id === "driver-2")).toMatchObject({ status: "offline" })
   })
 
-  test("company: add, staff add by phone, remove unlinks from routes", async () => {
+  test("company: add, staff add by phone refused, remove unlinks from routes", async () => {
     const company = await api.addCompany({ name: "Nyarutarama Health", contactName: "Alice Uwera", phone: "0788 555 100", staffCount: 30, status: "active" })
     expect(company.joinCode).toMatch(/^NYARUTARAM-\d{2}$/)
     expect(company.phone).toBe("+250 788 555 100")
     await expect(api.addCompany({ name: "nyarutarama health", contactName: "X", phone: "0788 555 101", staffCount: 3, status: "active" })).rejects.toThrow("already exists")
     await expect(api.addCompany({ name: "Other", contactName: "X", phone: "0788 555 101", staffCount: 3, status: "active", joinCode: "akagera-24" })).rejects.toThrow("already used")
-    // Rider 13 has a personal account: linked by phone. A new number creates a rider who must accept the Terms on first sign-in.
-    const linked = await api.addStaff(company.id, { name: "", phone: "0788 410 313" })
-    expect(linked).toMatchObject({ id: "rider-13", companyId: company.id })
-    await expect(api.addStaff(company.id, { name: "", phone: "0788 410 301" })).rejects.toThrow("another company")
-    const created = await api.addStaff(company.id, { name: "Eric Mugisha", phone: "0722 900 900" })
-    expect(created).toMatchObject({ companyId: company.id, consentAt: undefined })
-    await expect(api.signInRider({ phone: "0722 900 900", consent: false })).rejects.toThrow("Accept the Terms")
-    expect((await api.signInRider({ phone: "0722 900 900", consent: true })).consentAt).toBeTruthy()
+    // Step 10: staff are invited by email and accept themselves; adding by phone is refused (the same in Postgres).
+    await expect(api.addStaff(company.id, { name: "", phone: "0788 410 313" })).rejects.toThrow("Invite staff by email")
     // Removing rider 1 from Akagera also takes them off route 1.
     await api.removeStaff("co-1", "rider-1")
     expect((await api.getCommuteRoutes()).find((route) => route.id === "route-1")!.riderIds).toEqual(["rider-2", "rider-3"])

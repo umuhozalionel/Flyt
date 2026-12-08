@@ -5,6 +5,9 @@ import { driverKmToPickup, type GpsContext } from "../gps"
 import { makeJoinCode } from "../company"
 import { canInvoicePeriod, generateInvoices, nextInvoiceStatus } from "../invoices"
 import { kigaliDay, kigaliMonth } from "../time"
+import { keepSplit, splitFare } from "../benefits"
+import { departureFor } from "../commute"
+import { featureFlags } from "../config"
 import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
@@ -20,7 +23,7 @@ import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSe
 import { seedPin } from "../mock-data"
 import { hashOf } from "../map"
 import { setPlaceData } from "../places"
-import type { AdminUser, AppNotification, AppSettings, ArchiveKind, AuditEntry, Car, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, InvoiceCredit, JobOffer, NotificationType, PricingChange, Rider, Trip, TripStatus, Viewer } from "../types"
+import type { AdminUser, AppNotification, AppSettings, ArchiveKind, AuditEntry, Car, CommuteRoute, CompanyBenefit, CompanyInvite, DriverPosition, RoutePoint, Company, Driver, Firm, FlytEvent, InvoiceCredit, JobOffer, NotificationType, PricingChange, Rider, Trip, TripStatus, Viewer } from "../types"
 import type { AdminPortal, AuthPortal, DataSource, QuoteInput, RideQuote, SignInEventType, Topic } from "./types"
 
 // Mock data source: a client-side store seeded from lib/mock-data.ts.
@@ -824,12 +827,10 @@ export const mockSource: DataSource = {
     if (!rider) throw new Error("Customer not found")
     const points = input.pickupAt && input.dropoffAt ? { pickup: storedPoint(input.pickupAt), dropoff: storedPoint(input.dropoffAt) } : undefined
     if (!points && input.pickup === input.dropoff && input.type !== "hourly" && input.type !== "daily") throw new FareError("Choose different pickup and drop-off places")
-    if ((input.type === "shared_commute" || input.paymentMethod === "company_account") && !rider.companyId) throw new Error("Only company staff can book this")
+    if (input.type !== "shared_commute" && input.paymentMethod === "company_account" && !rider.companyId) throw new Error("Only company staff can book this")
     // Step 9: the same rules as the Postgres booking guard.
     if (rider.archivedAt || rider.suspendedAt) throw new Error("This account cannot book rides. Contact Flyt support")
     if (s.places.some((place) => (place.id === input.pickup || place.id === input.dropoff) && place.archivedAt)) throw new Error("This place is no longer available")
-    const paymentMethod = input.type === "shared_commute" ? "company_account" : input.paymentMethod
-    if (paymentMethod === "company_account" && s.companies.some((company) => company.id === rider.companyId && (company.archivedAt || company.status !== "active"))) throw new Error("Your company account cannot be used right now")
     // The fare is calculated here from the active plan, never taken from the screen.
     const priced = quote(input)
     const firm = findFirm(priced.firmId)
@@ -837,13 +838,38 @@ export const mockSource: DataSource = {
     // Step 4: a picked point keeps the nearest place too (zones, busy areas, commute routes).
     const pickup = priced.pickupPlace ?? input.pickup
     const dropoff = priced.dropoffPlace ?? input.dropoff
-    const route = input.type === "shared_commute" ? s.commuteRoutes.find((item) => item.companyId === rider.companyId && item.stops.includes(pickup) && item.stops.includes(dropoff)) : undefined
-    if (route && (route.archivedAt || route.paused)) throw new Error("This route is paused")
+    // Step 10: the rider's company route first, else a public route while public shared rides are on (create_booking_at).
+    const publicOn = featureFlags.publicSharedRides
+    const route =
+      input.type === "shared_commute"
+        ? s.commuteRoutes
+            .filter((item) => !item.archivedAt && !item.paused && item.stops.includes(pickup) && item.stops.includes(dropoff) && ((rider.companyId && item.companyId === rider.companyId) || (item.isPublic && publicOn)))
+            .sort((a, b) => Number(b.companyId === rider.companyId) - Number(a.companyId === rider.companyId) || a.id.localeCompare(b.id))[0]
+        : undefined
+    if (input.type === "shared_commute" && !route) throw new Error("No shared route between these stops")
+    const at = input.scheduledFor ?? now
+    if (route && seatsLeft(route, at) <= 0) throw new Error("This departure is full. Pick another time")
+    // Step 10: who pays what, fixed now (app.split_fare).
+    const split = splitFare({
+      fare: priced.fare,
+      type: input.type,
+      paymentMethod: input.paymentMethod,
+      at,
+      rider,
+      company: s.companies.find((company) => company.id === rider.companyId),
+      benefits: s.benefits ?? [],
+      trips: s.trips,
+      publicRoute: route?.isPublic,
+      publicRidesOn: publicOn,
+    })
+    const paymentMethod = split.paymentMethod
     const trip: Trip = {
       id: `FLT-${Date.now().toString().slice(-6)}`,
       type: input.type,
       riderId: rider.id,
-      companyId: paymentMethod === "company_account" ? rider.companyId : undefined,
+      companyId: split.companyId,
+      companyPays: split.companyPays,
+      customerPays: split.customerPays,
       firmId: firm.id,
       pickup,
       dropoff,
@@ -856,7 +882,7 @@ export const mockSource: DataSource = {
       planName: priced.planName,
       status: input.scheduledFor ? "scheduled" : "requested",
       paymentMethod,
-      paymentStatus: paymentMethod === "company_account" ? "billed_to_company" : "pending",
+      paymentStatus: split.paymentStatus,
       commuteRouteId: route?.id,
       createdAt: now,
       updatedAt: now,
@@ -1236,27 +1262,10 @@ export const mockSource: DataSource = {
     return clone(company)
   },
 
-  async addStaff(companyId, input) {
+  async addStaff() {
     await delay()
-    const s = store()
-    const company = s.companies.find((item) => item.id === companyId)
-    if (!company) throw new Error("Company not found")
-    const phone = normalizePhone(input.phone)
-    if (!phone) throw new Error("Enter a valid Rwandan mobile number")
-    const existing = s.riders.find((rider) => normalizePhone(rider.phone) === phone)
-    if (existing) {
-      if (existing.companyId === companyId) throw new Error("This person is already on your staff list")
-      if (existing.companyId) throw new Error("This person is linked to another company")
-      existing.companyId = companyId
-      commit(["riders"])
-      return clone(existing)
-    }
-    if (!input.name.trim()) throw new Error("Enter the person's name")
-    // Their account is ready; they accept the Terms when they first sign in with this number.
-    const rider: Rider = { ...newRider(phone, input.name.trim(), companyId), consentAt: undefined }
-    s.riders.unshift(rider)
-    commit(["riders"])
-    return clone(rider)
+    // Step 10: staff are invited by email and accept themselves (add_staff in Postgres refuses the same way).
+    throw new Error("Invite staff by email. They accept the invite in the Flyt App")
   },
 
   async removeStaff(companyId, riderId) {
@@ -1310,6 +1319,7 @@ export const mockSource: DataSource = {
     // The fee rate stays the one the trip was booked at.
     const percent = trip.corrections?.[0]?.feePercent ?? feePercentOf(trip)
     trip.corrections = [...(trip.corrections ?? []), { at: nowIso(), byAdminId: adminId, fromFare: trip.fare, toFare: fare, reason: reason.trim().slice(0, 200), feePercent: percent }]
+    Object.assign(trip, keepSplit(trip, fare))
     trip.fare = fare
     trip.platformFee = fareSplit(fare, percent).platformFee
     trip.updatedAt = nowIso()
@@ -1753,6 +1763,8 @@ export const mockSource: DataSource = {
     if (key === "autoOfferMaxTries" && (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 20)) throw new Error("Tries are 1 to 20")
     if (key === "autoOfferEnabled" && typeof value !== "boolean") throw new Error("Automatic offers are on or off")
     if (key === "offlineWhenUnseen" && typeof value !== "boolean") throw new Error("This switch is on or off")
+    if (key === "vatRate" && (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 50)) throw new Error("The VAT rate is a whole number from 0 to 50%")
+    if (key === "vatIncluded" && typeof value !== "boolean") throw new Error("VAT included is on or off")
     s.settings = { ...defaultSettings, ...s.settings, [key]: value }
     commit(["extras"])
     return clone(s.settings)
@@ -2026,15 +2038,18 @@ export const mockSource: DataSource = {
   async saveCommuteRoute(input) {
     await delay()
     const s = store()
-    if (!s.companies.some((item) => item.id === input.companyId)) throw new Error("Pick the company")
+    platformOnly()
+    const isPublic = !!input.isPublic
+    if (!isPublic && !s.companies.some((item) => item.id === input.companyId)) throw new Error("Pick the company")
     if (!input.name.trim()) throw new Error("Enter the route name")
     if (input.stops.length < 2) throw new Error("A route needs at least two stops")
     for (const stop of input.stops) if (!s.places.some((place) => place.id === stop)) throw new Error(`Unknown stop: ${stop}`)
     if (!input.departureTimes.length) throw new Error("Add at least one departure time")
     for (const time of input.departureTimes) if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("Times must look like 07:30")
     if (!Number.isInteger(input.seatsPerCar) || input.seatsPerCar < 1 || input.seatsPerCar > 8) throw new Error("Seats per car must be 1 to 8")
-    if (input.riderIds.some((id) => !s.riders.some((rider) => rider.id === id && rider.companyId === input.companyId))) throw new Error("Customers on a route must be staff of that company")
-    const route = { ...input, name: input.name.trim(), id: input.id || `route-${Date.now()}` }
+    const riderIds = isPublic ? [] : input.riderIds
+    if (riderIds.some((id) => !s.riders.some((rider) => rider.id === id && rider.companyId === input.companyId))) throw new Error("Customers on a route must be staff of that company")
+    const route: CommuteRoute = { ...input, riderIds, isPublic, companyId: isPublic ? undefined : input.companyId, name: input.name.trim(), id: input.id || `route-${Date.now()}` }
     const index = s.commuteRoutes.findIndex((item) => item.id === route.id)
     if (input.id && index < 0) throw new Error("Route not found")
     if (index >= 0) s.commuteRoutes[index] = route
@@ -2340,6 +2355,7 @@ export const mockSource: DataSource = {
     if (trip.status !== "completed") throw new Error("Only a completed trip can be voided. Cancel a trip that has not ended")
     const percent = trip.corrections?.[0]?.feePercent ?? feePercentOf(trip)
     trip.corrections = [...(trip.corrections ?? []), { at: nowIso(), byAdminId: actingAdmin()?.id ?? "", fromFare: trip.fare, toFare: 0, reason: `Void: ${why}`.slice(0, 200), feePercent: percent, void: true }]
+    Object.assign(trip, keepSplit(trip, 0))
     trip.fare = 0
     trip.platformFee = 0
     trip.voidedAt = nowIso()
@@ -2446,6 +2462,191 @@ export const mockSource: DataSource = {
       car.firmId = firmId
     }
     commit(["drivers", "cars", "audit"])
+  },
+
+  // ── Step 10: companies, staff groups, invites, seats, VAT (the same rules as Postgres) ──
+  async applyCompany(input) {
+    await delay()
+    const s = store()
+    const mail = input.contactEmail.trim().toLowerCase()
+    const tin = input.tin.replace(/\s/g, "")
+    if (!input.consent) throw new Error("Accept the Terms and Privacy notice")
+    if (!input.name.trim() || input.name.trim().length > 120) throw new Error("Enter the company name")
+    if (!/^\d{9}$/.test(tin)) throw new Error("The TIN has 9 digits")
+    if (!input.contactName.trim() || input.contactName.trim().length > 120) throw new Error("Enter the contact person")
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error("Enter a valid work email")
+    const phone = normalizePhone(input.phone)
+    if (!phone) throw new Error("Enter a valid Rwandan phone number")
+    if (!Number.isInteger(input.staffCount) || input.staffCount < 1 || input.staffCount > 100_000) throw new Error("Staff count must be a whole number")
+    if (s.companies.some((company) => company.name.toLowerCase() === input.name.trim().toLowerCase())) throw new Error("A company with this name has already applied or is on Flyt")
+    if (s.companies.some((company) => company.contactEmail?.toLowerCase() === mail && company.status === "applied")) throw new Error("An application from this email is already waiting")
+    const id = `co-${Date.now().toString(36)}`
+    const at = nowIso()
+    s.companies.push({ id, name: input.name.trim(), contactName: input.contactName.trim(), phone, staffCount: input.staffCount, status: "applied", joinCode: `APP-${id.slice(-6).toUpperCase()}`, tin, contactEmail: mail, consentAt: at, appliedAt: at })
+    commit(["companies"])
+    return id
+  },
+  async decideCompany(companyId, approve, reason) {
+    await delay()
+    platformOnly()
+    const s = store()
+    const company = s.companies.find((item) => item.id === companyId)
+    if (!company) throw new Error("Company not found")
+    if (company.status !== "applied") throw new Error("This company is not waiting for a decision")
+    if (!approve) needReason(reason ?? "")
+    else if (reason?.trim()) needReason(reason)
+    const before = company.status
+    company.status = approve ? "active" : "rejected"
+    company.decidedAt = nowIso()
+    company.decisionReason = reason?.trim().slice(0, 300) || undefined
+    recordAudit("changed", "companies", company.id, { status: { from: before, to: company.status } })
+    if (approve && company.contactEmail && !s.admins.some((admin) => admin.email?.toLowerCase() === company.contactEmail && admin.role === "company_admin")) {
+      s.admins.push({ id: `admin-${Date.now().toString(36)}`, name: company.contactName, email: company.contactEmail, phone: company.phone, role: "company_admin", companyId: company.id, active: true })
+    }
+    commit(["companies", "admins", "audit"])
+    return clone(company)
+  },
+  async setCompanySuspended(companyId, suspended, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const company = store().companies.find((item) => item.id === companyId)
+    if (!company) throw new Error("Company not found")
+    if (suspended && company.status !== "active") throw new Error("Only an active company can be suspended")
+    if (!suspended && company.status !== "suspended") throw new Error("This company is not suspended")
+    const before = company.status
+    company.status = suspended ? "suspended" : "active"
+    recordAudit("changed", "companies", company.id, { status: { from: before, to: company.status } })
+    commit(["companies", "audit"])
+    return clone(company)
+  },
+  async getBenefits() {
+    return clone(store().benefits ?? [])
+  },
+  async saveBenefit(input) {
+    await delay()
+    const s = store()
+    s.benefits ??= []
+    const existing = input.id ? s.benefits.find((item) => item.id === input.id) : undefined
+    if (input.id && !existing) throw new Error("Group not found")
+    const companyId = existing?.companyId ?? input.companyId
+    requireActiveCompany(companyId)
+    const name = input.name.trim()
+    if (!name || name.length > 60) throw new Error("Give the group a name")
+    if (!["full", "percent", "amount"].includes(input.kind)) throw new Error("Pick what the company pays")
+    if (input.kind === "percent" && !(Number.isInteger(input.value) && input.value >= 1 && input.value <= 100)) throw new Error("The share is 1 to 100%")
+    if (input.kind === "amount" && !(Number.isInteger(input.value) && input.value >= 1)) throw new Error("Enter an amount in whole Rwf")
+    if (input.hoursFrom != null && input.hoursTo != null && input.hoursFrom >= input.hoursTo) throw new Error("The hours must end after they start")
+    const row: CompanyBenefit = {
+      id: existing?.id ?? `benefit-${Date.now().toString(36)}`,
+      companyId,
+      name,
+      kind: input.kind,
+      value: input.kind === "full" ? 0 : input.value,
+      monthlyLimitRwf: input.monthlyLimitRwf || undefined,
+      monthlyLimitTrips: input.monthlyLimitTrips || undefined,
+      rideTypes: input.rideTypes?.length ? input.rideTypes : undefined,
+      hoursFrom: input.hoursFrom ?? undefined,
+      hoursTo: input.hoursTo ?? undefined,
+      days: input.days?.length ? input.days : undefined,
+      active: input.active ?? existing?.active ?? true,
+      createdAt: existing?.createdAt ?? nowIso(),
+    }
+    if (existing) Object.assign(existing, row)
+    else s.benefits.push(row)
+    recordAudit(existing ? "changed" : "added", "company_benefits", row.id, { name: row.name, kind: row.kind, value: row.value })
+    commit(["companies", "audit"])
+    return clone(row)
+  },
+  async setStaffBenefit(riderId, benefitId) {
+    await delay()
+    const s = store()
+    const rider = s.riders.find((item) => item.id === riderId)
+    if (!rider) throw new Error("Customer not found")
+    if (benefitId && !(s.benefits ?? []).some((item) => item.id === benefitId && item.companyId === rider.companyId)) throw new Error("Pick one of your company's groups")
+    rider.benefitId = benefitId || undefined
+    commit(["riders", "audit"])
+    return clone(rider)
+  },
+  async inviteStaff(companyId, emails, benefitId) {
+    await delay()
+    const s = store()
+    requireActiveCompany(companyId)
+    if (benefitId && !(s.benefits ?? []).some((item) => item.id === benefitId && item.companyId === companyId)) throw new Error("Pick one of your company's groups")
+    if (!emails.length || emails.length > 200) throw new Error("Enter 1 to 200 email addresses")
+    s.invites ??= []
+    let added = 0
+    for (const raw of emails) {
+      const mail = raw.trim().toLowerCase()
+      if (!mail) continue
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mail)) throw new Error(`Not an email address: ${mail}`)
+      if (s.riders.some((rider) => rider.email?.toLowerCase() === mail && rider.companyId === companyId)) continue
+      if (s.invites.some((invite) => invite.companyId === companyId && invite.email === mail && isOpenInvite(invite))) continue
+      s.invites.unshift({ id: `invite-${Date.now().toString(36)}-${added}`, companyId, email: mail, benefitId: benefitId || undefined, invitedBy: actingAdmin()?.id, createdAt: nowIso() })
+      added++
+    }
+    commit(["companies", "audit"])
+    return added
+  },
+  async getInvites() {
+    return clone(store().invites ?? [])
+  },
+  async revokeInvite(inviteId) {
+    await delay()
+    const invite = (store().invites ?? []).find((item) => item.id === inviteId)
+    if (!invite) throw new Error("Invite not found")
+    if (!isOpenInvite(invite)) throw new Error("This invite is no longer open")
+    invite.revokedAt = nowIso()
+    commit(["companies", "audit"])
+  },
+  async acceptInvite(inviteId) {
+    await delay()
+    const s = store()
+    const rider = signedInCustomer()
+    const invite = (s.invites ?? []).find((item) => item.id === inviteId && item.email === rider.email?.toLowerCase())
+    if (!invite) throw new Error("Invite not found")
+    if (!isOpenInvite(invite)) throw new Error("This invite is no longer open")
+    if (rider.companyId && rider.companyId !== invite.companyId) throw new Error("Leave your current company first")
+    if (!s.companies.some((company) => company.id === invite.companyId && company.status === "active" && !company.archivedAt)) throw new Error("This company is not active on Flyt")
+    invite.acceptedAt = nowIso()
+    invite.riderId = rider.id
+    rider.companyId = invite.companyId
+    rider.benefitId = invite.benefitId
+    commit(["companies", "riders", "routes"])
+    return clone(rider)
+  },
+  async declineInvite(inviteId) {
+    await delay()
+    const rider = signedInCustomer()
+    const invite = (store().invites ?? []).find((item) => item.id === inviteId && item.email === rider.email?.toLowerCase())
+    if (!invite || !isOpenInvite(invite)) throw new Error("This invite is no longer open")
+    invite.declinedAt = nowIso()
+    commit(["companies"])
+  },
+  async leaveCompany() {
+    await delay()
+    const rider = signedInCustomer()
+    if (!rider.companyId) throw new Error("You are not linked to a company")
+    rider.companyId = undefined
+    rider.benefitId = undefined
+    for (const route of store().commuteRoutes) route.riderIds = route.riderIds.filter((id) => id !== rider.id)
+    commit(["companies", "riders", "routes"])
+    return clone(rider)
+  },
+  async getSeatsLeft(routeId, at) {
+    const route = store().commuteRoutes.find((item) => item.id === routeId)
+    if (!route) throw new Error("Route not found")
+    return seatsLeft(route, at)
+  },
+  async setFirmVat(firmId, registered) {
+    await delay()
+    platformOnly()
+    const firm = findFirm(firmId)
+    const before = !!firm.vatRegistered
+    firm.vatRegistered = registered
+    recordAudit("changed", "firms", firm.id, { vatRegistered: { from: before, to: registered } })
+    commit(["firms", "audit"])
+    return clone(firm)
   },
 
   async resetLocalData() {
@@ -2717,4 +2918,46 @@ export function __reloadMockStore() {
 /** For tests: a trip's PIN whatever its status (the PIN the driver must enter). */
 export function __peekTripPin(tripId: string) {
   return tripPinOf(tripId)
+}
+
+// ── Step 10 helpers ──
+const isOpenInvite = (invite: CompanyInvite) => !invite.acceptedAt && !invite.declinedAt && !invite.revokedAt
+/** The customer signed in on this browser (tests: the one set with setTestCustomer). */
+let testCustomerId: string | undefined
+export function setTestCustomer(id: string | undefined) {
+  testCustomerId = id
+}
+function signedInCustomer() {
+  let id = testCustomerId
+  if (!id && isBrowser) {
+    try {
+      id = localStorage.getItem(CUSTOMER_KEY) ?? undefined
+    } catch {
+      id = undefined
+    }
+  }
+  const rider = id ? store().riders.find((item) => item.id === id) : undefined
+  if (!rider) throw new Error("Sign in first")
+  return rider
+}
+/** Company admins of their own company, or platform admins; the company must be approved and active. */
+function requireActiveCompany(companyId: string) {
+  const admin = isBrowser ? actingAdmin() : undefined
+  if (isBrowser && !(admin?.role === "platform_admin" || (admin?.role === "company_admin" && admin.companyId === companyId))) throw new Error("Not allowed")
+  const company = store().companies.find((item) => item.id === companyId)
+  if (!company || company.status !== "active" || company.archivedAt) throw new Error("Only an approved, active company can do this")
+}
+/** Seats left on a route for the departure nearest to a time (app.seats_left). */
+function seatsLeft(route: CommuteRoute, at: string) {
+  const day = kigaliDay(at)
+  const departure = departureFor(route, { scheduledFor: at, createdAt: at })
+  const taken = store().trips.filter(
+    (trip) =>
+      trip.type === "shared_commute" &&
+      trip.commuteRouteId === route.id &&
+      !["cancelled_by_rider", "cancelled_by_driver", "no_driver_found"].includes(trip.status) &&
+      kigaliDay(trip.scheduledFor ?? trip.createdAt) === day &&
+      departureFor(route, trip) === departure,
+  ).length
+  return route.seatsPerCar - taken
 }

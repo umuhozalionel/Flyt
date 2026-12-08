@@ -27,6 +27,8 @@ import type {
   Car,
   CommuteRoute,
   Company,
+  CompanyBenefit,
+  CompanyInvite,
   CompanyInvoice,
   ComplianceDocument,
   Driver,
@@ -96,6 +98,9 @@ export interface MockDb extends SignInData {
   pricingChanges?: PricingChange[]
   /** Phase 13: the key behind the export codes, made once per browser. */
   exportKey?: string
+  /** Step 10: company staff groups and email invites. Optional so older local data still loads. */
+  benefits?: CompanyBenefit[]
+  invites?: CompanyInvite[]
 }
 
 /** A fixed 4-digit PIN for each seeded trip, so the demo is the same every time. */
@@ -131,8 +136,8 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
   const inDays = (days: number) => dayOffset(today, days)
 
   const firms: Firm[] = [
-    { id: "firm-1", name: "Kigali City Cabs Cooperative", type: "taxi", ruraLicenceNo: "RURA/TX/2025/0418", licenceExpiry: inDays(590), tin: "103847261", momoMerchantCode: "*182*8*1*482910#", airtelMerchantCode: "*500*4*2*482911#", feePercent: 12, status: "active" },
-    { id: "firm-2", name: "Imena Mobility Rentals", type: "rental", ruraLicenceNo: "RURA/RN/2025/0281", licenceExpiry: inDays(450), tin: "109284735", momoMerchantCode: "*182*8*1*731640#", airtelMerchantCode: "*500*4*2*731641#", feePercent: 12, hourlyRate: 12000, dailyRate: 40000, status: "active" },
+    { id: "firm-1", name: "Kigali City Cabs Cooperative", type: "taxi", ruraLicenceNo: "RURA/TX/2025/0418", licenceExpiry: inDays(590), tin: "103847261", momoMerchantCode: "*182*8*1*482910#", airtelMerchantCode: "*500*4*2*482911#", feePercent: 12, status: "active", vatRegistered: true },
+    { id: "firm-2", name: "Imena Mobility Rentals", type: "rental", ruraLicenceNo: "RURA/RN/2025/0281", licenceExpiry: inDays(450), tin: "109284735", momoMerchantCode: "*182*8*1*731640#", airtelMerchantCode: "*500*4*2*731641#", feePercent: 12, hourlyRate: 12000, dailyRate: 40000, status: "active", vatRegistered: true },
     { id: "firm-3", name: "Virunga Executive Cars", type: "rental", ruraLicenceNo: "RURA/RN/2026/0093", licenceExpiry: inDays(29), tin: "101736492", momoMerchantCode: "*182*8*1*622180#", airtelMerchantCode: "*500*4*2*622181#", feePercent: 12, hourlyRate: 15000, dailyRate: 55000, status: "pending_licence" },
   ]
 
@@ -397,6 +402,19 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
     .map((firm, i) => ({ id: `FI-${lastMonth}-${i + 1}`, ...feeInvoiceFor(firm, trips, lastMonth), status: i === 0 ? "paid" : "sent" }))
   const companyInvoices: CompanyInvoice[] = companies.map((company, i) => ({ id: `CI-${lastMonth}-${i + 1}`, ...companyInvoiceFor(company.id, trips, lastMonth), status: i === 0 ? "paid" : "sent" }))
 
+  // Step 10: benefits for Akagera Group, an invite waiting for rider-20, a company that has applied (supabase/seed.sql has the same).
+  // Added after the trips, so the trips above keep the old rule (company account = the company pays it all).
+  const benefits: CompanyBenefit[] = [
+    { id: "ben-1", companyId: "co-1", name: "All staff", kind: "percent", value: 50, monthlyLimitRwf: 30000, monthlyLimitTrips: 20, hoursFrom: 6, hoursTo: 21, days: [1, 2, 3, 4, 5], active: true, createdAt: now.toISOString() },
+    { id: "ben-2", companyId: "co-1", name: "Managers", kind: "full", value: 0, active: true, createdAt: now.toISOString() },
+  ]
+  riders[0].benefitId = "ben-2"
+  riders[1].benefitId = "ben-1"
+  riders[2].benefitId = "ben-1"
+  const invites: CompanyInvite[] = [{ id: "invite-1", companyId: "co-1", email: "rider-20@flyt.test", benefitId: "ben-1", invitedBy: "admin-4", createdAt: now.toISOString() }]
+  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString()
+  companies.push({ id: "co-5", name: "Nyungwe Logistics", contactName: "Aimable Kalisa", phone: "+250 788 600 105", staffCount: 35, status: "applied", joinCode: "APP-0005", tin: "102345678", contactEmail: "co-5-contact@flyt.test", consentAt: dayAgo, appliedAt: dayAgo })
+
   const incidents: Incident[] = [
     { id: "INC-301", tripId: trips[7].id, type: "complaint", description: "Customer says the MoMo payment failed twice at drop-off.", status: "investigating", notes: ["Called the firm; checking the merchant account."], reportedBy: "rider", createdAt: trips[7].completedAt ?? trips[7].createdAt },
     { id: "INC-302", tripId: trips[31].id, type: "safety", description: "Customer pressed SOS and asked for an operations check-in.", status: "open", notes: [], reportedBy: "rider", createdAt: trips[31].startedAt ?? trips[31].createdAt },
@@ -430,6 +448,8 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
     commuteRoutes,
     feeInvoices,
     companyInvoices,
+    benefits,
+    invites,
     incidents,
     pricing: plans(planOn(today)),
     admins,

@@ -29,6 +29,8 @@ export function appOfPath(path: string | null | undefined): AppKind | undefined 
   if (!path || !path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) return undefined
   const clean = path.split(/[?#]/)[0]
   if (/^\/(rider|driver)\/(sign-in|sign-up)(\/|$)/.test(clean)) return undefined
+  // Step 10: the public company application is not part of the company portal.
+  if (/^\/company\/apply(\/|$)/.test(clean)) return undefined
   for (const app of ["customer", "driver", "ops", "company"] as AppKind[]) {
     const home = appHome[app]
     if (clean === home || clean.startsWith(`${home}/`)) return app

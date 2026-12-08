@@ -1,5 +1,6 @@
 "use client"
 
+import { companyPart, customerPart } from "@/lib/benefits"
 import { Check, Clock3, FileCheck2, Star } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -24,6 +25,11 @@ export function AfterTripScreen({ job, busy, onConfirm, onRate, onDone }: { job:
         {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
       </p>
       <p className="mt-4 text-center text-4xl font-bold tabular-nums">{formatMoney(trip.fare)}</p>
+      {!company && companyPart(trip) > 0 && (
+        <p className="mt-1 text-center text-sm text-muted-foreground" data-testid="driver-collect">
+          {t("split.driverCollect", { you: formatMoney(customerPart(trip)), company: formatMoney(companyPart(trip)) })}
+        </p>
+      )}
       <div className="mt-5 rounded-3xl border bg-card p-5">
         <h2 className="font-semibold">{t("driver.after.payment")}</h2>
         {company ? (

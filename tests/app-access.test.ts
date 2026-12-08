@@ -84,6 +84,7 @@ describe("coming back after the session ends mid-use", () => {
     expect(appOfPath("/rider/sign-up")).toBeUndefined()
     expect(appOfPath("/driver/sign-in")).toBeUndefined()
     expect(appOfPath("/share")).toBeUndefined()
+    expect(appOfPath("/company/apply")).toBeUndefined()
     expect(appOfPath("/")).toBeUndefined()
     expect(appOfPath("/riders")).toBeUndefined()
   })
@@ -124,7 +125,7 @@ describe("every app route is behind the gate; public pages are not", () => {
     const pages = files("app").filter((file) => file.endsWith("page.tsx")).map((file) => file.replace(/\\/g, "/"))
     const publicPages = pages.filter((file) => !/app\/\((ops|company)\)\//.test(file) && !/app\/\(rider\)\/rider\/page\.tsx$/.test(file) && !/app\/\(driver\)\/driver\/page\.tsx$/.test(file))
     expect(publicPages.sort()).toEqual(
-      ["app/(driver)/driver/sign-in/page.tsx", "app/(driver)/driver/sign-up/page.tsx", "app/(public)/page.tsx", "app/(public)/share/page.tsx", "app/(public)/staff/sign-in/page.tsx", "app/(rider)/rider/sign-in/page.tsx", "app/(rider)/rider/sign-up/page.tsx"].sort(),
+      ["app/(driver)/driver/sign-in/page.tsx", "app/(driver)/driver/sign-up/page.tsx", "app/(public)/company/apply/page.tsx", "app/(public)/page.tsx", "app/(public)/share/page.tsx", "app/(public)/staff/sign-in/page.tsx", "app/(rider)/rider/sign-in/page.tsx", "app/(rider)/rider/sign-up/page.tsx"].sort(),
     )
   })
   test("the customer app no longer has a signed-out map or 'sign in only when you book'", () => {

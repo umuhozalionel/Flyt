@@ -1,5 +1,6 @@
 "use client"
 
+import { companyPart, customerPart } from "@/lib/benefits"
 import { ArrowLeft, Download, Star } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -106,6 +107,18 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
                 <dt>{t("ops.trips.firmKeeps")}</dt>
                 <dd className="tabular-nums">{formatMoney(firmKeeps)}</dd>
               </div>
+              {companyPart(trip) > 0 && (
+                <>
+                  <div className="flex justify-between border-t py-1.5">
+                    <dt>{t("split.companyPays")}</dt>
+                    <dd className="tabular-nums">{formatMoney(companyPart(trip))}</dd>
+                  </div>
+                  <div className="flex justify-between py-1.5">
+                    <dt>{t("split.customerPays")}</dt>
+                    <dd className="tabular-nums">{formatMoney(customerPart(trip))}</dd>
+                  </div>
+                </>
+              )}
             </dl>
             <p className="mt-2 text-xs text-muted-foreground">{t("common.taxNote")}</p>
           </Card>

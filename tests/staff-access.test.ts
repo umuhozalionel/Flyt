@@ -115,14 +115,22 @@ describe("platform admins view a company dashboard read-only", () => {
     for (const file of readdirSync(dir).filter((name) => name.endsWith(".tsx"))) {
       const source = readFileSync(`${dir}/${file}`, "utf8")
       const calls = source.match(writes) ?? []
-      // Only the staff screen and the view log write anything; the staff screen hides every write control when read-only.
+      // Only the staff screen, the staff groups and the view log write anything; both hide every write control when
+      // read-only (Step 10: and while the company is not active).
       if (file === "staff-screen.tsx") {
-        expect(calls.sort()).toEqual(["api.addStaff(", "api.removeStaff("])
-        expect(source).toMatch(/action=\{\s*!readOnly &&/)
-        expect(source).toContain('{!readOnly && dialog === "add" && <AddStaffDialog')
-        expect(source).toContain('{!readOnly && dialog === "invite" && <InviteDialog')
-        expect(source).toContain("{!readOnly && removing && (")
-        expect(source).toMatch(/\{!readOnly && \(\r?\n\s*<Td className="text-right">/) // the Remove buttons
+        expect(calls.sort()).toEqual(["api.inviteStaff(", "api.removeStaff(", "api.revokeInvite(", "api.setStaffBenefit("])
+        expect(source).toContain("const canEdit = !readOnly && active")
+        expect(source).toMatch(/action=\{\s*canEdit &&/)
+        expect(source).toContain("{canEdit && inviting && <InviteDialog")
+        expect(source).toContain("{canEdit && removing && (")
+        expect(source).toContain("{canEdit && benefits.length ? (")
+        expect(source).toContain('{canEdit && state === "open" && (')
+        expect(source).toMatch(/\{canEdit && \(\r?\n\s*<Td className="text-right">/) // the Remove buttons
+        expect(source).toContain("canEdit={canEdit}")
+      } else if (file === "benefits.tsx") {
+        expect(calls).toEqual(["api.saveBenefit("])
+        expect(source).toContain("{editing && <BenefitDialog")
+        expect(source.match(/\{canEdit && \(/g)).toHaveLength(2) // Edit and New group: the only ways to open the dialog
       } else if (file === "company-context.tsx") expect(calls).toEqual(["api.logCompanyView("])
       else expect(calls, file).toEqual([])
     }

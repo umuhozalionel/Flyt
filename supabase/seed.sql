@@ -259,6 +259,19 @@ begin
   update public.company_invoices set status = case when company_id = 'co-1' then 'paid' else 'sent' end::public.invoice_status where period = last_month;
 end $$;
 
+-- Step 10: staff groups (benefits), an open invite, a company waiting for approval, VAT-registered firms.
+insert into public.company_benefits (id, company_id, name, kind, value, monthly_limit_rwf, monthly_limit_trips, ride_types, hours_from, hours_to, days) values
+  ('ben-1', 'co-1', 'All staff', 'percent', 50, 30000, 20, null, 6, 21, '{1,2,3,4,5}'::smallint[]),
+  ('ben-2', 'co-1', 'Managers', 'full', 0, null, null, null, null, null, null);
+update public.riders set benefit_id = 'ben-2' where id = 'rider-1';
+update public.riders set benefit_id = 'ben-1' where id = 'rider-2';
+update public.riders set benefit_id = 'ben-1' where id = 'rider-3';
+insert into public.company_invites (company_id, email, benefit_id, invited_by) values
+  ('co-1', 'rider-20@flyt.test', 'ben-1', 'admin-4');
+insert into public.companies (id, name, contact_name, phone, staff_count, status, join_code, tin, contact_email, consent_at, applied_at) values
+  ('co-5', 'Nyungwe Logistics', 'Aimable Kalisa', '+250 788 600 105', 35, 'applied', 'APP-0005', '102345678', 'co-5-contact@flyt.test', pg_temp.at(-840), pg_temp.at(-840));
+update public.firms set vat_registered = true where id in ('firm-1', 'firm-2');
+
 -- Local auth users: one per seeded rider, driver and team member.
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at, phone, phone_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change, phone_change, phone_change_token, email_change_token_current, reauthentication_token)
 select '00000000-0000-0000-0000-000000000000', u.id::uuid, 'authenticated', 'authenticated', u.email, extensions.crypt('flyt-dev-only', extensions.gen_salt('bf')), now(), u.phone, now(),

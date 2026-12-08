@@ -9,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
+import { featureFlags } from "@/lib/config"
 import { commuteRuns } from "@/lib/commute"
 import { formatDay } from "@/lib/format"
 import { useT } from "@/lib/i18n"
@@ -120,7 +121,7 @@ export function CommutesScreen() {
             route={route}
             riders={data.riders}
             trips={data.trips}
-            companyName={data.companies.find((company) => company.id === route.companyId)?.name}
+            companyName={route.isPublic ? t("route.public") : data.companies.find((company) => company.id === route.companyId)?.name}
             riderHref={(id) => `/ops/riders?id=${id}`}
             action={
               <span className="flex flex-wrap items-center gap-1">
@@ -160,7 +161,9 @@ function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: Ops
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [companyId, setCompanyId] = useState(route?.companyId ?? data.companies[0]?.id ?? "")
+  const [companyId, setCompanyId] = useState(route?.companyId ?? data.companies.find((company) => company.status === "active")?.id ?? "")
+  // Step 10: public routes (any customer books a seat and pays it) only while public shared rides are on.
+  const [isPublic, setIsPublic] = useState(!!route?.isPublic)
   const [name, setName] = useState(route?.name ?? "")
   const [stops, setStops] = useState<string[]>(route?.stops ?? [places[0]?.id ?? "", places[1]?.id ?? ""])
   const [times, setTimes] = useState(route?.departureTimes.join(", ") ?? "07:30")
@@ -174,7 +177,7 @@ function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: Ops
     event.preventDefault()
     setBusy(true)
     try {
-      await api.saveCommuteRoute({ id: route?.id, companyId, name, stops, departureTimes, seatsPerCar: Number(seats), riderIds: riderIds.filter((id) => staff.some((rider) => rider.id === id)) })
+      await api.saveCommuteRoute({ id: route?.id, companyId: isPublic ? undefined : companyId, isPublic, name, stops, departureTimes, seatsPerCar: Number(seats), riderIds: riderIds.filter((id) => staff.some((rider) => rider.id === id)) })
       toast(t("route.saved"))
       onClose()
     } catch (caught) {
@@ -186,15 +189,23 @@ function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: Ops
   return (
     <Dialog title={route ? t("route.editTitle", { name: route.name }) : t("route.add")} onClose={onClose} closeLabel={t("common.close")} wide>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
+        {featureFlags.publicSharedRides && (
+          <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
+            <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
+            {t("route.publicLabel")}
+          </label>
+        )}
+        {!isPublic && (
         <Field id="route-company" label={t("route.company")}>
           <Select id="route-company" value={companyId} onChange={(event) => setCompanyId(event.target.value)} disabled={Boolean(route)}>
-            {data.companies.map((company) => (
+            {data.companies.filter((company) => company.status === "active" || company.id === route?.companyId).map((company) => (
               <option key={company.id} value={company.id}>
                 {company.name}
               </option>
             ))}
           </Select>
         </Field>
+        )}
         <Field id="route-name" label={t("route.name")}>
           <Input id="route-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
@@ -227,6 +238,7 @@ function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: Ops
         <Field id="route-seats" label={t("route.seats")}>
           <Input id="route-seats" required type="number" min={1} max={8} step={1} inputMode="numeric" value={seats} onChange={(event) => setSeats(event.target.value)} />
         </Field>
+        {!isPublic && (
         <fieldset className="sm:col-span-2">
           <legend className="mb-1 text-sm font-medium">{t("route.riders")}</legend>
           {staff.length ? (
@@ -249,6 +261,7 @@ function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: Ops
             <p className="text-sm text-muted-foreground">{t("route.noStaff")}</p>
           )}
         </fieldset>
+        )}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}

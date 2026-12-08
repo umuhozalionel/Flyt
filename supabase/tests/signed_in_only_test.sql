@@ -14,8 +14,8 @@ end $$;
 -- ── Only three functions answer a signed-out caller ──
 select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'EXECUTE')$$,
-  array['shared_trip', 'signup_firms', 'log_auth_event'],
-  'signed out: only the share link, the driver sign-up firm list and the sign-in log are open');
+  array['shared_trip', 'signup_firms', 'log_auth_event', 'apply_company'],
+  'signed out: only the share link, the driver sign-up firm list the sign-in log and the company application are open');
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'app' and has_function_privilege('anon', p.oid, 'EXECUTE')), 0, 'signed out: no helper function at all');
 
 -- ── Signed out: customer, driver and staff functions are refused before they run ──

@@ -1,37 +1,51 @@
 "use client"
 
-import { Copy, MessageSquareText, Plus, Trash2 } from "lucide-react"
+import { Mail, Trash2, X } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
-import { Field, Input } from "@/components/ui/input"
+import { Field, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { errorText } from "@/components/ops/ops-context"
 import * as api from "@/lib/api"
 import { companyMonth } from "@/lib/company"
-import { formatPhone, normalizePhone } from "@/lib/format"
+import { formatDay, formatMoney, formatPhone } from "@/lib/format"
 import { useT } from "@/lib/i18n"
-import type { Rider } from "@/lib/types"
+import { useLive } from "@/lib/use-live"
+import type { CompanyBenefit, Rider } from "@/lib/types"
+import { BenefitList } from "./benefits"
 import { useCompany } from "./company-context"
 import { useCompanyData } from "./company-data"
 import { Card, LoadError, NoCompany, PageHeader } from "./company-ui"
 
-/** Staff: add, remove and invite by phone. Invites go from the admin's own phone; Flyt sends no SMS in this version. */
+const loadExtras = () => Promise.all([api.getBenefits(), api.getInvites()]).then(([benefits, invites]) => ({ benefits, invites }))
+
+/**
+ * Staff (Step 10): invite people by email; they accept in the Flyt App with an account on that email.
+ * Each person is in a staff group that says what the company pays. Only an approved, active company invites.
+ */
 export function CompanyStaff() {
   const t = useT()
   const { toast, readOnly } = useCompany()
   const { data, error } = useCompanyData()
-  const [dialog, setDialog] = useState<"add" | "invite">()
+  const extras = useLive(loadExtras, ["companies", "riders"])
+  const [inviting, setInviting] = useState(false)
   const [removing, setRemoving] = useState<Rider>()
   const [busy, setBusy] = useState(false)
   if (error && !data) return <LoadError error={error} />
   if (!data) return <NoCompany />
+  const active = data.company.status === "active" && !data.company.archivedAt
+  const canEdit = !readOnly && active
+  const benefits = (extras.data?.benefits ?? []).filter((benefit) => benefit.companyId === data.company.id)
+  const invites = (extras.data?.invites ?? []).filter((invite) => invite.companyId === data.company.id)
+  const open = invites.filter((invite) => !invite.acceptedAt && !invite.declinedAt && !invite.revokedAt)
+  const groupName = (id?: string) => benefits.find((benefit) => benefit.id === id)?.name
 
-  async function remove(rider: Rider) {
+  async function act(action: () => Promise<unknown>, done: string) {
     setBusy(true)
     try {
-      await api.removeStaff(rider.companyId ?? "", rider.id)
-      toast(t("company.staff.removed", { name: rider.name }))
+      await action()
+      toast(done)
       setRemoving(undefined)
     } catch (caught) {
       toast(errorText(caught, t("ops.actionFailed")))
@@ -44,30 +58,27 @@ export function CompanyStaff() {
     <>
       <PageHeader
         title={t("company.staff.title")}
-        detail={t("company.staff.detail", { count: data.staff.length, total: data.company.staffCount })}
+        detail={t("company.staff.detail2", { count: data.staff.length, total: data.company.staffCount })}
         action={
-          !readOnly && (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" className="min-h-11" onClick={() => setDialog("invite")}>
-              <MessageSquareText className="size-4" /> {t("company.staff.invite")}
+          canEdit && (
+            <Button className="min-h-11" onClick={() => setInviting(true)}>
+              <Mail className="size-4" /> {t("invite.button")}
             </Button>
-            <Button className="min-h-11" onClick={() => setDialog("add")}>
-              <Plus className="size-4" /> {t("company.staff.add")}
-            </Button>
-          </div>
           )
         }
       />
+      {!active && <p className="mb-4 rounded-xl bg-warning-soft p-3 text-sm text-warning-foreground">{t("company.notActive")}</p>}
       <Card>
         {data.staff.length ? (
-          <Table className="min-w-[520px]">
+          <Table className="min-w-[640px]">
             <THead>
               <tr>
                 <Th>{t("company.staff.name")}</Th>
-                <Th>{t("company.staff.phone")}</Th>
+                <Th>{t("benefit.group")}</Th>
                 <Th className="text-right">{t("company.staff.monthTrips")}</Th>
+                <Th className="text-right">{t("split.companyPaid")}</Th>
                 <Th>{t("company.staff.routes")}</Th>
-                {!readOnly && <Th className="text-right">{t("company.staff.action")}</Th>}
+                {canEdit && <Th className="text-right">{t("company.staff.action")}</Th>}
               </tr>
             </THead>
             <TBody>
@@ -78,12 +89,19 @@ export function CompanyStaff() {
                   <Tr key={rider.id}>
                     <Td className="font-semibold">
                       {rider.name}
-                      {!rider.consentAt && <span className="block text-xs font-normal text-muted-foreground">{t("company.staff.notSignedIn")}</span>}
+                      <span className="block text-xs font-normal text-muted-foreground">{rider.email ?? formatPhone(rider.phone)}</span>
                     </Td>
-                    <Td>{formatPhone(rider.phone)}</Td>
+                    <Td>
+                      {canEdit && benefits.length ? (
+                        <GroupSelect rider={rider} benefits={benefits} disabled={busy} onChange={(benefitId) => void act(() => api.setStaffBenefit(rider.id, benefitId), t("benefit.moved", { name: rider.name }))} />
+                      ) : (
+                        groupName(rider.benefitId) ?? (benefits.length ? benefits.find((benefit) => benefit.active)?.name : t("benefit.fullDefault"))
+                      )}
+                    </Td>
                     <Td className="text-right tabular-nums">{month.trips}</Td>
+                    <Td className="text-right tabular-nums">{formatMoney(month.spend)}</Td>
                     <Td>{routes.map((route) => route.name).join(", ") || "—"}</Td>
-                    {!readOnly && (
+                    {canEdit && (
                       <Td className="text-right">
                         <Button size="sm" variant="outline" className="min-h-11" onClick={() => setRemoving(rider)} aria-label={t("company.staff.removeLabel", { name: rider.name })}>
                           <Trash2 className="size-4" /> {t("company.staff.remove")}
@@ -96,19 +114,51 @@ export function CompanyStaff() {
             </TBody>
           </Table>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("company.staff.none")}</p>
+          <p className="text-sm text-muted-foreground">{t("company.staff.none2")}</p>
         )}
       </Card>
-      <p className="mt-3 text-xs text-muted-foreground">{t("company.staff.joinCodeNote", { code: data.company.joinCode })}</p>
-      {!readOnly && dialog === "add" && <AddStaffDialog companyId={data.company.id} onClose={() => setDialog(undefined)} />}
-      {!readOnly && dialog === "invite" && <InviteDialog companyName={data.company.name} joinCode={data.company.joinCode} onClose={() => setDialog(undefined)} />}
-      {!readOnly && removing && (
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Card title={t("invite.openTitle", { count: open.length })}>
+          {invites.length ? (
+            <ul className="divide-y text-sm">
+              {invites.slice(0, 30).map((invite) => {
+                const state = invite.acceptedAt ? "accepted" : invite.declinedAt ? "declined" : invite.revokedAt ? "revoked" : "open"
+                return (
+                  <li key={invite.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{invite.email}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t(`invite.state.${state}`)} · {formatDay(invite.acceptedAt ?? invite.declinedAt ?? invite.revokedAt ?? invite.createdAt)}
+                        {groupName(invite.benefitId) ? ` · ${groupName(invite.benefitId)}` : ""}
+                      </span>
+                    </span>
+                    {canEdit && state === "open" && (
+                      <Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void act(() => api.revokeInvite(invite.id), t("invite.revoked", { email: invite.email }))} aria-label={t("invite.revokeLabel", { email: invite.email })}>
+                        <X className="size-4" /> {t("invite.revoke")}
+                      </Button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t("invite.none")}</p>
+          )}
+          <p className="mt-3 text-xs text-muted-foreground">{t("invite.howNote")}</p>
+        </Card>
+        <Card title={t("benefit.title")}>
+          <p className="mb-2 text-xs text-muted-foreground">{t("benefit.detail")}</p>
+          <BenefitList companyId={data.company.id} benefits={benefits} canEdit={canEdit} onSaved={toast} />
+        </Card>
+      </div>
+      {canEdit && inviting && <InviteDialog companyId={data.company.id} benefits={benefits.filter((benefit) => benefit.active)} onClose={() => setInviting(false)} />}
+      {canEdit && removing && (
         <Dialog title={t("company.staff.removeTitle", { name: removing.name })} description={t("company.staff.removeDetail")} onClose={() => setRemoving(undefined)} closeLabel={t("common.close")}>
           <div className="flex justify-end gap-2">
             <Button variant="outline" className="min-h-11" onClick={() => setRemoving(undefined)}>
               {t("ops.form.cancel")}
             </Button>
-            <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void remove(removing)}>
+            <Button variant="destructive" className="min-h-11" disabled={busy} onClick={() => void act(() => api.removeStaff(removing.companyId ?? "", removing.id), t("company.staff.removed", { name: removing.name }))}>
               {t("company.staff.remove")}
             </Button>
           </div>
@@ -118,83 +168,80 @@ export function CompanyStaff() {
   )
 }
 
-function AddStaffDialog({ companyId, onClose }: { companyId: string; onClose: () => void }) {
+function GroupSelect({ rider, benefits, disabled, onChange }: { rider: Rider; benefits: CompanyBenefit[]; disabled: boolean; onChange: (benefitId: string | undefined) => void }) {
+  const t = useT()
+  return (
+    <Select aria-label={t("benefit.groupFor", { name: rider.name })} value={rider.benefitId ?? ""} disabled={disabled} onChange={(event) => onChange(event.target.value || undefined)} className="min-w-36">
+      <option value="">{t("benefit.defaultGroup")}</option>
+      {benefits.map((benefit) => (
+        <option key={benefit.id} value={benefit.id}>
+          {benefit.name}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+function InviteDialog({ companyId, benefits, onClose }: { companyId: string; benefits: CompanyBenefit[]; onClose: () => void }) {
   const t = useT()
   const { toast } = useCompany()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: "", phone: "" })
+  const [emails, setEmails] = useState("")
+  const [benefitId, setBenefitId] = useState(benefits[0]?.id ?? "")
+  const [error, setError] = useState("")
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     setBusy(true)
+    setError("")
     try {
-      const rider = await api.addStaff(companyId, form)
-      toast(t("company.staff.added", { name: rider.name }))
+      const list = emails.split(/[\s,;]+/).filter(Boolean)
+      const added = await api.inviteStaff(companyId, list, benefitId || undefined)
+      toast(t("invite.sent", { count: added }))
       onClose()
     } catch (caught) {
-      toast(errorText(caught, t("ops.actionFailed")))
+      setError(errorText(caught, t("ops.actionFailed")))
       setBusy(false)
     }
   }
   return (
-    <Dialog title={t("company.staff.add")} description={t("company.staff.addDetail")} onClose={onClose} closeLabel={t("common.close")}>
+    <Dialog title={t("invite.button")} description={t("invite.detail")} onClose={onClose} closeLabel={t("common.close")}>
       <form className="flex flex-col gap-3" onSubmit={(event) => void submit(event)}>
-        <Field id="staff-phone" label={t("company.staff.phone")}>
-          <Input id="staff-phone" type="tel" required placeholder="0788 123 456" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} />
+        <Field id="invite-emails" label={t("invite.emails")} hint={t("invite.emailsHint")}>
+          <textarea
+            id="invite-emails"
+            required
+            rows={4}
+            value={emails}
+            onChange={(event) => setEmails(event.target.value)}
+            placeholder="name@company.rw"
+            className="w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+          />
         </Field>
-        <Field id="staff-name" label={t("company.staff.name")} hint={t("company.staff.nameHint")}>
-          <Input id="staff-name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} />
-        </Field>
+        {benefits.length > 0 && (
+          <Field id="invite-group" label={t("benefit.group")}>
+            <Select id="invite-group" value={benefitId} onChange={(event) => setBenefitId(event.target.value)}>
+              {benefits.map((benefit) => (
+                <option key={benefit.id} value={benefit.id}>
+                  {benefit.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <div className="mt-2 flex justify-end gap-2">
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t("ops.form.cancel")}
           </Button>
           <Button type="submit" className="min-h-11" disabled={busy}>
-            {busy ? t("common.saving") : t("company.staff.save")}
+            {busy ? t("common.saving") : t("invite.send")}
           </Button>
         </div>
       </form>
-    </Dialog>
-  )
-}
-
-function InviteDialog({ companyName, joinCode, onClose }: { companyName: string; joinCode: string; onClose: () => void }) {
-  const t = useT()
-  const { toast } = useCompany()
-  const [phone, setPhone] = useState("")
-  const normalized = normalizePhone(phone)
-  const text = t("company.staff.inviteText", { company: companyName, code: joinCode })
-  const smsHref = normalized ? `sms:${normalized.replace(/\s+/g, "")}?body=${encodeURIComponent(text)}` : undefined
-  return (
-    <Dialog title={t("company.staff.invite")} description={t("company.staff.inviteDetail")} onClose={onClose} closeLabel={t("common.close")}>
-      <div className="flex flex-col gap-3">
-        <Field id="invite-phone" label={t("company.staff.phone")}>
-          <Input id="invite-phone" type="tel" placeholder="0788 123 456" value={phone} onChange={(event) => setPhone(event.target.value)} aria-invalid={!!phone && !normalized} />
-        </Field>
-        <p className="rounded-xl bg-secondary p-3 text-sm">{text}</p>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            variant="outline"
-            className="min-h-11"
-            onClick={() =>
-              void navigator.clipboard
-                ?.writeText(text)
-                .then(() => toast(t("company.staff.copied")))
-                .catch(() => toast(t("ops.actionFailed")))
-            }
-          >
-            <Copy className="size-4" /> {t("company.staff.copy")}
-          </Button>
-          {smsHref ? (
-            <a href={smsHref} className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground">
-              <MessageSquareText className="size-4" /> {t("company.staff.openSms")}
-            </a>
-          ) : (
-            <Button className="min-h-11" disabled>
-              <MessageSquareText className="size-4" /> {t("company.staff.openSms")}
-            </Button>
-          )}
-        </div>
-      </div>
     </Dialog>
   )
 }

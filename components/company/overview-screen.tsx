@@ -4,6 +4,7 @@ import Link from "next/link"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { companyMonth } from "@/lib/company"
 import { commuteRuns } from "@/lib/commute"
+import { companyPart } from "@/lib/benefits"
 import { formatDay, formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { tripPlaceLabel } from "@/lib/places"
@@ -43,7 +44,7 @@ export function CompanyOverview() {
                       {formatDay(trip.scheduledFor ?? trip.createdAt)} · {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                     </span>
                   </span>
-                  <span className="font-semibold tabular-nums">{formatMoney(trip.fare)}</span>
+                  <span className="font-semibold tabular-nums">{formatMoney(companyPart(trip))}</span>
                   <StatusBadge status={trip.status} />
                 </li>
               ))}

@@ -7,7 +7,7 @@ import type { DataSource } from "./data/types"
 // NEXT_PUBLIC_DATA_SOURCE (mock by default). Screens never import mock data or Supabase directly.
 const source: DataSource = dataSource === "supabase" ? supabaseSource : mockSource
 
-export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, AuthPortal, CustomerSignUpInput, DriverSignUpInput, SignUpResult, StaffSignIn, SignupFirm, PasswordCodeInput, SignInEvent, SignInEventType, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData, MyAccounts } from "./data/types"
+export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, AuthPortal, CustomerSignUpInput, DriverSignUpInput, SignUpResult, StaffSignIn, SignupFirm, PasswordCodeInput, SignInEvent, SignInEventType, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData, MyAccounts, BenefitInput } from "./data/types"
 
 export const subscribe: DataSource["subscribe"] = (topics, callback) => source.subscribe(topics, callback)
 
@@ -38,7 +38,8 @@ export const getTrip: DataSource["getTrip"] = (id) => source.getTrip(id)
 export const getRiderTrips: DataSource["getRiderTrips"] = (riderId) => source.getRiderTrips(riderId)
 export const getTripAssignment: DataSource["getTripAssignment"] = (tripId) => source.getTripAssignment(tripId)
 export const getOffers: DataSource["getOffers"] = (driverId) => source.getOffers(driverId)
-export const getCommuteRoutes = () => source.getCommuteRoutes()
+/** Step 10: public routes are hidden everywhere while publicSharedRides is off. */
+export const getCommuteRoutes = async () => (await source.getCommuteRoutes()).filter((route) => featureFlags.publicSharedRides || !route.isPublic)
 export const getFeeInvoices = () => source.getFeeInvoices()
 export const getCompanyInvoices = () => source.getCompanyInvoices()
 export const getIncidents = () => source.getIncidents()
@@ -211,3 +212,20 @@ export const schedulePlanChange: DataSource["schedulePlanChange"] = (name, value
 export const cancelPlanChange: DataSource["cancelPlanChange"] = (id, reason) => source.cancelPlanChange(id, reason)
 export const setRoutePaused: DataSource["setRoutePaused"] = (routeId, paused, reason) => source.setRoutePaused(routeId, paused, reason)
 export const moveToFirm: DataSource["moveToFirm"] = (kind, id, firmId, reason) => source.moveToFirm(kind, id, firmId, reason)
+// Step 10: company applications, staff groups, invites, seats, VAT.
+export const applyCompany: DataSource["applyCompany"] = (input) => source.applyCompany(input)
+export const decideCompany: DataSource["decideCompany"] = (companyId, approve, reason) => source.decideCompany(companyId, approve, reason)
+export const setCompanySuspended: DataSource["setCompanySuspended"] = (companyId, suspended, reason) => source.setCompanySuspended(companyId, suspended, reason)
+export const getBenefits = () => source.getBenefits()
+export const saveBenefit: DataSource["saveBenefit"] = (input) => source.saveBenefit(input)
+export const setStaffBenefit: DataSource["setStaffBenefit"] = (riderId, benefitId) => source.setStaffBenefit(riderId, benefitId)
+export const inviteStaff: DataSource["inviteStaff"] = (companyId, emails, benefitId) => source.inviteStaff(companyId, emails, benefitId)
+export const getInvites = () => source.getInvites()
+export const revokeInvite: DataSource["revokeInvite"] = (inviteId) => source.revokeInvite(inviteId)
+export const acceptInvite: DataSource["acceptInvite"] = (inviteId) => source.acceptInvite(inviteId)
+export const declineInvite: DataSource["declineInvite"] = (inviteId) => source.declineInvite(inviteId)
+export const leaveCompany: DataSource["leaveCompany"] = () => source.leaveCompany()
+export const getSeatsLeft: DataSource["getSeatsLeft"] = (routeId, at) => source.getSeatsLeft(routeId, at)
+export const setFirmVat: DataSource["setFirmVat"] = (firmId, registered) => source.setFirmVat(firmId, registered)
+/** Ops > Settings > Tax: every firm, Flyt Ltd's own firm included (it issues sole drivers' receipts), even while sole drivers are off. */
+export const getTaxFirms = () => source.getFirms()

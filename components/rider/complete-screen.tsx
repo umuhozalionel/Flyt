@@ -1,5 +1,7 @@
 "use client"
 
+import { FareSplit } from "@/components/shared/fare-split"
+import { companyPart, customerPart } from "@/lib/benefits"
 import { AlertTriangle, Check, Clock3, Copy, FileCheck2, Star } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
@@ -37,7 +39,8 @@ export function CompleteScreen(props: {
     }
   }
 
-  const companyBilled = trip.paymentMethod === "company_account"
+  // Step 10: the company pays it all (company account); with a part paid by the company, the customer pays the rest here.
+  const companyBilled = customerPart(trip) === 0 && companyPart(trip) > 0
   const paid = trip.paymentStatus === "paid"
   const failed = trip.paymentStatus === "failed"
   const waitingConfirm = !paid && !failed && !!trip.riderPaidAt
@@ -50,14 +53,20 @@ export function CompleteScreen(props: {
       <h1 className="mt-4 text-center text-2xl font-semibold">{t("rider.complete.arrived")}</h1>
       <p className="mt-1 text-center text-sm text-muted-foreground">{t("rider.complete.thanks", { name: props.rider.name.split(" ")[0] })}</p>
       <div className="mt-6 rounded-2xl border bg-card p-4">
-        <div className="flex justify-between text-sm">
-          <span>{t("rider.complete.rideFare")}</span>
-          <span>{formatMoney(trip.fare)}</span>
-        </div>
-        <div className="mt-3 flex justify-between border-t pt-3 text-base font-semibold">
-          <span>{t("rider.complete.total")}</span>
-          <span>{formatMoney(trip.fare)}</span>
-        </div>
+        {companyPart(trip) > 0 ? (
+          <FareSplit trip={trip} firm={firm} companyName={props.company?.name} />
+        ) : (
+          <>
+            <div className="flex justify-between text-sm">
+              <span>{t("rider.complete.rideFare")}</span>
+              <span>{formatMoney(trip.fare)}</span>
+            </div>
+            <div className="mt-3 flex justify-between border-t pt-3 text-base font-semibold">
+              <span>{t("rider.complete.total")}</span>
+              <span>{formatMoney(trip.fare)}</span>
+            </div>
+          </>
+        )}
         <p className="mt-2 text-xs text-muted-foreground">{t("common.taxNote")}</p>
       </div>
       {companyBilled ? (
@@ -73,7 +82,7 @@ export function CompleteScreen(props: {
         </div>
       ) : (
         <div className="mt-4 rounded-2xl border bg-card p-4">
-          <h2 className="font-semibold">{t("rider.complete.payFirm", { firm: firm?.name ?? "" })}</h2>
+          <h2 className="font-semibold">{companyPart(trip) > 0 ? t("split.payYourPart", { amount: formatMoney(customerPart(trip)), firm: firm?.name ?? "" }) : t("rider.complete.payFirm", { firm: firm?.name ?? "" })}</h2>
           <p className="mt-1 text-xs text-muted-foreground">{t("rider.complete.useCode")}</p>
           {failed && (
             <div role="alert" className="mt-3 flex items-start gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">

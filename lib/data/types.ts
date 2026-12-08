@@ -19,6 +19,9 @@ import type {
   DocumentType,
   DriverApproval,
   Company,
+  CompanyApplication,
+  CompanyBenefit,
+  CompanyInvite,
   CompanyInvoice,
   Driver,
   DriverPresence,
@@ -468,4 +471,26 @@ export interface DataSource {
   setRoutePaused(routeId: string, paused: boolean, reason: string): Promise<void>
   /** Platform admins only: move a driver or a car to another firm (not while on a trip). */
   moveToFirm(kind: "driver" | "car", id: string, firmId: string, reason: string): Promise<void>
+  // ── Step 10: company applications, staff groups (benefits), email invites, seats, VAT ──
+  /** Public /company/apply (works signed out). Returns the new company id. */
+  applyCompany(input: CompanyApplication): Promise<string>
+  /** Platform admins: approve (the contact becomes company admin) or reject with a reason. */
+  decideCompany(companyId: string, approve: boolean, reason?: string): Promise<Company>
+  setCompanySuspended(companyId: string, suspended: boolean, reason: string): Promise<Company>
+  getBenefits(): Promise<CompanyBenefit[]>
+  saveBenefit(input: BenefitInput): Promise<CompanyBenefit>
+  setStaffBenefit(riderId: string, benefitId: string | undefined): Promise<Rider>
+  /** Company admins of an approved company: invite people by email. Returns how many new invites were made. */
+  inviteStaff(companyId: string, emails: string[], benefitId?: string): Promise<number>
+  /** The company's invites (company admins, platform admins), or the signed-in customer's own (customer app). */
+  getInvites(): Promise<CompanyInvite[]>
+  revokeInvite(inviteId: string): Promise<void>
+  acceptInvite(inviteId: string): Promise<Rider>
+  declineInvite(inviteId: string): Promise<void>
+  leaveCompany(): Promise<Rider>
+  /** Seats left on a commute route for the departure nearest to a time. */
+  getSeatsLeft(routeId: string, at: string): Promise<number>
+  setFirmVat(firmId: string, registered: boolean): Promise<Firm>
 }
+
+export type BenefitInput = Omit<CompanyBenefit, "id" | "createdAt" | "active"> & { id?: string; active?: boolean }

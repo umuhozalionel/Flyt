@@ -1,3 +1,4 @@
+import { companyPart } from "./benefits"
 import { kigaliMonth } from "./time"
 import type { CompanyInvoice, FeeInvoice, Firm, InvoiceAdjustment, InvoiceCredit, InvoiceLine, InvoiceStatus, Trip } from "./types"
 
@@ -60,12 +61,32 @@ export function feeInvoiceFor(firm: Pick<Firm, "id">, trips: Trip[], period: str
   }
 }
 
-export const isBilledToCompany = (trip: Trip, companyId: string) => trip.companyId === companyId && trip.paymentMethod === "company_account"
+/** Step 10: the company pays all or part of this trip (its benefit), or it was billed to the company account. */
+export const isBilledToCompany = (trip: Trip, companyId: string) => trip.companyId === companyId && (companyPart(trip) > 0 || trip.paymentMethod === "company_account")
+
+/** Step 10: a company invoice shows only the company's part of each fare (app.company_lines_for). */
+const companyLineOf = (trip: Trip): InvoiceLine => ({ tripId: trip.id, fare: companyPart(trip), fee: trip.platformFee })
+
+/** Step 10: a company's part changed after its invoice was sent (app.company_adjustments_for). */
+function companyAdjustmentsFor(trips: Trip[], period: string, others: AnyInvoice[]): InvoiceAdjustment[] {
+  const rows: InvoiceAdjustment[] = []
+  for (const trip of [...trips].sort((a, b) => a.id.localeCompare(b.id))) {
+    if (trip.status !== "completed" || !trip.completedAt || kigaliMonth(trip.completedAt) >= period) continue
+    const origin = others
+      .filter((invoice) => invoice.period < period && isSent(invoice.status) && invoice.lines.some((line) => line.tripId === trip.id))
+      .sort((a, b) => a.period.localeCompare(b.period))[0]
+    if (!origin) continue
+    const billed = others.flatMap((invoice) => [...invoice.lines, ...invoice.adjustments].filter((line) => line.tripId === trip.id))
+    const fare = companyPart(trip) - sum(billed, "fare")
+    if (fare) rows.push({ tripId: trip.id, fromPeriod: origin.period, fare, fee: 0, reason: trip.corrections?.at(-1)?.reason ?? "Fare corrected" })
+  }
+  return rows
+}
 
 export function companyInvoiceFor(companyId: string, trips: Trip[], period: string, others: AnyInvoice[] = [], credits: InvoiceCredit[] = []): Omit<CompanyInvoice, "id" | "status"> {
   const mine = trips.filter((trip) => isBilledToCompany(trip, companyId))
-  const lines = mine.filter((trip) => completedIn(trip, period) && trip.fare > 0).map(lineOf)
-  const adjustments = [...adjustmentsFor(mine, period, others), ...creditsFor(credits, "company", companyId, period)]
+  const lines = mine.filter((trip) => completedIn(trip, period) && companyPart(trip) > 0).map(companyLineOf)
+  const adjustments = [...companyAdjustmentsFor(mine, period, others), ...creditsFor(credits, "company", companyId, period)]
   return { companyId, period, tripCount: lines.length, total: sum(lines, "fare") + sum(adjustments, "fare"), lines, adjustments }
 }
 

@@ -188,6 +188,9 @@ export default function Page() {
             <Link href="/company" className="py-3 -my-3 hover:text-foreground">
               {t("start.companyLink")}
             </Link>
+            <Link href="/company/apply" className="py-3 -my-3 hover:text-foreground">
+              {t("apply.link")}
+            </Link>
             <a href={`mailto:${SUPPORT_EMAIL}`} className="py-3 -my-3 hover:text-foreground">
               {t("start.contact")}
             </a>

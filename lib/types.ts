@@ -13,7 +13,8 @@ export interface PlaceDistance { from: PlaceId; to: PlaceId; km: number }
 export type FirmType = "taxi" | "rental" | "flyt_direct"
 export type FirmStatus = "active" | "pending_licence" | "suspended"
 export type PlatformFeePercent = 10 | 12 | 15
-export type CompanyStatus = "active" | "pending"
+/** Step 10: applied = waiting for a platform admin; rejected; suspended = benefits and invites stop. */
+export type CompanyStatus = "active" | "pending" | "applied" | "rejected" | "suspended"
 export type DriverPresence = "offline" | "online" | "on_trip"
 export type DriverApproval = "pending" | "approved" | "suspended"
 export type CarAvailability = "available" | "in_use" | "out_of_service"
@@ -84,9 +85,67 @@ export interface Rider {
   /** Step 9: suspended by a platform admin: cannot book. */
   suspendedAt?: string
   suspendReason?: string
+  /** Step 10: the staff group (benefit) this person is in. */
+  benefitId?: string
 }
 
-export interface Company { id: string; name: string; contactName: string; phone: string; staffCount: number; status: CompanyStatus; joinCode: string; archivedAt?: string; archiveReason?: string }
+export interface Company {
+  id: string
+  name: string
+  contactName: string
+  phone: string
+  staffCount: number
+  status: CompanyStatus
+  joinCode: string
+  archivedAt?: string
+  archiveReason?: string
+  /** Step 10: from the application form. */
+  tin?: string
+  contactEmail?: string
+  consentAt?: string
+  appliedAt?: string
+  decidedAt?: string
+  decisionReason?: string
+}
+
+/** Step 10: what a company pays for a group of its staff. */
+export type BenefitKind = "full" | "percent" | "amount"
+export interface CompanyBenefit {
+  id: string
+  companyId: string
+  name: string
+  kind: BenefitKind
+  /** percent: 1 to 100; amount: Rwf per trip; full: 0. */
+  value: number
+  monthlyLimitRwf?: number
+  monthlyLimitTrips?: number
+  /** Empty: every ride type. */
+  rideTypes?: TripType[]
+  /** Kigali hours, from (inclusive) to (exclusive). */
+  hoursFrom?: number
+  hoursTo?: number
+  /** 1 = Monday ... 7 = Sunday. Empty: every day. */
+  days?: number[]
+  active: boolean
+  createdAt: string
+}
+
+/** Step 10: a company asked a person (by email) to join as staff. */
+export interface CompanyInvite {
+  id: string
+  companyId: string
+  email: string
+  benefitId?: string
+  invitedBy?: string
+  createdAt: string
+  acceptedAt?: string
+  declinedAt?: string
+  revokedAt?: string
+  riderId?: string
+}
+
+/** Step 10: a company application from /company/apply. */
+export interface CompanyApplication { name: string; tin: string; contactName: string; contactEmail: string; phone: string; staffCount: number; consent: boolean }
 
 export interface Firm {
   id: string
@@ -105,6 +164,8 @@ export interface Firm {
   tipsEnabled?: boolean
   /** Automatic offers go to this firm's drivers. On unless Ops switched it off. */
   autoOffer?: boolean
+  /** Step 10: the firm is VAT registered: receipts show "of which VAT". */
+  vatRegistered?: boolean
   /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
   archivedAt?: string
   archiveReason?: string
@@ -176,6 +237,9 @@ export interface Trip {
   hireQuantity?: number
   scheduledFor?: string
   fare: number
+  /** Step 10: who pays what, fixed at booking. companyPays + customerPays = fare. Older data: from paymentMethod. */
+  companyPays?: number
+  customerPays?: number
   platformFee: number
   planName: PlanName
   status: TripStatus
@@ -225,7 +289,7 @@ export interface Trip {
 
 export interface JobOffer { id: string; tripId: string; driverId: string; status: OfferStatus; createdAt: string; expiresAt: string; /** Sent by the system (automatic offers), not by a person. */ auto?: boolean }
 
-export interface CommuteRoute { id: string; companyId: string; name: string; stops: PlaceId[]; departureTimes: string[]; seatsPerCar: number; riderIds: string[]; archivedAt?: string; archiveReason?: string; /** Step 9: paused: no new seats can be booked. */ paused?: boolean }
+export interface CommuteRoute { id: string; /** Empty for a public route. */ companyId?: string; /** Step 10: any customer can book a seat (only while public shared rides are on). */ isPublic?: boolean; name: string; stops: PlaceId[]; departureTimes: string[]; seatsPerCar: number; riderIds: string[]; archivedAt?: string; archiveReason?: string; /** Step 9: paused: no new seats can be booked. */ paused?: boolean }
 
 /** One trip on an invoice, at its fare and platform fee when the invoice was made. */
 export interface InvoiceLine { tripId: string; fare: number; fee: number }
@@ -390,6 +454,10 @@ export interface AppSettings {
   autoOfferMaxTries: number
   /** Step 6: set drivers offline when their app has not been seen for 2 minutes. Platform admins only; default off. */
   offlineWhenUnseen: boolean
+  /** Step 10: VAT rate in % (default 18). */
+  vatRate: number
+  /** Step 10: fares already include VAT (receipts show "of which VAT"). */
+  vatIncluded: boolean
 }
 
 /** Phase 13: what kind of thing happened. */

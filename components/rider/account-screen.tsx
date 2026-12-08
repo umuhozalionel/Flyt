@@ -9,6 +9,9 @@ import { useLive } from "@/lib/use-live"
 import { formatPhone, initials } from "@/lib/format"
 import { languages, useT } from "@/lib/i18n"
 import type { Company, Language, Rider } from "@/lib/types"
+import { describeBenefit } from "@/components/company/benefits"
+import { benefitFor } from "@/lib/benefits"
+import { CompanyInvites } from "./company-invites"
 
 export function AccountScreen(props: {
   rider: Rider
@@ -27,6 +30,9 @@ export function AccountScreen(props: {
   const [name, setName] = useState(rider.name)
   const points = useLive(() => api.getRewardPoints(rider.id), ["trips", "extras"], [rider.id])
   const settings = useLive(() => api.getSettings(), ["extras"])
+  const benefits = useLive(() => api.getBenefits(), ["companies", "riders"])
+  const myBenefit = company ? benefitFor(rider, benefits.data ?? []) : undefined
+  const [leaving, setLeaving] = useState(false)
   const rows = [
     { icon: MapPin, label: t("rider.account.places"), detail: t("rider.account.placesCount", { count: rider.savedPlaces.length }), action: props.onPlaces },
     { icon: WalletCards, label: t("rider.account.payment"), detail: t("rider.account.paymentDetail"), action: () => toast(t("rider.account.paymentNote")) },
@@ -80,11 +86,41 @@ export function AccountScreen(props: {
           </button>
         </form>
       )}
+      <div className="mt-4">
+        <CompanyInvites rider={rider} toast={toast} />
+      </div>
       {company && (
         <div className="mt-4 rounded-2xl border bg-card p-4">
           <p className="text-xs uppercase text-muted-foreground">{t("rider.account.companyAccount")}</p>
           <p className="mt-1 font-semibold">{company.name}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{t("rider.account.companyNote")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{myBenefit ? `${myBenefit.name}: ${describeBenefit(t, myBenefit)}` : t("rider.account.companyNote")}</p>
+          {company.status !== "active" && <p className="mt-1 text-sm text-muted-foreground">{t("company.notActiveCustomer")}</p>}
+          {leaving ? (
+            <div className="mt-3 rounded-xl bg-secondary p-3 text-sm">
+              <p>{t("company.leaveDetail", { company: company.name })}</p>
+              <div className="mt-2 flex gap-2">
+                <button className="min-h-11 flex-1 rounded-xl border bg-card px-3 font-semibold" onClick={() => setLeaving(false)}>
+                  {t("ops.form.cancel")}
+                </button>
+                <button
+                  className="min-h-11 flex-1 rounded-xl bg-destructive px-3 font-semibold text-white"
+                  onClick={() =>
+                    void api
+                      .leaveCompany()
+                      .then(() => toast(t("company.left", { company: company.name })))
+                      .catch((caught: unknown) => toast(caught instanceof Error ? caught.message : t("ops.actionFailed")))
+                      .finally(() => setLeaving(false))
+                  }
+                >
+                  {t("company.leave")}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button className="mt-3 min-h-11 text-sm font-semibold underline underline-offset-4" onClick={() => setLeaving(true)}>
+              {t("company.leave")}
+            </button>
+          )}
         </div>
       )}
       <div className="mt-4 rounded-2xl border bg-card p-4">

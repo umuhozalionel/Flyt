@@ -80,7 +80,9 @@ $$;
   out.push(rows("pricing_plans", ["name", "first_km", "per_km", "shared_seat_percent", "is_active"], seed.pricing.plans.map((plan) => [v(plan.name), v(plan.firstKm), v(plan.perKm), v(plan.sharedSeatPercent), v(plan.isActive)])))
   out.push(rows("airport_zones", ["place_id", "price"], seed.pricing.airportZones.map((zone) => [v(zone.placeId), v(zone.price)])))
   out.push(rows("firms", ["id", "name", "type", "rura_licence_no", "licence_expiry", "tin", "momo_merchant_code", "airtel_merchant_code", "fee_percent", "hourly_rate", "daily_rate", "status"], seed.firms.filter((firm) => firm.id !== "flyt-ltd").map((firm) => [v(firm.id), v(firm.name), v(firm.type), v(firm.ruraLicenceNo), day(firm.licenceExpiry), v(firm.tin), v(firm.momoMerchantCode), v(firm.airtelMerchantCode), v(firm.feePercent), v(firm.hourlyRate), v(firm.dailyRate), v(firm.status)])))
-  out.push(rows("companies", ["id", "name", "contact_name", "phone", "staff_count", "status", "join_code"], seed.companies.map((company) => [v(company.id), v(company.name), v(company.contactName), v(company.phone), v(company.staffCount), v(company.status), v(company.joinCode)])))
+  // Step 10: a company that has applied is added after the trips, with the benefits (below).
+  const approved = seed.companies.filter((company) => company.status !== "applied")
+  out.push(rows("companies", ["id", "name", "contact_name", "phone", "staff_count", "status", "join_code"], approved.map((company) => [v(company.id), v(company.name), v(company.contactName), v(company.phone), v(company.staffCount), v(company.status), v(company.joinCode)])))
   // Flyt Ltd's firm record (sole drivers) comes from migration 20261207000200, not the seed.
   out.push(rows("riders", ["id", "name", "phone", "email", "language", "company_id", "saved_places", "emergency_contacts", "consent_at", "created_at"], seed.riders.map((rider) => [v(rider.id), v(rider.name), v(rider.phone), v(rider.email), v(rider.language), v(rider.companyId), j(rider.savedPlaces), j(rider.emergencyContacts), at(rider.consentAt), at(rider.createdAt)])))
   out.push(rows("cars", ["id", "firm_id", "plate", "make", "model", "colour", "year", "seats", "power", "availability", "zone"], seed.cars.map((car) => [v(car.id), v(car.firmId), v(car.plate), v(car.make), v(car.model), v(car.colour), v(car.year), v(car.seats), v(car.power), v(car.availability), v(car.zone)])))
@@ -104,6 +106,14 @@ begin
   update public.company_invoices set status = case when company_id = 'co-1' then 'paid' else 'sent' end::public.invoice_status where period = last_month;
 end $$;
 `)
+  // Step 10: staff groups, an invite, a company that has applied, VAT-registered firms. After the trips, so the trips
+  // above keep the old rule (company account = the company pays it all).
+  out.push(`-- Step 10: staff groups (benefits), an open invite, a company waiting for approval, VAT-registered firms.\n` +
+    rows("company_benefits", ["id", "company_id", "name", "kind", "value", "monthly_limit_rwf", "monthly_limit_trips", "ride_types", "hours_from", "hours_to", "days"], (seed.benefits ?? []).map((b) => [v(b.id), v(b.companyId), v(b.name), v(b.kind), v(b.value), v(b.monthlyLimitRwf), v(b.monthlyLimitTrips), b.rideTypes ? `${v(b.rideTypes)}::public.trip_type[]` : "null", v(b.hoursFrom), v(b.hoursTo), b.days ? `'{${b.days.join(",")}}'::smallint[]` : "null"])) +
+    seed.riders.filter((rider) => rider.benefitId).map((rider) => `update public.riders set benefit_id = ${v(rider.benefitId)} where id = ${v(rider.id)};\n`).join("") +
+    rows("company_invites", ["company_id", "email", "benefit_id", "invited_by"], (seed.invites ?? []).map((invite) => [v(invite.companyId), v(invite.email), v(invite.benefitId), v(invite.invitedBy)])) +
+    rows("companies", ["id", "name", "contact_name", "phone", "staff_count", "status", "join_code", "tin", "contact_email", "consent_at", "applied_at"], seed.companies.filter((company) => company.status === "applied").map((company) => [v(company.id), v(company.name), v(company.contactName), v(company.phone), v(company.staffCount), v(company.status), v(company.joinCode), v(company.tin), v(company.contactEmail), at(company.consentAt), at(company.appliedAt)])) +
+    `update public.firms set vat_registered = true where id in (${seed.firms.filter((firm) => firm.vatRegistered).map((firm) => v(firm.id)).join(", ")});\n`)
   // Auth users for local sign-in. One per seeded person: phone (SMS test code) and a dev email.
   const people = seedPeople(seed)
   const users = people.map((person) => ({ ...person, uuid: seedUuid(person.id), digits: phoneDigits(person.phone), email: devEmail(person.id) }))

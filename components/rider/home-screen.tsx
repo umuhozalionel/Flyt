@@ -22,6 +22,8 @@ export function HomeScreen(props: {
   onOpenActive: () => void
   onSeeAll: () => void
   onAddPlace: () => void
+  /** Step 10: company invites waiting for this customer. */
+  invites?: React.ReactNode
 }) {
   const t = useT()
   const { rider, recentTrips, activeTrip } = props
@@ -42,6 +44,7 @@ export function HomeScreen(props: {
           <ArrowRight className="size-5 text-muted-foreground" />
         </button>
       </div>
+      {props.invites && <div className="mx-4 mt-3">{props.invites}</div>}
       {activeTrip && (
         <button onClick={props.onOpenActive} className="mx-4 mt-4 flex w-[calc(100%-32px)] items-center gap-3 rounded-2xl bg-primary p-4 text-left text-primary-foreground">
           <span className="grid size-10 place-items-center rounded-xl bg-white/15">

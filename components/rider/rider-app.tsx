@@ -11,6 +11,7 @@ import { NotificationBell } from "@/components/shared/notification-center"
 import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
+import { splitFare } from "@/lib/benefits"
 import { CUSTOMER_KEY } from "@/lib/app-access"
 import { featureFlags } from "@/lib/config"
 import { initials } from "@/lib/format"
@@ -23,10 +24,11 @@ import { firmsOffering, OUTSIDE_RWANDA, quoteFareAt, touchesAirport } from "@/li
 import { activeStatuses, cancelledStatuses } from "@/lib/trip-rules"
 import { useLive, useOnline } from "@/lib/use-live"
 import { useStored } from "@/lib/use-stored"
-import type { GeoPoint, Language, PlaceId, Trip, TripType } from "@/lib/types"
+import type { GeoPoint, Language, PaymentMethod, PlaceId, Trip, TripType } from "@/lib/types"
 import { AccountScreen } from "./account-screen"
 import { BookScreen, type OptionQuote } from "./book-screen"
 import { CancelSheet } from "./cancel-sheet"
+import { CompanyInvites } from "./company-invites"
 import { CompleteScreen } from "./complete-screen"
 import { EmergencyContactsScreen } from "./emergency-contacts-screen"
 import { FindingScreen } from "./finding-screen"
@@ -123,6 +125,7 @@ export default function RiderApp() {
   const firms = useLive(() => api.getFirms(), ["firms"])
   const pricing = useLive(() => api.getPricing(), ["pricing"])
   const routes = useLive(() => api.getCommuteRoutes(), ["routes"])
+  const benefits = useLive(() => api.getBenefits(), ["companies", "riders"])
   const trips = useLive(() => api.getRiderTrips(riderId), ["trips"], [riderId])
   const etas = useLive(() => api.getPickupEtas({ lat: draft.pickupAt.lat, lng: draft.pickupAt.lng }, ["private", "shared_commute", "airport", "hourly", "daily"]), ["drivers", "cars", "firms", "positions"], [draft.pickupAt.lat, draft.pickupAt.lng])
   const roadFactor = useLive(() => api.getRoadFactor(), ["extras"])
@@ -132,7 +135,15 @@ export default function RiderApp() {
   const company = companies.data?.find((item) => item.id === rider?.companyId)
   const current = assignment.data?.trip.id === tripId ? assignment.data : undefined
   const bannerTrip = trips.data?.find((trip) => trip.status === "requested" || activeStatuses.includes(trip.status))
-  const route = draft.type === "shared_commute" ? routes.data?.find((item) => item.companyId === company?.id && !item.archivedAt && !item.paused && item.stops.includes(draft.pickup) && item.stops.includes(draft.dropoff)) : undefined
+  // Step 10: the customer's company route first, else a public route (only listed while public shared rides are on).
+  const openRoutes = (routes.data ?? []).filter((item) => !item.archivedAt && !item.paused && ((company && company.status === "active" && item.companyId === company.id) || item.isPublic))
+  const route =
+    draft.type === "shared_commute"
+      ? openRoutes.filter((item) => item.stops.includes(draft.pickup) && item.stops.includes(draft.dropoff)).sort((a, b) => Number(b.companyId === company?.id) - Number(a.companyId === company?.id))[0]
+      : undefined
+  const sharedOk = openRoutes.length > 0
+  const bookingAt = draft.schedule && draft.scheduledFor ? new Date(draft.scheduledFor).toISOString() : undefined
+  const seats = useLive(() => (route ? api.getSeatsLeft(route.id, bookingAt ?? new Date().toISOString()) : Promise.resolve(undefined)), ["trips", "routes"], [route?.id, bookingAt])
 
   // After a refresh or an app restart, a trip that is still going opens again, with its PIN (Part 1, 2026-11-21).
   // Set during render (once per rider, after their trips load) so the first screen is already the trip.
@@ -175,7 +186,7 @@ export default function RiderApp() {
   // Price preview for each ride type, from the active plan and the firm that would run it (Step 4: between the points).
   const quotes = useMemo(() => {
     if (!pricing.data || !firms.data || roadFactor.data == null) return undefined
-    const types: TripType[] = company ? ["private", "shared_commute", "airport", "hourly", "daily"] : ["private", "airport", "hourly", "daily"]
+    const types: TripType[] = sharedOk ? ["private", "shared_commute", "airport", "hourly", "daily"] : ["private", "airport", "hourly", "daily"]
     const result: Partial<Record<TripType, OptionQuote>> = {}
     const pickup = lngLatOf(draft.pickupAt)
     const dropoff = lngLatOf(draft.dropoffAt)
@@ -191,7 +202,25 @@ export default function RiderApp() {
       }
     }
     return result
-  }, [pricing.data, firms.data, roadFactor.data, company, draft.pickupAt, draft.dropoffAt, draft.hireQuantity, t])
+  }, [pricing.data, firms.data, roadFactor.data, sharedOk, draft.pickupAt, draft.dropoffAt, draft.hireQuantity, t])
+
+  // Step 10: what the company pays for the selected ride (the same rules as the database, fixed at booking).
+  const selectedQuote = quotes?.[draft.type]
+  const splitPreview = useMemo(() => {
+    if (!rider || !selectedQuote || "error" in selectedQuote) return undefined
+    const base = { fare: selectedQuote.fare, type: draft.type, at: bookingAt ?? new Date().toISOString(), rider, company, benefits: benefits.data ?? [], trips: trips.data ?? [], publicRoute: route?.isPublic, publicRidesOn: featureFlags.publicSharedRides }
+    const tryPay = (paymentMethod: PaymentMethod) => {
+      try {
+        return splitFare({ ...base, paymentMethod })
+      } catch {
+        return undefined
+      }
+    }
+    const own = tryPay("momo")
+    const full = tryPay("company_account")
+    return { split: own, companyAccountOk: !!full && full.customerPays === 0 && full.companyPays > 0 }
+  }, [rider, selectedQuote, draft.type, bookingAt, company, benefits.data, trips.data, route?.isPublic])
+  const companyAccountOk = !!splitPreview?.companyAccountOk
 
   /** Open the map picker for the pickup or the drop-off, starting at the current point. */
   function openPick(kind: "pickup" | "dropoff") {
@@ -259,7 +288,7 @@ export default function RiderApp() {
         pickupAt: draft.pickupAt,
         dropoffAt: draft.dropoffAt,
         type: draft.type,
-        paymentMethod: draft.type === "shared_commute" ? "company_account" : draft.payment,
+        paymentMethod: draft.type === "shared_commute" && !route?.isPublic ? "company_account" : draft.payment === "company_account" && !companyAccountOk ? "momo" : draft.payment,
         hireQuantity: draft.type === "hourly" || draft.type === "daily" ? draft.hireQuantity : undefined,
         scheduledFor: draft.schedule ? new Date(draft.scheduledFor).toISOString() : undefined,
       })
@@ -354,6 +383,7 @@ export default function RiderApp() {
             onOpenActive={() => bannerTrip && openTrip(bannerTrip)}
             onSeeAll={() => go("trips")}
             onAddPlace={() => go("places")}
+            invites={rider && <CompanyInvites rider={rider} toast={toast} />}
           />
         )}
         {shown === "pick" && (
@@ -368,7 +398,7 @@ export default function RiderApp() {
             onConfirm={confirmPick}
           />
         )}
-        {shown === "book" && <BookScreen draft={draft} setDraft={setDraft} onPick={openPick} quotes={quotes} etas={etas.data} company={company} routeName={route?.name} offline={!online} busy={busy} onConfirm={() => void bookRide()} />}
+        {shown === "book" && <BookScreen draft={draft} setDraft={setDraft} onPick={openPick} quotes={quotes} etas={etas.data} company={company} routeName={route?.name} publicRoute={route?.isPublic} sharedAvailable={sharedOk} seatsLeft={seats.data} split={splitPreview?.split} companyAccountOk={companyAccountOk} offline={!online} busy={busy} onConfirm={() => void bookRide()} />}
         {shown === "finding" && current && <FindingScreen trip={current.trip} onCancel={() => setCancelling(true)} onEdit={() => go("book")} onHome={() => go("home")} />}
         {shown === "trip" && current && (
           <TripScreen
@@ -408,7 +438,7 @@ export default function RiderApp() {
             toast={toast}
           />
         )}
-        {shown === "receipt" && current && <ReceiptScreen assignment={current} onDone={() => go("home")} toast={toast} />}
+        {shown === "receipt" && current && <ReceiptScreen assignment={current} companyName={company?.name} onDone={() => go("home")} toast={toast} />}
         {shown === "detail" && current && <TripDetailScreen assignment={current} rider={rider} toast={toast} companyName={company?.name} onLive={() => go(screenFor(current.trip))} onReceipt={() => go("receipt")} onPay={() => go("complete")} onCancel={() => setCancelling(true)} />}
         {shown === "trips" && <TripsScreen trips={trips.data} onOpen={openTrip} onBook={() => go("book")} />}
         {shown === "account" && rider && (

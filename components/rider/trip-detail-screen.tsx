@@ -1,5 +1,6 @@
 "use client"
 
+import { companyPart, customerPart } from "@/lib/benefits"
 import { BadgeCheck, ReceiptText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { MapView } from "@/components/shared/map-view"
@@ -29,7 +30,13 @@ export function TripDetailScreen(props: { assignment: TripAssignment; rider?: Ri
   const live = activeStatuses.includes(trip.status)
   const canCancel = ["requested", "scheduled"].includes(trip.status)
   const unpaid = trip.status === "completed" && trip.paymentMethod !== "company_account" && trip.paymentStatus !== "paid"
-  const paymentLabel = trip.paymentMethod === "company_account" ? t("rider.detail.billedTo", { company: props.companyName ?? t("rider.complete.yourCompany") }) : t(trip.paymentMethod === "momo" ? "payment.momo" : "payment.airtel")
+  const own = t(trip.paymentMethod === "momo" ? "payment.momo" : "payment.airtel")
+  const paymentLabel =
+    trip.paymentMethod === "company_account"
+      ? t("rider.detail.billedTo", { company: props.companyName ?? t("rider.complete.yourCompany") })
+      : companyPart(trip) > 0
+        ? t("split.short", { company: formatMoney(companyPart(trip)), you: formatMoney(customerPart(trip)), method: own })
+        : own
 
   return (
     <div className="px-5 pb-8 pt-6">

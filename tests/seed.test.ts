@@ -22,7 +22,8 @@ describe("seed counts match the spec", () => {
     expect(seed.drivers).toHaveLength(13)
     expect(seed.drivers.filter((driver) => driver.firmId === "flyt-ltd").map((driver) => `${driver.id}:${driver.approval}:${driver.status}`)).toEqual(["driver-13:pending:offline"])
     expect(seed.trips).toHaveLength(40)
-    expect(seed.companies).toHaveLength(4)
+    expect(seed.companies).toHaveLength(5)
+    expect(seed.companies.filter((company) => company.status === "applied").map((company) => company.id)).toEqual(["co-5"])
     expect(seed.commuteRoutes).toHaveLength(2)
     expect(seed.riders).toHaveLength(30)
     expect(seed.incidents).toHaveLength(3)
@@ -39,8 +40,8 @@ describe("seed counts match the spec", () => {
     expect(seed.pricing.plans.find((plan) => plan.isActive)?.name).toBe("Test")
     expect(PILOT_DAY).toBe(33)
   })
-  test("company staff spread over all four companies", () => {
-    for (const company of seed.companies) expect(seed.riders.filter((rider) => rider.companyId === company.id).length, company.id).toBe(3)
+  test("company staff spread over all four approved companies", () => {
+    for (const company of seed.companies.filter((item) => item.status === "active")) expect(seed.riders.filter((rider) => rider.companyId === company.id).length, company.id).toBe(3)
   })
 })
 

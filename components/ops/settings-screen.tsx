@@ -13,7 +13,7 @@ import { downloadCsv } from "@/lib/csv"
 import { eventsCsv } from "@/lib/exports"
 import { formatPhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
-import type { AdminRole, AdminUser } from "@/lib/types"
+import type { AdminRole, AdminUser, Firm } from "@/lib/types"
 import { kigaliDay } from "@/lib/time"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
@@ -115,6 +115,7 @@ export function SettingsScreen() {
         <PushSettingsCard />
         <OfferTimingCard />
         <RoadFactorCard />
+        <TaxCard />
         <EventsCard />
         {api.isLocalData && <SystemCard />}
         <FeatureFlagsCard />
@@ -435,6 +436,70 @@ function RoadFactorCard() {
         </Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">{t("gps.roadFactorHint")}</p>
+    </Card>
+  )
+}
+
+/**
+ * Step 10: Ops > Settings > Tax. VAT rate, whether fares include VAT, and which firms are VAT registered
+ * (Flyt Ltd's own firm too: it issues sole drivers' receipts). Receipts show "of which VAT" only for registered firms.
+ */
+function TaxCard() {
+  const t = useT()
+  const { toast } = useOps()
+  const settings = useLive(() => api.getSettings(), ["extras"])
+  const firmList = useLive(() => api.getTaxFirms(), ["firms"])
+  const firms: Firm[] = firmList.data ?? []
+  const [rate, setRate] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const current = settings.data?.vatRate
+  const shown = rate ?? (current != null ? String(current) : "")
+  const parsed = Number(shown)
+  const valid = /^\d{1,2}$/.test(shown) && parsed >= 0 && parsed <= 50
+  async function run(action: () => Promise<unknown>, done: string) {
+    setBusy(true)
+    try {
+      await action()
+      toast(done)
+    } catch (caught) {
+      toast(errorText(caught, t("ops.actionFailed")))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card title={t("tax.title")}>
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (valid) void run(async () => { await api.setSetting("vatRate", parsed); setRate(undefined) }, t("tax.saved"))
+        }}
+      >
+        <Field id="vat-rate" label={t("tax.rate")} className="w-32">
+          <Input id="vat-rate" inputMode="numeric" value={shown} disabled={!settings.data} onChange={(event) => setRate(event.target.value)} aria-invalid={!valid} />
+        </Field>
+        <Button type="submit" className="min-h-11" disabled={busy || !valid || parsed === current}>
+          {busy ? t("common.saving") : t("pushSettings.save")}
+        </Button>
+      </form>
+      <label className="mt-3 flex min-h-11 items-center gap-3 text-sm">
+        <input type="checkbox" checked={!!settings.data?.vatIncluded} disabled={busy || !settings.data} onChange={(event) => void run(() => api.setSetting("vatIncluded", event.target.checked), t("tax.saved"))} />
+        {t("tax.included")}
+      </label>
+      <p className="text-xs text-muted-foreground">{t(settings.data?.vatIncluded === false ? "tax.excludedHint" : "tax.includedHint")}</p>
+      <p className="mt-4 text-sm font-medium">{t("tax.registered")}</p>
+      <ul className="mt-1 divide-y text-sm">
+        {firms.filter((firm) => !firm.archivedAt).map((firm) => (
+          <li key={firm.id}>
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" checked={!!firm.vatRegistered} disabled={busy} onChange={(event) => void run(() => api.setFirmVat(firm.id, event.target.checked), t("tax.firmSaved", { name: firm.name }))} />
+              <span className="flex-1">{firm.type === "flyt_direct" ? t("tax.flytLtd", { name: firm.name }) : firm.name}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-xs text-muted-foreground">{t("tax.registeredHint")}</p>
     </Card>
   )
 }
