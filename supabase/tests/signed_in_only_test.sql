@@ -1,6 +1,8 @@
 -- Step 6b: the database refuses customer, driver and staff functions without a signed-in person.
 -- Run with: npx supabase test db
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(18);
 

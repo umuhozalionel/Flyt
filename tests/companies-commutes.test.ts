@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { __resetMockStore, mockSource as api, setTestCustomer } from "@/lib/data/mock"
 import { benefitSplit, companyPart, customerPart, keepSplit, kigaliHourAndDay, splitFare } from "@/lib/benefits"
 import { companyInvoiceFor } from "@/lib/invoices"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { receiptVat, vatOf } from "@/lib/tax"
 import { kigaliMonth } from "@/lib/time"
 import type { CompanyBenefit, Trip, TripType } from "@/lib/types"
@@ -11,7 +11,7 @@ import type { CompanyBenefit, Trip, TripType } from "@/lib/types"
 // The benefit cases are the same table as supabase/tests/companies_commutes_test.sql: app and database agree.
 
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.settings = { ...seed.settings, autoOfferEnabled: false }
   __resetMockStore(seed)
 })

@@ -5,7 +5,7 @@ import type { Car, Driver, Firm } from "./types"
 // Local data only: sign-in accounts kept in this browser, so email and password sign-in works with no server.
 // With Supabase, Supabase Auth keeps the accounts and passwords instead.
 
-/** The one password of every test account, on local data and in a local Supabase (docs/TEST_ACCOUNTS.md). */
+/** The one password of every test account (and of Lionel's own account), on local data and in a local Supabase only. */
 export const LOCAL_TEST_PASSWORD = "flyt-dev-only"
 export const testEmail = (id: string) => `${id}@flyt.test`
 
@@ -110,5 +110,8 @@ export function addSignInData<T extends Seedable>(db: T, today: string, at: stri
   for (const rider of db.riders) if (rider.email?.endsWith("@flyt.test")) seeded(rider.email, { riderId: rider.id })
   for (const driver of db.drivers) if (driver.email?.endsWith("@flyt.test")) seeded(driver.email, { driverId: driver.id })
   for (const admin of db.admins) if (admin.email?.endsWith("@flyt.test")) seeded(admin.email.toLowerCase(), {})
+  // Step 12: Lionel's own staff account too, locally only, so his password works after a reset and in any browser.
+  const owner = db.admins.find((admin) => admin.id === "admin-owner")
+  if (owner?.email) seeded(owner.email.toLowerCase(), {})
   return db
 }

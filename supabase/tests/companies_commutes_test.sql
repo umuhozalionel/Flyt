@@ -4,6 +4,8 @@
 -- admin-1 = platform admin, admin-4 = company admin of co-1, admin-5 = company admin of co-2, rider-2 = co-1 "All staff" (50%),
 -- rider-1 = co-1 "Managers" (full), rider-20 = a customer with an open invite from co-1, rider-21 = a customer with no company.
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(80);
 

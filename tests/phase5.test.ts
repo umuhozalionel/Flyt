@@ -4,13 +4,13 @@ import { companyMonth, companyTrips, isCompanyTrip, makeJoinCode } from "@/lib/c
 import { commuteRuns } from "@/lib/commute"
 import { documentBlocks, documentStatus } from "@/lib/documents"
 import { canInvoicePeriod, generateInvoices } from "@/lib/invoices"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { pilotReport, planPeriods, repeatRiders } from "@/lib/report"
 import type { CommuteRoute, FeeInvoice, Trip } from "@/lib/types"
 
 // 12:00 in Kigali on 19 Nov 2026. The pilot started 33 days earlier (17 Oct); Test prices from day 28 (14 Nov).
 const NOW = new Date("2026-11-19T10:00:00Z")
-const seed = () => buildSeed(NOW)
+const seed = () => buildTestData(NOW)
 
 /** Kigali month of a UTC time, worked out by hand (UTC+2, no daylight saving) so it doesn't reuse lib/time. */
 const kigaliMonthByHand = (iso: string) => new Date(Date.parse(iso) + 2 * 3_600_000).toISOString().slice(0, 7)

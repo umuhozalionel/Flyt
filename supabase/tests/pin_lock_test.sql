@@ -1,6 +1,8 @@
 -- Part 1 (approved 2026-11-21): one trip PIN that never changes, and the accept lock. Run with: npx supabase test db
 -- Seeded online drivers, by road km to Remera: driver-2 (firm-1, 0), driver-4 (firm-1, 5), driver-1 (firm-1, 7), driver-10 (firm-2, 7).
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(35);
 -- Step 6: seeded drivers start offline; these four go online (which also marks their app as seen).

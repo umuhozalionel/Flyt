@@ -7,20 +7,20 @@ import { driverKmToPickup, driverKmToPoint, pointKm } from "@/lib/gps"
 import { tripCarPosition, tripEnd, type LngLat } from "@/lib/map"
 import { tripPlaceLabel } from "@/lib/places"
 import { distanceFare, quoteFareAt, touchesAirport } from "@/lib/pricing"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { inRwanda, RWANDA_RINGS } from "@/lib/rwanda-border"
 import type { DriverPosition } from "@/lib/types"
 
 // Step 4: pickup and drop-off anywhere in Rwanda, at the exact point picked.
 
-const seed = buildSeed()
+const seed = buildTestData()
 const plan = seed.pricing.plans.find((item) => item.isActive)!
 const kimihurura: LngLat = [30.092, -1.953]
 const gisozi: LngLat = [30.07, -1.92]
 const airportGate: LngLat = [30.1385, -1.9672]
 
 beforeEach(() => {
-  __resetMockStore()
+  __resetMockStore(buildTestData())
   resetGeocodeCache()
 })
 

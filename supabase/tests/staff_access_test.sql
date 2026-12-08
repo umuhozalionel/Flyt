@@ -1,5 +1,7 @@
 -- Staff sign-in fix: a platform admin's read-only company view is logged; nobody else can log one. Run with: npx supabase test db
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(7);
 

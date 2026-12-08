@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 import { autoOfferState, countdownText, minutesUnseen, pickAutoDriver, seenRecently } from "@/lib/auto-offer"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { driverEarnings, driverTripLists } from "@/lib/driver"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import type { DriverSuggestion } from "@/lib/ops"
 import type { Tip, Trip } from "@/lib/types"
 
@@ -10,7 +10,7 @@ import type { Tip, Trip } from "@/lib/types"
 // Seeded online drivers, by road km to Remera: driver-2 (firm-1, 0), driver-4 (firm-1, 5), driver-1 (firm-1, 7, 4.9 stars),
 // driver-10 (firm-2, 7, 4.8 stars), driver-8 (firm-2, 8.5).
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.positions = [] // zone km only, so the order is fixed
   for (const offer of seed.offers) offer.expiresAt = new Date(Date.now() - 1000).toISOString() // the seeded offer has run out
   __resetMockStore(seed)
@@ -248,7 +248,7 @@ describe("driver dashboard", () => {
   })
 
   test("the driver marks a tip received", async () => {
-    const seed = buildSeed(new Date())
+    const seed = buildTestData(new Date())
     seed.tips = [{ id: "tip-x", tripId: "FLT-2400", riderId: "rider-2", driverId: "driver-2", amount: 1500, riderSentAt: new Date().toISOString() }]
     __resetMockStore(seed)
     expect((await api.markTipReceived("tip-x")).driverReceivedAt).toBeDefined()

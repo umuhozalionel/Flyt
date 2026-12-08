@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { describeChanges } from "@/components/ops/audit-screen"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { fromKigaliInput, kigaliInputValue, kigaliMonth } from "@/lib/time"
 
 // Step 9: platform-admin controls on the local data (the database rules have their own pgTAP test,
 // supabase/tests/admin_controls_test.sql, which also checks that firm admins and customers are refused).
 
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.settings = { ...seed.settings, autoOfferEnabled: false }
   __resetMockStore(seed)
 })

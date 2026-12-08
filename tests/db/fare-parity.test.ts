@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js"
 import { beforeAll, describe, expect, test } from "vitest"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "../fixtures/test-data"
 import { LOCAL_TEST_PASSWORD } from "@/lib/local-accounts"
 import { placeDistances, placeIds } from "@/lib/places"
 import { distanceFare, fareSplit, quoteFare, quoteFareAt, sharedSeatFare } from "@/lib/pricing"
@@ -19,7 +19,7 @@ beforeAll(async () => {
   const { error } = await db.auth.signInWithPassword({ email: "rider-1@flyt.test", password: LOCAL_TEST_PASSWORD })
   if (error) throw new Error(`sign-in: ${error.message}`)
 })
-const seed = buildSeed()
+const seed = buildTestData()
 const plans = seed.pricing.plans
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {

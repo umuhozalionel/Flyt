@@ -1,6 +1,8 @@
 -- Phase 10: live driver GPS. Who sees a position, offline drivers hidden, route points, 30-day delete, road factor.
 -- Run with: npx supabase test db
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(28);
 -- Step 6: seeded drivers start offline; these four go online (which also marks their app as seen).

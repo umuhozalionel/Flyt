@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
+import { buildTestData } from "./fixtures/test-data"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { pickupEtas } from "@/lib/eta"
 import { driverKmTo, freshPosition, straightKm } from "@/lib/gps"
@@ -12,7 +13,7 @@ const now = Date.parse("2026-11-20T10:00:00Z")
 const at = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString()
 const cityCentre = (driverId: string, secondsAgo = 5): DriverPosition => ({ driverId, lat: -1.9441, lng: 30.0619, at: at(secondsAgo) })
 
-beforeEach(() => __resetMockStore())
+beforeEach(() => __resetMockStore(buildTestData()))
 
 describe("GPS distance", () => {
   test("straight line, then times the road factor, to one decimal", () => {

@@ -107,7 +107,7 @@ export const inviteAdmin: DataSource["inviteAdmin"] = (input, byAdminId) => sour
 export const updateAdmin: DataSource["updateAdmin"] = (adminId, update, byAdminId) => source.updateAdmin(adminId, update, byAdminId)
 export const setAdminActive: DataSource["setAdminActive"] = (adminId, active, byAdminId) => source.setAdminActive(adminId, active, byAdminId)
 
-// Admin email sign-in and the authenticator app (local data takes the test codes in docs/TEST_ACCOUNTS.md)
+// Admin email sign-in and the authenticator app
 export const requestAdminCode: DataSource["requestAdminCode"] = (email) => source.requestAdminCode(email)
 export const verifyAdminCode: DataSource["verifyAdminCode"] = (input) => source.verifyAdminCode(input)
 export const getAdminSession: DataSource["getAdminSession"] = (portal) => source.getAdminSession(portal)

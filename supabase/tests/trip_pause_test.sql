@@ -1,6 +1,8 @@
 -- Step 7 (approved 2026-12-07): the driver pauses and resumes a trip in progress. Run with: npx supabase test db
 -- Same rules as tests/live-trip.test.ts. Seeded online drivers, by road km to Remera: driver-2 (firm-1, 0), driver-4 (firm-1, 5).
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(29);
 update drivers set status = 'online' where id in ('driver-2', 'driver-4');

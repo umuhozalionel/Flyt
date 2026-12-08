@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
 // Tests against the local Supabase started with the CLI (npx supabase start, then npx supabase db reset).
-// They change data, so run npx supabase db reset before each run. Keys come from .env.local.
+// Step 12: they load the test data first and put the start data back at the end (tests/db/global-setup.ts).
 try {
   process.loadEnvFile(".env.local")
 } catch {
@@ -16,5 +16,8 @@ export default defineConfig({
     environment: "node",
     env: { TZ: "UTC" },
     testTimeout: 60_000,
+    globalSetup: ["tests/db/global-setup.ts"],
+    // One file at a time: they share the database.
+    fileParallelism: false,
   },
 })

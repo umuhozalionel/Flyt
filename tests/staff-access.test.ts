@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, test } from "vitest"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import type { StaffSignIn } from "@/lib/data/types"
 import { LOCAL_TEST_PASSWORD } from "@/lib/local-accounts"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { portalAccess, portalOfPath, staffDestination, type StaffPortal } from "@/lib/staff-access"
 
 // Staff sign-in fix: `next` only to a portal the person has a role for, no redirect loops, and a platform admin's
 // read-only look at a company dashboard (logged in the audit log).
-beforeEach(() => __resetMockStore(buildSeed(new Date())))
+beforeEach(() => __resetMockStore(buildTestData(new Date())))
 
 const signIn = (who: string) => api.signInStaff(`${who}@flyt.test`, LOCAL_TEST_PASSWORD)
 

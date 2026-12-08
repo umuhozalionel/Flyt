@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test } from "vitest"
+import { buildTestData } from "./fixtures/test-data"
 import { sortRows } from "@/components/ops/table-tools"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { carsCsv, companiesCsv, driversCsv, firmsCsv, ridersCsv } from "@/lib/exports"
 
 // Phase 11: Ops table sorting and the CSV of selected rows.
 
-beforeEach(() => __resetMockStore())
+beforeEach(() => __resetMockStore(buildTestData()))
 
 describe("sorting", () => {
   const rows = [{ n: 3, s: "b" }, { n: 1, s: "c" }, { n: undefined, s: "a" }, { n: 2, s: undefined }]

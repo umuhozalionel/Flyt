@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
+import { buildTestData } from "./fixtures/test-data"
 import { aiFeatureOn, aiProvider, redactPersonalData, suggest, type AiProvider } from "@/lib/ai"
 import { featureFlags } from "@/lib/config"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
@@ -7,7 +8,7 @@ import { kigaliDay } from "@/lib/time"
 
 // Phase 13: AI-ready foundations. Events log (sample store), anonymised export, the AI interface and its flags.
 
-beforeEach(() => __resetMockStore())
+beforeEach(() => __resetMockStore(buildTestData()))
 
 describe("AI interface", () => {
   test("every AI flag is off, and the only provider is none", () => {

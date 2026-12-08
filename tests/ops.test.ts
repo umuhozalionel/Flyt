@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { normalizePlate } from "@/lib/fleet"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { documentAlerts, feesOwed, inScope, opsKpis, scopeFor, suggestDrivers, tripTimeline, unassignedRequests } from "@/lib/ops"
 import type { FeeInvoice, Trip } from "@/lib/types"
 
 // 12:00 in Kigali, so every "today" seed trip has happened.
 const NOW = new Date("2026-11-19T10:00:00Z")
 const TODAY = "2026-11-19"
-const seed = () => buildSeed(NOW)
+const seed = () => buildTestData(NOW)
 
 describe("overview figures", () => {
   test("KPIs for the seed, checked by hand", () => {

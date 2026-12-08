@@ -81,7 +81,7 @@ export function SignInScreen({ busy, onSubmit, toast }: { busy: boolean; onSubmi
   )
 }
 
-/** Asks for an SMS code. With Supabase this sends it; local data sends nothing (test codes are in docs/TEST_ACCOUNTS.md). */
+/** Asks for an SMS code. With Supabase this sends it; local data sends nothing (no codes are shown while phone sign-in is off). */
 export async function sendCode(phone: string, toast: (message: string) => void, t: ReturnType<typeof useT>) {
   if (!normalizePhone(phone)) return toast(t("rider.signin.invalidPhone"))
   try {

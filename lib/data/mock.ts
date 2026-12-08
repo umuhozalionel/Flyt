@@ -15,7 +15,7 @@ import { autoOfferApplies, countdownText, pickAutoDriver, seenRecently } from ".
 import { PAUSE_ALERT_MINUTES, pauseAlertDue, totalPausedSeconds } from "../live-trip"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { CUSTOMER_KEY, DRIVER_KEY } from "../app-access"
-import { addSignInData, newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
+import { newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
 import { FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
 import { inRwanda } from "../rwanda-border"
 import { assertMove, reassignableStatuses } from "../trip-rules"
@@ -44,12 +44,7 @@ function readStorage(): MockDb | undefined {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return undefined
     const parsed = JSON.parse(raw) as MockDb
-    // Data saved before Step 3b (version 7) is upgraded in place: nothing anyone did is lost.
-    if (parsed.version === 7) {
-      addSignInData(parsed, kigaliDay(), nowIso())
-      parsed.version = SEED_VERSION
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
-    }
+    // Step 12: data saved by an older version is replaced by the start data on the next load.
     return parsed.version === SEED_VERSION ? parsed : undefined
   } catch {
     return undefined
@@ -108,7 +103,7 @@ function store(): MockDb {
   if (!db) {
     db = readStorage()
     if (!db) {
-      db = buildSeed(new Date(), { driversOnline: false })
+      db = buildSeed(new Date())
       writeStorage(db)
     }
     setPlaceData({ places: db.places, distances: db.distances })
@@ -657,7 +652,7 @@ export const mockSource: DataSource = {
   async requestSignInCode(phone) {
     await delay(200)
     if (!normalizePhone(phone)) throw new Error("Enter a valid Rwandan mobile number")
-    // Local data: no SMS is sent. The codes for test accounts are in docs/TEST_ACCOUNTS.md.
+    // Local data: no SMS is sent.
     return { sent: true }
   },
 
@@ -2018,7 +2013,7 @@ export const mockSource: DataSource = {
   async requestAdminCode(email) {
     await delay(200)
     if (!EMAIL.test(email.trim())) throw new Error("Enter a valid email address")
-    // Local data: no email is sent. The codes for test accounts are in docs/TEST_ACCOUNTS.md.
+    // Local data: no email is sent.
     return { sent: true }
   },
   async verifyAdminCode({ email, code, portal }) {
@@ -2773,7 +2768,7 @@ export const mockSource: DataSource = {
 
   async resetLocalData() {
     await delay()
-    db = buildSeed(new Date(), { driversOnline: false })
+    db = buildSeed(new Date())
     setPlaceData({ places: db.places, distances: db.distances })
     commit(["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit"])
   },

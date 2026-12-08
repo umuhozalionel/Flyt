@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, test } from "vitest"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { directionsUrl, driverEarnings, riderForDriver, weekStart } from "@/lib/driver"
 import { minutesLeft, pickupEtas, pickupMinutes } from "@/lib/eta"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { partOfDay } from "@/lib/time"
 import type { Rider, Trip } from "@/lib/types"
 
 const NOW = new Date("2026-11-19T10:00:00Z") // Thursday, 12:00 in Kigali
 // These tests drive dispatch by hand; automatic offers have their own tests (tests/auto-offer.test.ts).
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.settings = { ...seed.settings, autoOfferEnabled: false }
   __resetMockStore(seed)
 })
@@ -61,7 +61,7 @@ describe("ETAs and greeting", () => {
     expect(pickupMinutes(7)).toBe(20) // 17.5 → 18, + 2
   })
   test("nearest free car per ride type", () => {
-    const db = buildSeed(NOW)
+    const db = buildTestData(NOW)
     // Remera: Grace (online, Remera) is 0 km away. Hourly hire only counts Imena, whose nearest free driver is in City Centre, 7 km.
     expect(pickupEtas("remera", ["private", "hourly"], db.drivers, db.cars, db.firms)).toEqual({ private: 2, hourly: 20 })
   })

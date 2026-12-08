@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest"
+import { buildTestData } from "./fixtures/test-data"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { csvCell, toCsv } from "@/lib/csv"
 import { feeInvoicesCsv, kigaliStamp, tripsCsv } from "@/lib/exports"
@@ -7,7 +8,7 @@ import type { Trip } from "@/lib/types"
 
 // Phase 9: team (invite, roles, turn off), audit log, places and distances, CSV exports. Sample data adapter.
 
-beforeEach(() => __resetMockStore())
+beforeEach(() => __resetMockStore(buildTestData()))
 
 describe("team", () => {
   test("a platform admin invites by email; the email is stored in lower case and cannot get the same role twice", async () => {

@@ -1,17 +1,18 @@
 import { describe, expect, test } from "vitest"
 import { documentStatus } from "@/lib/documents"
 import { companyInvoiceFor, feeInvoiceFor } from "@/lib/invoices"
-import { buildSeed, PILOT_DAY } from "@/lib/mock-data"
+import { PILOT_DAY } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { fareSplit, quoteFare } from "@/lib/pricing"
 import { kigaliMonth } from "@/lib/time"
 import { activeStatuses } from "@/lib/trip-rules"
 import type { PlanName, TripStatus, TripType } from "@/lib/types"
 
 const now = new Date("2026-11-19T15:00:00Z")
-const seed = buildSeed(now)
+const seed = buildTestData(now)
 const configFor = (name: PlanName) => ({ ...seed.pricing, plans: seed.pricing.plans.map((plan) => ({ ...plan, isActive: plan.name === name })) })
 
-describe("seed counts match the spec", () => {
+describe("test data counts (tests/fixtures/test-data.ts)", () => {
   test("counts", () => {
     // 3 partner firms plus Flyt Ltd's own record (sole drivers, pending its RURA licence, hidden behind privateOwnerCars).
     expect(seed.firms).toHaveLength(4)

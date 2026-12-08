@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest"
 import { bonusProgress, busyAreas, chatOpen, chatRole, checkTipAmount, defaultSettings, hasPhoneNumber, isVerifiedRider, pointsForFare, prefsAllow, rewardPoints, tipOpen } from "@/lib/additions"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { suggestDrivers } from "@/lib/ops"
 import type { Driver, Firm, Trip } from "@/lib/types"
 
@@ -10,7 +10,7 @@ import type { Driver, Firm, Trip } from "@/lib/types"
 
 // These tests drive dispatch by hand; automatic offers have their own tests (tests/auto-offer.test.ts).
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.settings = { ...seed.settings, autoOfferEnabled: false }
   __resetMockStore(seed)
 })
@@ -73,7 +73,7 @@ describe("rules", () => {
     expect(prefsAllow({ type: "private", dropoff: "kcc" }, prefs, Date.parse("2026-11-19T12:00:01Z"))).toBe(true) // heading home over
   })
   test("favourites come first on scheduled rides only", () => {
-    const seed = buildSeed(new Date())
+    const seed = buildTestData(new Date())
     const scheduled = trip({ status: "scheduled", driverId: undefined, pickup: "remera" })
     const plain = suggestDrivers(scheduled, seed.drivers, seed.cars, seed.firms, {}, 5)
     const favourite = plain[plain.length - 1].driver.id

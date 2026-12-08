@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { __peekTripPin, __reloadMockStore, __resetMockStore, mockSource as api } from "@/lib/data/mock"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 
 // Part 1 (approved 2026-11-21): one trip PIN, made at booking and never re-made, and the accept lock.
 // Step 5 (2026-12-07): the customer reads it only once a driver has accepted, until the trip starts.
 // The same rules as supabase/tests/pin_lock_test.sql. Seeded online drivers, by road km to Remera:
 // driver-2 (0), driver-4 (5), driver-1 (7).
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.positions = []
   for (const offer of seed.offers) offer.expiresAt = new Date(Date.now() - 1000).toISOString()
   __resetMockStore(seed)

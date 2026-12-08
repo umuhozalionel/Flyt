@@ -1,6 +1,8 @@
 -- Step 11: sign in with a phone number or an email for every account kind; one phone per login; "phone verified";
 -- 5 wrong tries then a 15-minute wait; phone changes. Run with: npx supabase test db
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(52);
 

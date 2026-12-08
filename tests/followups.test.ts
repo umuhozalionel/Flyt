@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest"
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { generateInvoices } from "@/lib/invoices"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import type { FeeInvoice, Trip } from "@/lib/types"
 
 // Phase 5 follow-ups: invoice adjustment lines after a fare correction, and firm hire rates.
@@ -61,7 +61,7 @@ describe("invoice adjustment lines", () => {
 })
 
 describe("fare corrections and firm rates (mock adapter)", () => {
-  beforeEach(() => __resetMockStore(buildSeed(new Date("2026-11-19T08:00:00Z"))))
+  beforeEach(() => __resetMockStore(buildTestData(new Date("2026-11-19T08:00:00Z"))))
 
   test("only platform admins correct, only completed trips, fee follows at the trip's rate", async () => {
     const done = (await api.getTrips()).find((item) => item.status === "completed" && item.firmId === "firm-1")!

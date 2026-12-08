@@ -2,6 +2,8 @@
 -- 2 minutes get no automatic offers, the Ops switch to set them offline, Ops cancels tell the customer, busy areas.
 -- Seeded drivers start offline; driver-2 (remera), driver-4 (kacyiru), driver-8, driver-10 go online here.
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(33);
 delete from driver_positions;

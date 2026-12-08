@@ -2,6 +2,8 @@
 -- Seeded online drivers, by road km to Remera: driver-2 (firm-1, 0), driver-4 (firm-1, 5), driver-1 (firm-1, 7, 4.9 stars),
 -- driver-10 (firm-2, 7, 4.8 stars), driver-8 (firm-2, 8.5).
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(43);
 -- Step 6: seeded drivers start offline; these four go online (which also marks their app as seen).

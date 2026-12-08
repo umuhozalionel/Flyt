@@ -1,5 +1,7 @@
 -- Trip rules, money and the Phase 6 additions, run through the RPC functions as real roles.
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(52);
 -- This file checks manual dispatch; automatic offers have their own file (auto_offer_test.sql).

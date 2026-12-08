@@ -1,6 +1,8 @@
 -- Step 9 (approved 2026-12-07): platform-admin controls, enforced here. Run with: npx supabase test db
 -- Same rules as tests/admin-controls.test.ts. admin-1 = platform admin, admin-2 = firm admin (firm-1), rider-20 = a customer.
 begin;
+-- Step 12: the larger test data (tests/fixtures/test-data.ts), for this transaction only.
+\ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
 select plan(53);
 

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { __peekTripPin, __resetMockStore, mockSource as api } from "@/lib/data/mock"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { TransitionError } from "@/lib/trip-rules"
 
 // These tests drive dispatch by hand; automatic offers have their own tests (tests/auto-offer.test.ts).
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.settings = { ...seed.settings, autoOfferEnabled: false }
   __resetMockStore(seed)
 })

@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, test } from "vitest"
 import { readFileSync } from "node:fs"
 import { __reloadMockStore, __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { LOCAL_TEST_PASSWORD, addSignInData, hashPassword } from "@/lib/local-accounts"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
+import { SEED_VERSION } from "@/lib/mock-data"
 
 // Step 3b: email and password sign-in on local data. Same rules as Postgres (supabase/tests/sign_in_test.sql).
-beforeEach(() => __resetMockStore(buildSeed(new Date())))
+beforeEach(() => __resetMockStore(buildTestData(new Date())))
 
 const codeFrom = (note?: string) => note?.match(/\d{6}/)?.[0] ?? ""
 
@@ -103,9 +104,16 @@ describe("sign-in history", () => {
   })
 })
 
-describe("local data saved before Step 3b", () => {
-  test("is upgraded in place: nothing lost, accounts and Flyt Ltd added", () => {
-    const old = buildSeed(new Date())
+describe("local data saved by an older version", () => {
+  test("Step 12: is replaced by the start data on the next load, never upgraded", () => {
+    const source = readFileSync("lib/data/mock.ts", "utf8")
+    const read = source.slice(source.indexOf("function readStorage"), source.indexOf("function writeStorage"))
+    expect(read).toContain("parsed.version === SEED_VERSION ? parsed : undefined")
+    expect(read).not.toContain("addSignInData")
+    expect(SEED_VERSION).toBe(10)
+  })
+  test("addSignInData fills in what is missing and keeps what is there", () => {
+    const old = buildTestData(new Date())
     old.firms = old.firms.filter((firm) => firm.id !== "flyt-ltd")
     old.drivers = old.drivers.filter((driver) => driver.id !== "driver-13")
     old.cars = old.cars.filter((car) => car.id !== "car-13")

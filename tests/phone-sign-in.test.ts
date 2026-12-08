@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import { __resetMockStore, loginKey, mockSource as api } from "@/lib/data/mock"
 import { LOCAL_TEST_PASSWORD } from "@/lib/local-accounts"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import { featureFlags } from "@/lib/config"
 import { formatPhone, isEmailLogin, normalizePhone } from "@/lib/format"
 
 // Step 11: sign in with a phone number or an email, for every account kind, on local data.
 // The same rules run in Postgres (supabase/tests/phone_sign_in_test.sql) and against a real local Supabase (tests/db/sign-in.test.ts).
-beforeEach(() => __resetMockStore(buildSeed(new Date())))
+beforeEach(() => __resetMockStore(buildTestData(new Date())))
 afterEach(() => vi.useRealTimers())
 
 const WRONG = "Wrong phone number, email or password"

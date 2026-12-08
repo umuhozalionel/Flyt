@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { __peekTripPin, __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import { CITY_KMH, currentPauseSeconds, etaSpeedKmh, liveEta, nextStop, pauseAlertDue, pauseText, pauseTimeline, totalPausedSeconds } from "@/lib/live-trip"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 import type { FlytEvent } from "@/lib/types"
 
 // Step 7 (approved 2026-12-07): live trip map with a straight line and an ETA from live speed, and driver pause/resume.
 // The same rules as supabase/tests/trip_pause_test.sql.
 beforeEach(() => {
-  const seed = buildSeed(new Date())
+  const seed = buildTestData(new Date())
   seed.positions = []
   for (const offer of seed.offers) offer.expiresAt = new Date(Date.now() - 1000).toISOString()
   __resetMockStore(seed)

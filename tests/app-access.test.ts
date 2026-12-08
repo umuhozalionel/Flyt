@@ -5,7 +5,7 @@ import { appAccess, appOfPath, appsOf, CUSTOMER_KEY, DRIVER_KEY, nextAfterSignIn
 import { __resetMockStore, mockSource as api } from "@/lib/data/mock"
 import type { MyAccounts } from "@/lib/data/types"
 import { LOCAL_TEST_PASSWORD } from "@/lib/local-accounts"
-import { buildSeed } from "@/lib/mock-data"
+import { buildTestData } from "./fixtures/test-data"
 
 // Step 6b: sign-in is needed to open any app; wrong kind of account gets "no access" (never a loop); `next` brings
 // a person back only into the app they signed in to.
@@ -19,7 +19,7 @@ const localStorageStub = {
 beforeEach(() => {
   store.clear()
   ;(globalThis as { localStorage?: unknown }).localStorage = localStorageStub
-  __resetMockStore(buildSeed(new Date()))
+  __resetMockStore(buildTestData(new Date()))
 })
 afterEach(() => {
   delete (globalThis as { localStorage?: unknown }).localStorage
