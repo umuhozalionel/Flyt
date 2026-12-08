@@ -9,10 +9,10 @@ import type { Driver } from "@/lib/types"
 import { useT } from "@/lib/i18n"
 import { useLive } from "@/lib/use-live"
 import { writeStored } from "@/lib/use-stored"
+import { DRIVER_KEY, nextAfterSignIn } from "@/lib/app-access"
 import { AuthLink, AuthPage, CheckEmail, ConsentBox, EmailField, PasswordField, SignInForm, useAuthAction } from "./auth-parts"
 
-/** Where the driver app keeps who is signed in on this device. */
-export const DRIVER_KEY = "flyt-driver-id"
+export { DRIVER_KEY }
 
 function useSignedIn() {
   const router = useRouter()
@@ -20,7 +20,8 @@ function useSignedIn() {
   return (driver: Driver, toast: (message: string) => void) => {
     writeStored(DRIVER_KEY, driver.id)
     toast(t("auth.welcome"))
-    router.replace("/driver")
+    // Back to where they were when the session ended (only inside the driver app).
+    router.replace(nextAfterSignIn("driver", new URLSearchParams(window.location.search).get("next")))
   }
 }
 

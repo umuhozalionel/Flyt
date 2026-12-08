@@ -8,10 +8,10 @@ import * as api from "@/lib/api"
 import type { Rider } from "@/lib/types"
 import { useLanguage, useT } from "@/lib/i18n"
 import { writeStored } from "@/lib/use-stored"
-import { AuthLink, AuthPage, CheckEmail, ConsentBox, EmailField, PasswordField, SignInForm, safeNext, useAuthAction } from "./auth-parts"
+import { CUSTOMER_KEY, nextAfterSignIn } from "@/lib/app-access"
+import { AuthLink, AuthPage, CheckEmail, ConsentBox, EmailField, PasswordField, SignInForm, useAuthAction } from "./auth-parts"
 
-/** Where the customer app keeps who is signed in on this device. */
-export const CUSTOMER_KEY = "flyt-rider-id"
+export { CUSTOMER_KEY }
 
 function useSignedIn() {
   const router = useRouter()
@@ -22,7 +22,7 @@ function useSignedIn() {
     writeStored(CUSTOMER_KEY, rider.id)
     setLanguage(rider.language)
     toast(t("auth.welcome"))
-    router.replace(safeNext(params.get("next"), "/rider"))
+    router.replace(nextAfterSignIn("customer", params.get("next")))
   }
 }
 
@@ -33,11 +33,10 @@ export function CustomerSignIn() {
   const params = useSearchParams()
   const signedIn = useSignedIn()
   const next = params.get("next")
-  const booking = !!next?.includes("resume=book")
   return (
     <AuthPage
       title={t("auth.customer.signInTitle")}
-      detail={t(booking ? "auth.customer.toBook" : "auth.customer.signInDetail")}
+      detail={t("auth.customer.signInDetail")}
       footer={
         <>
           <AuthLink text={t("auth.customer.noAccount")} href={withNext("/rider/sign-up", next)} label={t("auth.customer.createLink")} />

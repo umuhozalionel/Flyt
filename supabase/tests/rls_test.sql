@@ -102,12 +102,13 @@ select pg_temp.act_as('admin-1');
 select ok(app.can_read_document_file('driver-3/driving_licence/scan.pdf'), 'platform admin can open document files');
 select pg_temp.as_runner();
 select is((select public from storage.buckets where id = 'documents'), false, 'the documents bucket is private');
--- ── Map first: what a signed-out visitor (anon) can see ──
+-- ── Step 6b: a signed-out visitor (anon) sees nothing of the app; a signed-in customer sees the map ──
 select set_config('role', 'anon', true);
-select lives_ok($$select * from public.free_cars()$$, 'anon can list free cars');
-select ok((select count(*) from public.free_cars()) > 0, 'there are free cars on the map');
-select ok(not exists (select 1 from jsonb_array_elements(public.quote_firms()) firm where firm ? 'tin' or firm ? 'momo_merchant_code' or firm ? 'airtel_merchant_code'), 'quote_firms leaves out TIN and merchant codes');
+select throws_ok($$select * from public.free_cars()$$, '42501', null, 'signed out: free cars are refused');
 select throws_ok($$select count(*) from public.firms$$, '42501', null, 'anon still cannot read the firms table');
+select pg_temp.act_as('rider-1');
+select ok((select count(*) from public.free_cars()) > 0, 'a signed-in customer sees free cars on the map');
+select ok(not exists (select 1 from jsonb_array_elements(public.quote_firms()) firm where firm ? 'tin' or firm ? 'momo_merchant_code' or firm ? 'airtel_merchant_code'), 'quote_firms leaves out TIN and merchant codes');
 select pg_temp.as_runner();
 select is((select count(*)::int from public.free_cars()), (select count(*)::int from drivers d join cars c on c.id = d.car_id and c.availability = 'available' join firms f on f.id = d.firm_id and f.status = 'active' where d.approval = 'approved' and d.status = 'online'), 'free cars are exactly the approved, online drivers with a free car in an active firm');
 -- ── Phase 12: every table is locked, and a signed-out visitor reads no personal data ──
@@ -124,7 +125,7 @@ set local role anon;
 select is(pg_temp.anon_rows('driver_positions') + pg_temp.anon_rows('trip_route_points'), 0, 'signed out: no driver positions or route points');
 select is(pg_temp.anon_rows('riders') + pg_temp.anon_rows('drivers') + pg_temp.anon_rows('trips') + pg_temp.anon_rows('admins'), 0, 'signed out: no riders, drivers, trips or admins');
 select is(pg_temp.anon_rows('audit_log') + pg_temp.anon_rows('notifications') + pg_temp.anon_rows('chat_messages') + pg_temp.anon_rows('tips') + pg_temp.anon_rows('documents') + pg_temp.anon_rows('incidents'), 0, 'signed out: no audit log, notifications, chat, tips, documents or incidents');
-select throws_ok($$select report_position(-1.95, 30.06)$$, 'P0001', 'Sign in first', 'signed out: cannot send a GPS position');
+select throws_ok($$select report_position(-1.95, 30.06)$$, '42501', null, 'signed out: cannot send a GPS position (refused before the function runs)');
 reset role;
 select * from finish();
 rollback;

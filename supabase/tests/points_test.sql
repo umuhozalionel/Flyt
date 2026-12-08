@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(25);
 
 create function pg_temp.act_as(person text) returns void language plpgsql as $$
 begin
@@ -51,12 +51,14 @@ select pg_temp.as_runner();
 select throws_ok($$update trips set pickup_lat = -1.6792, pickup_lng = 29.2228 where id = current_setting('test.trip')$$, '23514', null, 'the table itself refuses a point outside Rwanda');
 select throws_ok($$update trips set pickup_lng = null where id = current_setting('test.trip')$$, '23514', null, 'a point needs both lat and lng');
 
--- ── Before sign-in: road factor, quotes and pickup times ──
+-- ── Step 6b: road factor, quotes and pickup times need a signed-in person ──
 set local role anon;
-select is(public.road_factor(), 1.3::numeric, 'the road factor is readable before sign-in, for price previews');
-select is((public.quote_trip_at('private', -1.953, 30.092, -1.92, 30.07)->>'pickupPlace'), 'kimihurura', 'a quote between points works before sign-in');
-select is(public.pickup_etas_at(-1.6792, 29.2228, array['private']::trip_type[]), '{}'::jsonb, 'no pickup times outside Rwanda');
+select throws_ok($$select public.road_factor()$$, '42501', null, 'signed out: the road factor is refused');
 reset role;
+select pg_temp.act_as('rider-20');
+select is(public.road_factor(), 1.3::numeric, 'a signed-in customer reads the road factor, for price previews');
+select is((public.quote_trip_at('private', -1.953, 30.092, -1.92, 30.07)->>'pickupPlace'), 'kimihurura', 'a quote between points works for a signed-in customer');
+select is(public.pickup_etas_at(-1.6792, 29.2228, array['private']::trip_type[]), '{}'::jsonb, 'no pickup times outside Rwanda');
 
 -- ── Drivers measure from the real pickup ──
 select pg_temp.as_runner();

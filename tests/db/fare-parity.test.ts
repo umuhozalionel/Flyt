@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js"
-import { describe, expect, test } from "vitest"
+import { beforeAll, describe, expect, test } from "vitest"
 import { buildSeed } from "@/lib/mock-data"
+import { LOCAL_TEST_PASSWORD } from "@/lib/local-accounts"
 import { placeDistances, placeIds } from "@/lib/places"
 import { distanceFare, fareSplit, quoteFare, quoteFareAt, sharedSeatFare } from "@/lib/pricing"
 import type { LngLat } from "@/lib/map"
@@ -12,6 +13,12 @@ import type { PlaceId, TripType } from "@/lib/types"
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321"
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? ""
 const db = createClient(url, key, { auth: { persistSession: false } })
+// Step 6b: the fare functions answer signed-in people only, so the test signs in as a seeded customer.
+beforeAll(async () => {
+  if (!key) return
+  const { error } = await db.auth.signInWithPassword({ email: "rider-1@flyt.test", password: LOCAL_TEST_PASSWORD })
+  if (error) throw new Error(`sign-in: ${error.message}`)
+})
 const seed = buildSeed()
 const plans = seed.pricing.plans
 

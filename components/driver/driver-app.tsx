@@ -11,6 +11,7 @@ import { NotificationBell } from "@/components/shared/notification-center"
 import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
+import { DRIVER_KEY } from "@/lib/app-access"
 import { secondsUntil } from "@/lib/auto-offer"
 import { driverEarnings } from "@/lib/driver"
 import { featureFlags } from "@/lib/config"
@@ -33,7 +34,6 @@ import { DriverTripScreen } from "./trip-screen"
 import { DriverTripsScreen } from "./trips-screen"
 
 type Tab = "home" | "trips" | "earnings" | "documents" | "profile"
-const DRIVER_KEY = "flyt-driver-id"
 const liveStatuses = ["driver_arriving", "driver_arrived", "in_progress"]
 
 function errorText(error: unknown, fallback: string) {

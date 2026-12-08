@@ -38,7 +38,6 @@ export function BookScreen(props: {
   offline: boolean
   busy: boolean
   /** Not signed in yet: booking asks for the phone number first. */
-  signedOut?: boolean
   onConfirm: () => void
 }) {
   const t = useT()
@@ -159,7 +158,7 @@ export function BookScreen(props: {
         <Button onClick={props.onConfirm} disabled={busy || props.offline || !selected || "error" in selected} className="min-h-14 w-full rounded-2xl text-base">
           {busy ? t("rider.book.finding") : selected && !("error" in selected) ? t("rider.book.confirm", { fare: formatMoney(selected.fare) }) : t("rider.book.confirmPlain")}
         </Button>
-        <p className="mt-2 text-center text-xs text-muted-foreground">{props.signedOut ? t("rider.book.signInNote") : t("rider.book.payDirect")}</p>
+        <p className="mt-2 text-center text-xs text-muted-foreground">{t("rider.book.payDirect")}</p>
       </div>
     </div>
   )

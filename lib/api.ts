@@ -7,7 +7,7 @@ import type { DataSource } from "./data/types"
 // NEXT_PUBLIC_DATA_SOURCE (mock by default). Screens never import mock data or Supabase directly.
 const source: DataSource = dataSource === "supabase" ? supabaseSource : mockSource
 
-export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, AuthPortal, CustomerSignUpInput, DriverSignUpInput, SignUpResult, StaffSignIn, SignupFirm, PasswordCodeInput, SignInEvent, SignInEventType, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData } from "./data/types"
+export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, BookingInput, SignInCodeResult, DocumentExpiries, DocumentReviewInput, DriverJob, FareCorrectionInput, FirmRates, InvoiceRun, NewAdminInput, NewCarInput, NewCompanyInput, NewDriverInput, NewFirmInput, NewStaffInput, QuoteInput, RideQuote, RiderProfileUpdate, Topic, TripAssignment, InviteAdminInput, AdminUpdate, AdminSession, AuthPortal, CustomerSignUpInput, DriverSignUpInput, SignUpResult, StaffSignIn, SignupFirm, PasswordCodeInput, SignInEvent, SignInEventType, MfaEnrolment, FirmUpdate, DriverUpdate, CarUpdate, CompanyUpdate, CommuteRouteInput, PlaceInput, PlaceData, MyAccounts } from "./data/types"
 
 export const subscribe: DataSource["subscribe"] = (topics, callback) => source.subscribe(topics, callback)
 
@@ -54,6 +54,7 @@ export const signUpDriver: DataSource["signUpDriver"] = (input) => source.signUp
 export const signInDriverByEmail: DataSource["signInDriverByEmail"] = (email, password) => source.signInDriverByEmail(email, password)
 export const signInStaff: DataSource["signInStaff"] = (email, password) => source.signInStaff(email, password)
 export const getStaffSignIn = () => source.getStaffSignIn()
+export const getMyAccounts = (app: "customer" | "driver" | "ops" | "company") => source.getMyAccounts(app)
 export const requestPasswordCode: DataSource["requestPasswordCode"] = (email, portal) => source.requestPasswordCode(email, portal)
 export const setPasswordWithCode: DataSource["setPasswordWithCode"] = (input) => source.setPasswordWithCode(input)
 export const getSignupFirms = async () => (await source.getSignupFirms()).filter(notSoleFirm)

@@ -175,6 +175,8 @@ export interface DriverSignUpInput extends CustomerSignUpInput { firmId: string 
 export type SignUpResult<T> = { status: "signed_in"; account: T } | { status: "check_email" }
 /** The signed-in person's staff roles in each portal, and whether the authenticator step is still needed. */
 export interface StaffSignIn { ops: AdminUser[]; company: AdminUser[]; needsMfa: boolean }
+/** Step 6b: who is signed in on this device, and which accounts they have (customer, driver, staff roles). */
+export interface MyAccounts { signedIn: boolean; customerId?: string; driverId?: string; staff: StaffSignIn }
 export interface SignupFirm { id: string; name: string; type: FirmType }
 export interface PasswordCodeInput { email: string; code: string; password: string; portal: AuthPortal }
 export type SignInEventType = "sign_in" | "failed_sign_in" | "reset_requested" | "password_reset" | "sign_out"
@@ -225,6 +227,12 @@ export interface DataSource {
   signInStaff(email: string, password: string): Promise<StaffSignIn>
   /** The current session's staff roles (after the authenticator step, or when a staff page opens). */
   getStaffSignIn(): Promise<StaffSignIn>
+  /**
+   * Step 6b: the signed-in person's accounts, for the app gate. Supabase: one session per browser. Local data keeps
+   * one sign-in per app on this device (so one browser can play customer, driver and Ops side by side); `app` says
+   * which app is asking.
+   */
+  getMyAccounts(app: "customer" | "driver" | "ops" | "company"): Promise<MyAccounts>
   /** "First time or forgot password": a 6-digit code by email. */
   requestPasswordCode(email: string, portal: AuthPortal): Promise<SignInCodeResult>
   /** Checks the code, sets the new password and links the account (staff invite, firm-made driver). */

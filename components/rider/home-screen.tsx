@@ -54,7 +54,6 @@ export function HomeScreen(props: {
           <ArrowRight className="size-5" />
         </button>
       )}
-      {!rider && <p className="px-5 pt-4 text-sm text-muted-foreground">{t("rider.home.signedOutNote")}</p>}
       {rider && (
       <>
       <section className="px-5 pt-6">

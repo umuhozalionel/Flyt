@@ -1,8 +1,6 @@
 // English strings for Phase 6C (map first, sheets, location, install, offline). Merged into en.ts.
 const polish = {
   "rider.home.whereGoing": "Where to?",
-  "rider.home.signedOutNote": "See cars near you and the fixed price first. You sign in with your phone only when you book.",
-  "rider.book.signInNote": "Next you sign in with your phone, then you confirm.",
   "rider.sheet.home": "Where to?",
   "rider.sheet.book": "Book a ride",
   "rider.sheet.finding": "Finding your driver",

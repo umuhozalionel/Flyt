@@ -10,6 +10,7 @@ import { normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
 import { autoOfferApplies, countdownText, pickAutoDriver, seenRecently } from "../auto-offer"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
+import { CUSTOMER_KEY, DRIVER_KEY } from "../app-access"
 import { addSignInData, newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
 import { FareError, fareSplit, firmsOffering, quoteFare, quoteFareAt } from "../pricing"
 import { inRwanda } from "../rwanda-border"
@@ -639,6 +640,23 @@ export const mockSource: DataSource = {
     const me = store().admins.find((admin) => admin.id === sessionAdmin() && admin.active !== false)
     const account = me?.email ? accountFor(me.email.toLowerCase()) : undefined
     return staffSplit(account ? staffRowsFor(account) : me ? [me] : [])
+  },
+  async getMyAccounts(app) {
+    // Local data keeps one sign-in per app in this browser, so customer, driver and Ops can run side by side
+    // (the data itself lives in this browser). Each app counts as signed in only with its own sign-in.
+    const s = store()
+    const stored = (key: string) => {
+      try {
+        return localStorage.getItem(key) ?? ""
+      } catch {
+        return ""
+      }
+    }
+    const customerId = s.riders.find((rider) => rider.id === stored(CUSTOMER_KEY))?.id
+    const driverId = s.drivers.find((driver) => driver.id === stored(DRIVER_KEY))?.id
+    const staff = await this.getStaffSignIn()
+    const signedIn = app === "customer" ? !!customerId : app === "driver" ? !!driverId : staff.ops.length + staff.company.length > 0
+    return { signedIn, customerId, driverId, staff }
   },
   async requestPasswordCode(email, portal) {
     await delay(200)

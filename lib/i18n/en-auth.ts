@@ -36,7 +36,6 @@ const auth = {
 
   "auth.customer.signInTitle": "Sign in to Flyt",
   "auth.customer.signInDetail": "Book rides and see your trips.",
-  "auth.customer.toBook": "Sign in or create your account to book. Your ride choice is kept.",
   "auth.customer.noAccount": "New to Flyt?",
   "auth.customer.createLink": "Create an account",
   "auth.customer.signUpTitle": "Create your Flyt account",
@@ -89,6 +88,9 @@ const auth = {
   "ops.firmType.flyt_direct": "Flyt Ltd (sole drivers)",
   "driver.email": "Sign-in email",
   "driver.emailHint": "The driver signs in with this email. They set their password with a code.",
+  "auth.app.customer": "Customer app",
+  "auth.app.driver": "Driver app",
+  "app.noAccess.detail": "This account can't open this app. Open one you do have, or sign out to use another account.",
 } as const
 
 export default auth

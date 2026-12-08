@@ -268,9 +268,6 @@ export const supabaseSource: DataSource = {
 
   // ── Reads (RLS decides what each person gets) ──
   async getFirms() {
-    // Signed out (map first, before booking): only what the fare preview needs, from public.quote_firms.
-    const { data } = await db().auth.getSession()
-    if (!data.session) return camelAll<Firm>(await rpc<Row[]>("quote_firms"))
     return select<Firm>("firms")
   },
   getCompanies: () => select<Company>("companies"),
@@ -419,6 +416,14 @@ export const supabaseSource: DataSource = {
     const { data } = await db().auth.getSession()
     if (!data.session) return { ops: [], company: [], needsMfa: false }
     return staffRoles()
+  },
+  async getMyAccounts() {
+    // One session per browser: the same answer for every app. No session = signed out (no network needed).
+    const { data } = await db().auth.getSession()
+    const uid = data.session?.user.id
+    if (!uid) return { signedIn: false, staff: { ops: [], company: [], needsMfa: false } }
+    const [riders, drivers, staff] = await Promise.all([select<Rider>("riders", { auth_user_id: uid }), select<Driver>("drivers", { auth_user_id: uid }), staffRoles()])
+    return { signedIn: true, customerId: riders[0]?.id, driverId: drivers[0]?.id, staff }
   },
   async requestPasswordCode(email, portal) {
     const address = cleanEmail(email)
