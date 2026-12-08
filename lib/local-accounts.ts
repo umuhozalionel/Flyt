@@ -23,7 +23,11 @@ export interface LocalAccount {
 /** A 6-digit code "sent" by email. Local data sends nothing: the code is shown in the sign-in message instead. */
 export interface LocalCode { email: string; code: string; at: string; used?: boolean }
 
+/** Step 11: failed tries per login (phone or email). 5 in 15 minutes lock it for 15 minutes. */
+export interface SignInLock { failures: number; firstAt: string; lockedUntil?: string }
+
 export interface SignInData {
+  signInLocks?: Record<string, SignInLock>
   accounts?: LocalAccount[]
   codes?: LocalCode[]
   signInHistory?: SignInEvent[]
@@ -87,7 +91,7 @@ export function addSignInData<T extends Seedable>(db: T, today: string, at: stri
   }
   if (!db.drivers.some((driver) => driver.id === "driver-13")) {
     db.drivers.push({
-      id: "driver-13", firmId: "flyt-ltd", name: "Innocent Habineza", phone: "+250 788 330 122", email: testEmail("driver-13"), rating: 5, status: "offline", approval: "pending", zone: "gisozi", carId: "car-13",
+      id: "driver-13", firmId: "flyt-ltd", name: "Innocent Habineza", phone: "+250788330122", email: testEmail("driver-13"), rating: 5, status: "offline", approval: "pending", zone: "gisozi", carId: "car-13",
       // Every document on file except the car owner's written permission.
       documents: [...buildDocuments("driver-13", "driver", { driving_licence: inYear(36), national_id: today, criminal_record: inYear(12), professional_certificate: inYear(24) }), { id: "driver-13-owner_permission", type: "owner_permission", review: "missing" }],
     })

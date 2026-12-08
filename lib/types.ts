@@ -71,6 +71,9 @@ export interface Rider {
   id: string
   name: string
   phone: string
+  /** Step 11: proven by SMS code (later, behind phoneVerification). Starts false; back to false when the phone changes. */
+  phoneVerified?: boolean
+  phoneVerifiedAt?: string
   language: Language
   /** Sign-in email (Step 3b). Older accounts may have none. */
   email?: string
@@ -176,6 +179,9 @@ export interface Driver {
   firmId: string
   name: string
   phone: string
+  /** Step 11: see Rider.phoneVerified. */
+  phoneVerified?: boolean
+  phoneVerifiedAt?: string
   /** Sign-in email. A firm can record it so the driver can sign in; the driver sets their password with an email code. */
   email?: string
   rating: number
@@ -319,6 +325,9 @@ export interface AdminUser {
   name: string
   /** Older team rows were added by phone; new ones are invited by email. */
   phone?: string
+  /** Step 11: see Rider.phoneVerified. */
+  phoneVerified?: boolean
+  phoneVerifiedAt?: string
   /** Team members sign in with a code sent to this email. */
   email?: string
   role: AdminRole

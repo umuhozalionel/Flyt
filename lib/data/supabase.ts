@@ -1,7 +1,7 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js"
 import { isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
 import type { Database } from "../database.types"
-import { normalizePhone } from "../format"
+import { isEmailLogin, normalizePhone } from "../format"
 import { defaultSettings } from "../additions"
 import type {
   ArchiveKind,
@@ -214,7 +214,7 @@ function checkPassword(password: string) {
 }
 /** Supabase Auth messages, in Flyt's plain words. */
 function authMessage(message: string) {
-  if (/invalid login credentials/i.test(message)) return "Wrong email or password"
+  if (/invalid login credentials/i.test(message)) return WRONG_LOGIN
   if (/email not confirmed/i.test(message)) return "Confirm your email first: open the email we sent you, then sign in"
   if (/already registered|already been registered|already exists/i.test(message)) return "An account with this email already exists. Sign in instead"
   if (/password should be|password is too short|weak password/i.test(message)) return "Use at least 8 characters for your password"
@@ -223,14 +223,46 @@ function authMessage(message: string) {
   if (/signups not allowed/i.test(message)) return "No account with this email. Sign up first"
   return message
 }
+const WRONG_LOGIN = "Wrong phone number, email or password"
+/** Step 11: a phone number (any common form) or an email, checked before anything is sent. */
+function cleanLogin(login: string) {
+  const text = (login ?? "").trim()
+  if (!text) throw new Error("Enter your phone number or email")
+  if (isEmailLogin(text)) return cleanEmail(text)
+  const phone = normalizePhone(text)
+  if (!phone) throw new Error("Enter a valid Rwandan mobile number or an email")
+  return phone
+}
+/** The account-code function (server side): finds the email of a phone number and sends or checks the code. */
+async function accountCode<T>(body: Record<string, unknown>): Promise<T> {
+  const response = await fetch(`${supabaseUrl}/functions/v1/account-code`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: supabaseAnonKey },
+    body: JSON.stringify({ ...body, agent: typeof navigator === "undefined" ? undefined : navigator.userAgent.slice(0, 300) }),
+  }).catch(() => undefined)
+  if (!response) throw new Error("Can't reach Flyt. Check your connection and try again")
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string }
+  if (!response.ok || data.error) throw new Error(data.error || "Something went wrong. Try again in a minute")
+  return data
+}
 /** Sign-in history (Postgres limits and cleans it). Never blocks signing in. */
 async function logAuth(event: SignInEventType, email: string, portal: AuthPortal) {
   const agent = typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300)
   await rpc("log_auth_event", { p_event: event, p_email: email, p_portal: portal, p_agent: agent }).catch(() => undefined)
 }
-async function passwordSignIn(email: string, password: string, portal: AuthPortal) {
-  const address = cleanEmail(email)
+/**
+ * Step 11: Postgres checks the phone or email and the password first (sign_in_check): it counts wrong tries (5, then a
+ * 15-minute wait) and logs them. A phone number is matched to its account there, never in the browser; only the right
+ * password gets the login email back, to open the session.
+ */
+async function passwordSignIn(login: string, password: string, portal: AuthPortal) {
+  const key = cleanLogin(login)
   if (!password) throw new Error("Enter your password")
+  const agent = typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300)
+  const { data: found, error: checkError } = await db().rpc("sign_in_check", { p_login: key, p_password: password, p_portal: portal, p_agent: agent ?? undefined })
+  if (checkError) throw new Error(/too many tries/i.test(checkError.message) ? checkError.message : authMessage(checkError.message))
+  if (!found) throw new Error(WRONG_LOGIN)
+  const address = String(found)
   const { error } = await db().auth.signInWithPassword({ email: address, password })
   if (error) {
     await logAuth("failed_sign_in", address, portal)
@@ -438,20 +470,33 @@ export const supabaseSource: DataSource = {
     const [riders, drivers, staff] = await Promise.all([select<Rider>("riders", { auth_user_id: uid }), select<Driver>("drivers", { auth_user_id: uid }), staffRoles()])
     return { signedIn: true, customerId: riders[0]?.id, driverId: drivers[0]?.id, staff }
   },
-  async requestPasswordCode(email, portal) {
-    const address = cleanEmail(email)
+  async requestPasswordCode(login, portal) {
+    const key = cleanLogin(login)
+    // A phone number: the account-code function finds its email on the server and sends the code there.
+    if (!isEmailLogin(key)) {
+      await accountCode({ action: "send", login: key, portal })
+      return { sent: true, note: isLocalSupabase ? "Local Supabase: the code is in the local inbox at http://127.0.0.1:54324" : undefined }
+    }
+    const address = key
     // Staff and firm-made drivers may have no login yet: the code makes one. Customers sign up instead.
     const { error } = await db().auth.signInWithOtp({ email: address, options: { shouldCreateUser: portal !== "customer" } })
     if (error) throw new Error(authMessage(error.message))
     await logAuth("reset_requested", address, portal)
     return { sent: true, note: isLocalSupabase ? "Local Supabase: the code is in the local inbox at http://127.0.0.1:54324" : undefined }
   },
-  async setPasswordWithCode({ email, code, password, portal }) {
-    const address = cleanEmail(email)
+  async setPasswordWithCode({ login, code, password, portal }) {
+    const key = cleanLogin(login)
     if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from the email")
     checkPassword(password)
-    const { error } = await db().auth.verifyOtp({ email: address, token: code, type: "email" })
-    if (error) throw new Error(authMessage(error.message))
+    if (isEmailLogin(key)) {
+      const { error } = await db().auth.verifyOtp({ email: key, token: code, type: "email" })
+      if (error) throw new Error(authMessage(error.message))
+    } else {
+      const session = await accountCode<{ access_token: string; refresh_token: string }>({ action: "verify", login: key, code, portal })
+      const { error } = await db().auth.setSession(session)
+      if (error) throw new Error(authMessage(error.message))
+    }
+    const address = (await db().auth.getUser()).data.user?.email ?? key
     const { error: passwordError } = await db().auth.updateUser({ password })
     if (passwordError && !/same.*password|different from the old/i.test(passwordError.message)) throw new Error(authMessage(passwordError.message))
     // The email is proven in this session: link a staff invite or a driver a firm added.
@@ -562,8 +607,19 @@ export const supabaseSource: DataSource = {
   addAdmin: (input) => write(["admins"], async () => one<AdminUser>(await rpc("add_admin", { p_name: input.name, p_phone: input.phone, p_role: input.role, p_firm: input.firmId ?? null, p_company: input.companyId ?? null }))),
   removeAdmin: (adminId) => write(["admins", "audit"], async () => void (await rpc("remove_admin", { p_admin: adminId }))),
   // ── Phase 9: team ──
-  inviteAdmin: (input) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("invite_admin", { p_name: input.name, p_email: input.email, p_role: input.role, p_firm: input.firmId ?? null, p_company: input.companyId ?? null }))),
-  updateAdmin: (adminId, update) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("update_admin", { p_admin: adminId, p_name: update.name, p_role: update.role, p_firm: update.firmId ?? null, p_company: update.companyId ?? null }))),
+  inviteAdmin: (input) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("invite_admin", { p_name: input.name, p_email: input.email, p_role: input.role, p_firm: input.firmId ?? null, p_company: input.companyId ?? null, p_phone: input.phone?.trim() || null }))),
+  updateAdmin: (adminId, update) =>
+    write(["admins", "audit"], async () => {
+      let row = one<AdminUser>(await rpc("update_admin", { p_admin: adminId, p_name: update.name, p_role: update.role, p_firm: update.firmId ?? null, p_company: update.companyId ?? null }))
+      // Step 11: a changed phone number (checked free, back to "not verified", audited).
+      if (update.phone !== undefined && (normalizePhone(update.phone) ?? update.phone.trim()) !== (row.phone ?? "")) row = one<AdminUser>(await rpc("set_admin_phone", { p_admin: adminId, p_phone: update.phone.trim() || null }))
+      return row
+    }),
+  changeMyPhone: (_app, _id, phone) =>
+    write(["riders", "drivers", "admins"], async () => {
+      if (!normalizePhone(phone)) throw new Error("Enter a valid Rwandan mobile number")
+      return String(await rpc("change_my_phone", { p_phone: phone }))
+    }),
   setAdminActive: (adminId, active) => write(["admins", "audit"], async () => one<AdminUser>(await rpc("set_admin_active", { p_admin: adminId, p_active: active }))),
 
   // ── Phase 9: admin email sign-in and the authenticator app ──

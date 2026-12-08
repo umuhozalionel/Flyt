@@ -1,5 +1,6 @@
 "use client"
 
+import { PhoneVerifiedBadge } from "@/components/shared/phone-change"
 import { ArrowLeft, Download, Pencil, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -117,6 +118,7 @@ export function RidersScreen() {
                   <ArchivedBadge at={rider.archivedAt} />
                   {rider.suspendedAt && <Badge variant="destructive">{t("admin.suspendedBadge")}</Badge>}
                   <span className="block text-xs text-muted-foreground">{formatPhone(rider.phone)}</span>
+                  {!rider.phoneVerified && <PhoneVerifiedBadge />}
                 </Td>
                 <Td>{companyName(rider.companyId) ?? "—"}</Td>
                 <Td className="text-right tabular-nums">{t("ops.riders.tripsDetail", { total: stats.trips.length, completed: stats.completed })}</Td>
@@ -212,7 +214,7 @@ function RiderDetail({ riderId, data, onBack }: { riderId: string; data: OpsData
         <Card title={t("ops.riders.profile")}>
           <Facts
             rows={[
-              [t("ops.riders.phone"), formatPhone(rider.phone)],
+              [t("ops.riders.phone"), <span key="ph" className="inline-flex flex-wrap items-center gap-2">{formatPhone(rider.phone)} <PhoneVerifiedBadge verified={rider.phoneVerified} at={rider.phoneVerifiedAt} /></span>],
               [t("ops.riders.company"), company ? <Link key="co" href={`/ops/companies?id=${company.id}`} className="hover:underline py-3 -my-3">{company.name}</Link> : t("ops.riders.noCompany")],
               [t("ops.riders.joined"), formatDay(rider.createdAt)],
               [t("ops.riders.trips"), t("ops.riders.tripsDetail", { total: stats.trips.length, completed: stats.completed })],

@@ -1,5 +1,6 @@
 "use client"
 
+import { PhoneVerifiedBadge } from "@/components/shared/phone-change"
 import { ArrowLeft, Ban, Download, Pencil, Plus, Search, Star } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -171,6 +172,7 @@ export function DriversScreen() {
                 </Link>{" "}
                 <ArchivedBadge at={driver.archivedAt} />
                 <span className="block text-xs text-muted-foreground">{formatPhone(driver.phone)}</span>
+                {!driver.phoneVerified && <PhoneVerifiedBadge />}
               </Td>
               <Td>{data.allFirms.find((firm) => firm.id === driver.firmId)?.name}</Td>
               <Td>{data.cars.find((car) => car.id === driver.carId)?.plate ?? "—"}</Td>
@@ -307,7 +309,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
         <Card title={t("ops.drivers.profile")} action={<ApprovalBadge approval={driver.approval} />}>
           <Facts
             rows={[
-              [t("ops.drivers.phone"), formatPhone(driver.phone)],
+              [t("ops.drivers.phone"), <span key="ph" className="inline-flex flex-wrap items-center gap-2">{formatPhone(driver.phone)} <PhoneVerifiedBadge verified={driver.phoneVerified} at={driver.phoneVerifiedAt} /></span>],
               [t("driver.email"), driver.email ?? "—"],
               [t("ops.drivers.firm"), firm ? <Link key="f" href={`/ops/firms?id=${firm.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{firm.name}</Link> : "—"],
               [t("ops.drivers.car"), car ? <Link key="c" href={`/ops/cars?id=${car.id}`} className="text-foreground underline underline-offset-4 py-3 -my-3">{`${car.plate} · ${car.make} ${car.model}`}</Link> : "—"],

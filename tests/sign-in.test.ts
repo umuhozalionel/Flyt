@@ -12,7 +12,7 @@ const codeFrom = (note?: string) => note?.match(/\d{6}/)?.[0] ?? ""
 describe("customers", () => {
   test("every test customer signs in with <id>@flyt.test and the test password", async () => {
     expect((await api.signInCustomer("Rider-1@flyt.test", LOCAL_TEST_PASSWORD)).id).toBe("rider-1")
-    await expect(api.signInCustomer("rider-1@flyt.test", "wrong-password")).rejects.toThrow("Wrong email or password")
+    await expect(api.signInCustomer("rider-1@flyt.test", "wrong-password")).rejects.toThrow("Wrong phone number, email or password")
   })
   test("sign up: name, email, phone, password, consent; never put in a company", async () => {
     await expect(api.signUpCustomer({ name: "Ama", email: "ama@example.com", phone: "0788 555 111", password: "short", consent: true })).rejects.toThrow("at least 8")
@@ -21,7 +21,7 @@ describe("customers", () => {
     const made = await api.signUpCustomer({ name: "Ama", email: "Ama@Example.com", phone: "0788 555 111", password: "long enough", consent: true })
     expect(made.status).toBe("signed_in")
     if (made.status !== "signed_in") return
-    expect(made.account).toMatchObject({ name: "Ama", email: "ama@example.com", phone: "+250 788 555 111" })
+    expect(made.account).toMatchObject({ name: "Ama", email: "ama@example.com", phone: "+250788555111" })
     expect(made.account.companyId).toBeUndefined()
     expect((await api.signInCustomer("ama@example.com", "long enough")).id).toBe(made.account.id)
   })
@@ -31,10 +31,11 @@ describe("customers", () => {
     await expect(api.signUpCustomer({ name: "Y2", email: "y@example.com", phone: "0788 555 333", password: "other password", consent: true })).rejects.toThrow("already exists")
   })
   test("forgot password: a code, then a new password", async () => {
-    await expect(api.requestPasswordCode("nobody@example.com", "customer")).rejects.toThrow("No account")
+    // Step 11: the same answer whether or not there is an account (no code, nothing about the account).
+    expect(await api.requestPasswordCode("nobody@example.com", "customer")).toEqual({ sent: true })
     const sent = await api.requestPasswordCode("rider-2@flyt.test", "customer")
-    await expect(api.setPasswordWithCode({ email: "rider-2@flyt.test", code: "000000", password: "brand new pass", portal: "customer" })).rejects.toThrow("wrong or has expired")
-    await api.setPasswordWithCode({ email: "rider-2@flyt.test", code: codeFrom(sent.note), password: "brand new pass", portal: "customer" })
+    await expect(api.setPasswordWithCode({ login: "rider-2@flyt.test", code: "000000", password: "brand new pass", portal: "customer" })).rejects.toThrow("wrong or has expired")
+    await api.setPasswordWithCode({ login: "rider-2@flyt.test", code: codeFrom(sent.note), password: "brand new pass", portal: "customer" })
     await expect(api.signInCustomer("rider-2@flyt.test", LOCAL_TEST_PASSWORD)).rejects.toThrow()
     expect((await api.signInCustomer("rider-2@flyt.test", "brand new pass")).id).toBe("rider-2")
   })
@@ -57,7 +58,7 @@ describe("drivers", () => {
     const added = await api.addDriver({ firmId: "firm-1", name: "Eve", phone: "0788 777 003", email: "Eve@Example.com", zone: "remera", documents: {} })
     await expect(api.signUpDriver({ firmId: "firm-1", name: "Eve", email: "eve@example.com", phone: "0788 777 004", password: "long enough", consent: true })).rejects.toThrow("Your firm already added you")
     const sent = await api.requestPasswordCode("eve@example.com", "driver")
-    await api.setPasswordWithCode({ email: "eve@example.com", code: codeFrom(sent.note), password: "eve password", portal: "driver" })
+    await api.setPasswordWithCode({ login: "eve@example.com", code: codeFrom(sent.note), password: "eve password", portal: "driver" })
     expect((await api.signInDriverByEmail("eve@example.com", "eve password")).id).toBe(added.id)
     // Once linked, only the driver changes their sign-in email.
     await expect(api.updateDriver(added.id, { email: "other@example.com" })).rejects.toThrow("changes their own sign-in email")
@@ -83,8 +84,8 @@ describe("staff", () => {
     await api.signUpCustomer({ name: "Not Grace", email: "grace@example.com", phone: "0788 555 444", password: "attacker pw", consent: true })
     await expect(api.signInStaff("grace@example.com", "attacker pw")).rejects.toThrow("First time here")
     const sent = await api.requestPasswordCode("grace@example.com", "staff")
-    await api.setPasswordWithCode({ email: "grace@example.com", code: codeFrom(sent.note), password: "grace password", portal: "staff" })
-    await expect(api.signInStaff("grace@example.com", "attacker pw")).rejects.toThrow("Wrong email or password")
+    await api.setPasswordWithCode({ login: "grace@example.com", code: codeFrom(sent.note), password: "grace password", portal: "staff" })
+    await expect(api.signInStaff("grace@example.com", "attacker pw")).rejects.toThrow("Wrong phone number, email or password")
     expect((await api.signInStaff("grace@example.com", "grace password")).ops.map((admin) => admin.role)).toEqual(["firm_admin"])
   })
 })

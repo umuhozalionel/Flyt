@@ -4,6 +4,7 @@ import { HelpCircle, LogOut } from "lucide-react"
 import { ThemeToggle } from "@/components/shared/theme"
 import { Select } from "@/components/ui/input"
 import { SUPPORT_EMAIL } from "@/lib/config"
+import { PhoneChangeCard } from "@/components/shared/phone-change"
 import { formatPhone, initials } from "@/lib/format"
 import { languages, useLanguage, useT } from "@/lib/i18n"
 import type { Car, Driver, Firm, Language } from "@/lib/types"
@@ -23,7 +24,8 @@ export function DriverProfileScreen({ driver, car, firm, onSignOut, toast }: { d
           </span>
         </span>
       </div>
-      <section className="mt-5 rounded-2xl border bg-card p-4 text-sm">
+      <PhoneChangeCard app="driver" id={driver.id} phone={driver.phone} toast={toast} />
+      <section className="mt-3 rounded-2xl border bg-card p-4 text-sm">
         <h2 className="font-semibold">{t("driver.profile.firm")}</h2>
         <p className="mt-1">{firm?.name}</p>
         <p className="text-muted-foreground">{firm ? t("rider.trip.ruraLicence", { licence: firm.ruraLicenceNo }) : ""}</p>

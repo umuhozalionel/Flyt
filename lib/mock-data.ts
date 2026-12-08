@@ -110,7 +110,7 @@ export function seedPin(tripId: string) {
   return String(hash).padStart(4, "0")
 }
 
-export const SEED_VERSION = 8
+export const SEED_VERSION = 9
 /** Days since the pilot started when the seed is built. Weeks 1 to 4 use Baseline, weeks 5 to 8 use Test. */
 export const PILOT_DAY = 33
 export const TEST_PLAN_FROM_DAY = 28
@@ -142,10 +142,10 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
   ]
 
   const companies: Company[] = [
-    { id: "co-1", name: "Akagera Group", contactName: "Solange Mutesi", phone: "+250 788 600 101", staffCount: 86, status: "active", joinCode: "AKAGERA-24" },
-    { id: "co-2", name: "Kivu Health Network", contactName: "Olivier Ndayisaba", phone: "+250 788 600 102", staffCount: 42, status: "active", joinCode: "KIVU-18" },
-    { id: "co-3", name: "Imanzi Technologies", contactName: "Clarisse Umutoni", phone: "+250 788 600 103", staffCount: 28, status: "active", joinCode: "IMANZI-31" },
-    { id: "co-4", name: "Rwanda Creative House", contactName: "Fabrice Mugisha", phone: "+250 788 600 104", staffCount: 19, status: "active", joinCode: "CREATIVE-07" },
+    { id: "co-1", name: "Akagera Group", contactName: "Solange Mutesi", phone: "+250788600101", staffCount: 86, status: "active", joinCode: "AKAGERA-24" },
+    { id: "co-2", name: "Kivu Health Network", contactName: "Olivier Ndayisaba", phone: "+250788600102", staffCount: 42, status: "active", joinCode: "KIVU-18" },
+    { id: "co-3", name: "Imanzi Technologies", contactName: "Clarisse Umutoni", phone: "+250788600103", staffCount: 28, status: "active", joinCode: "IMANZI-31" },
+    { id: "co-4", name: "Rwanda Creative House", contactName: "Fabrice Mugisha", phone: "+250788600104", staffCount: 19, status: "active", joinCode: "CREATIVE-07" },
   ]
 
   const riderNames = [
@@ -160,7 +160,7 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
   const riders: Rider[] = riderNames.map((name, i) => ({
     id: `rider-${i + 1}`,
     name,
-    phone: `+250 788 410 ${String(301 + i)}`,
+    phone: `+250788410${String(301 + i)}`,
     language: "en",
     // Riders 1 to 12 are staff of the four client companies, three each.
     companyId: i < 12 ? `co-${Math.floor(i / 3) + 1}` : undefined,
@@ -168,7 +168,7 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
       { id: `sp-${i + 1}-home`, label: "Home", placeId: homes[i % homes.length] },
       { id: `sp-${i + 1}-work`, label: "Work", placeId: works[i % works.length] },
     ],
-    emergencyContacts: i === 0 ? [{ id: "ec-1", name: "Jean Mukamana", phone: "+250 788 410 900" }] : [],
+    emergencyContacts: i === 0 ? [{ id: "ec-1", name: "Jean Mukamana", phone: "+250788410900" }] : [],
     consentAt: kigaliAt(pilotStart, 9).toISOString(),
     createdAt: kigaliAt(pilotStart, 9).toISOString(),
   }))
@@ -213,7 +213,7 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
       id,
       firmId: i < 6 ? "firm-1" : "firm-2",
       name,
-      phone: `+250 788 330 ${String(110 + i)}`,
+      phone: `+250788330${String(110 + i)}`,
       rating: [4.9, 4.8, 4.7, 4.9, 4.6, 4.8, 4.8, 4.9, 4.7, 4.8, 4.6, 4.5][i],
       status: "offline",
       approval: i === 5 ? "pending" : i === 11 ? "suspended" : "approved",
@@ -413,7 +413,7 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
   riders[2].benefitId = "ben-1"
   const invites: CompanyInvite[] = [{ id: "invite-1", companyId: "co-1", email: "rider-20@flyt.test", benefitId: "ben-1", invitedBy: "admin-4", createdAt: now.toISOString() }]
   const dayAgo = new Date(now.getTime() - 86_400_000).toISOString()
-  companies.push({ id: "co-5", name: "Nyungwe Logistics", contactName: "Aimable Kalisa", phone: "+250 788 600 105", staffCount: 35, status: "applied", joinCode: "APP-0005", tin: "102345678", contactEmail: "co-5-contact@flyt.test", consentAt: dayAgo, appliedAt: dayAgo })
+  companies.push({ id: "co-5", name: "Nyungwe Logistics", contactName: "Aimable Kalisa", phone: "+250788600105", staffCount: 35, status: "applied", joinCode: "APP-0005", tin: "102345678", contactEmail: "co-5-contact@flyt.test", consentAt: dayAgo, appliedAt: dayAgo })
 
   const incidents: Incident[] = [
     { id: "INC-301", tripId: trips[7].id, type: "complaint", description: "Customer says the MoMo payment failed twice at drop-off.", status: "investigating", notes: ["Called the firm; checking the merchant account."], reportedBy: "rider", createdAt: trips[7].completedAt ?? trips[7].createdAt },
@@ -425,11 +425,11 @@ export function buildSeed(now: Date = new Date(), { driversOnline = true }: { dr
   for (const trip of trips) if (["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status)) trip.autoOfferEnded = "ops"
 
   const admins: AdminUser[] = [
-    { id: "admin-1", name: "Ange Uwimana", phone: "+250 788 200 001", email: "admin-1@flyt.test", role: "platform_admin", active: true },
-    { id: "admin-2", name: "Jean Paul Mugenzi", phone: "+250 788 200 002", email: "admin-2@flyt.test", role: "firm_admin", firmId: "firm-1", active: true },
-    { id: "admin-3", name: "Odette Nyiransabimana", phone: "+250 788 200 003", email: "admin-3@flyt.test", role: "firm_admin", firmId: "firm-2", active: true },
-    { id: "admin-4", name: "Solange Mutesi", phone: "+250 788 600 101", email: "admin-4@flyt.test", role: "company_admin", companyId: "co-1", active: true },
-    { id: "admin-5", name: "Olivier Ndayisaba", phone: "+250 788 600 102", email: "admin-5@flyt.test", role: "company_admin", companyId: "co-2", active: true },
+    { id: "admin-1", name: "Ange Uwimana", phone: "+250788200001", email: "admin-1@flyt.test", role: "platform_admin", active: true },
+    { id: "admin-2", name: "Jean Paul Mugenzi", phone: "+250788200002", email: "admin-2@flyt.test", role: "firm_admin", firmId: "firm-1", active: true },
+    { id: "admin-3", name: "Odette Nyiransabimana", phone: "+250788200003", email: "admin-3@flyt.test", role: "firm_admin", firmId: "firm-2", active: true },
+    { id: "admin-4", name: "Solange Mutesi", phone: "+250788600101", email: "admin-4@flyt.test", role: "company_admin", companyId: "co-1", active: true },
+    { id: "admin-5", name: "Olivier Ndayisaba", phone: "+250788600102", email: "admin-5@flyt.test", role: "company_admin", companyId: "co-2", active: true },
     // Flyt's owner: the first platform admin of a new cloud project (also added by migration 20261120000400).
     { id: "admin-owner", name: "Lionel Umuhoza", email: "Muhozalionel@gmail.com", role: "platform_admin", active: true },
   ]

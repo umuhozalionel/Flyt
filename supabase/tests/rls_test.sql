@@ -44,7 +44,7 @@ select pg_temp.act_as('driver-3');
 select is((select count(*)::int from riders), 0, 'rule c: a driver never reads the riders table');
 select is((select count(*)::int from trips), (select count(*)::int from trips where driver_id = 'driver-3'), 'driver sees only their own trips');
 select is((select count(*)::int from trip_pins), 0, 'driver cannot read trip PINs');
-select is((driver_job('FLT-2433') ->> 'phone'), '+250 788 410 316', 'rule c: rider phone shown while the trip is active');
+select is((driver_job('FLT-2433') ->> 'phone'), '+250788410316', 'rule c: rider phone shown while the trip is active');
 select is((driver_job('FLT-2433') ->> 'firstName'), 'Innocent', 'driver sees the rider''s first name');
 select is((driver_job((select id from trips where driver_id = 'driver-3' and status = 'completed' limit 1)) ->> 'phone'), null, 'rule c: no rider phone after the trip ends');
 select is(driver_job('FLT-2431'), null, 'driver gets nothing for another driver''s trip');

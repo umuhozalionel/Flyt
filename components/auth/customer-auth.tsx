@@ -44,7 +44,7 @@ export function CustomerSignIn() {
         </>
       }
     >
-      {(toast) => <SignInForm portal="customer" toast={toast} onSignIn={async (email, password) => signedIn(await api.signInCustomer(email, password), toast)} />}
+      {(toast) => <SignInForm portal="customer" toast={toast} onSignIn={async (login, password) => signedIn(await api.signInCustomer(login, password), toast)} />}
     </AuthPage>
   )
 }

@@ -202,7 +202,7 @@ describe("mock data source", () => {
     expect(await api.getTipDetails(booked.id)).toBeUndefined() // driver has not opted in
     await expect(api.setTipSettings(driver.id, { optIn: true })).rejects.toThrow("Add the MoMo number")
     await api.setTipSettings(driver.id, { optIn: true, momoNumber: "0788 330 112" })
-    expect(await api.getTipDetails(booked.id)).toMatchObject({ momoNumber: "+250 788 330 112", alreadyTipped: false })
+    expect(await api.getTipDetails(booked.id)).toMatchObject({ momoNumber: "+250788330112", alreadyTipped: false })
     await expect(api.recordTip(booked.id, 10_001)).rejects.toThrow("Rwf 10,000")
     expect((await api.recordTip(booked.id, 1000)).amount).toBe(1000)
     await expect(api.recordTip(booked.id, 500)).rejects.toThrow("already tipped")

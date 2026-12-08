@@ -9,7 +9,7 @@ import { keepSplit, splitFare } from "../benefits"
 import { departureFor } from "../commute"
 import { featureFlags } from "../config"
 import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
-import { normalizePhone } from "../format"
+import { isEmailLogin, normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
 import { autoOfferApplies, countdownText, pickAutoDriver, seenRecently } from "../auto-offer"
 import { PAUSE_ALERT_MINUTES, pauseAlertDue, totalPausedSeconds } from "../live-trip"
@@ -446,14 +446,83 @@ function logSignIn(event: SignInEventType, email: string, portal: AuthPortal) {
   s.signInHistory = history.slice(0, 500)
   commit(["audit"])
 }
-function checkPassword(email: string, password: string, portal: AuthPortal): LocalAccount {
-  const address = emailOf(email)
-  if (!password) throw new Error("Enter your password")
-  const account = accountFor(address)
-  if (!account || !passwordMatches(account, password)) {
-    logSignIn("failed_sign_in", address, portal)
-    throw new Error("Wrong email or password")
+// ── Step 11: phone number or email ──
+export const WRONG_LOGIN = "Wrong phone number, email or password"
+/** The login as typed, as a lock and history key: lower-case email, +2507XXXXXXXX phone, or the text itself. */
+export function loginKey(login: string) {
+  const text = (login ?? "").trim()
+  return isEmailLogin(text) ? text.toLowerCase() : (normalizePhone(text) ?? text.slice(0, 60))
+}
+/** The email of the login a customer, driver or team row belongs to (its sign-in account, or the email on the row). */
+function rowLogin(kind: "rider" | "driver" | "admin", row: { id: string; email?: string }) {
+  const linked = accounts().find((account) => (kind === "rider" ? account.riderId === row.id : kind === "driver" ? account.driverId === row.id : false))
+  return linked?.email ?? row.email?.trim().toLowerCase() ?? undefined
+}
+/** Every customer, driver and team row with this phone number. */
+function rowsWithPhone(phone: string) {
+  const s = store()
+  return [
+    ...s.riders.filter((row) => normalizePhone(row.phone) === phone).map((row) => ({ kind: "rider" as const, row })),
+    ...s.drivers.filter((row) => normalizePhone(row.phone) === phone).map((row) => ({ kind: "driver" as const, row })),
+    ...s.admins.filter((row) => !!row.phone && normalizePhone(row.phone) === phone).map((row) => ({ kind: "admin" as const, row })),
+  ]
+}
+/** One phone number, one login (same rule as Postgres app.account_phone). */
+function checkPhoneFree(phone: string, login: string | undefined, self?: { kind: "rider" | "driver" | "admin"; id: string }) {
+  const clash = rowsWithPhone(phone).some(({ kind, row }) => !(self && self.kind === kind && self.id === row.id) && (!login || rowLogin(kind, row) !== login))
+  if (clash) throw new Error("This phone number is already on another account. Use another number, or write to Flyt support.")
+}
+/** The sign-in account behind a phone number or an email (phones are matched here, as Postgres does on the server). */
+function accountForLogin(login: string) {
+  const key = loginKey(login)
+  if (isEmailLogin(key)) return accountFor(key)
+  if (!normalizePhone(key)) return undefined
+  for (const { kind, row } of rowsWithPhone(key)) {
+    const email = rowLogin(kind, row)
+    const account = email ? accountFor(email) : undefined
+    if (account) return account
   }
+  return undefined
+}
+/** The email a "First time or forgot password?" code goes to: the login's, or (no login yet) the email on the row. */
+function codeEmailFor(login: string) {
+  const key = loginKey(login)
+  if (isEmailLogin(key)) return EMAIL_RE.test(key) ? key : undefined
+  if (!normalizePhone(key)) return undefined
+  return accountForLogin(key)?.email ?? rowsWithPhone(key).map(({ row }) => row.email?.toLowerCase()).find(Boolean)
+}
+const locks = () => (store().signInLocks ??= {})
+/** Minutes still to wait after 5 wrong tries, or 0. */
+function lockWait(key: string) {
+  const until = locks()[key]?.lockedUntil
+  return until && Date.parse(until) > Date.now() ? Math.ceil((Date.parse(until) - Date.now()) / 60_000) : 0
+}
+const tooManyTries = (minutes: number) => new Error(`Too many tries. Wait ${minutes} minutes and try again`)
+/** One wrong try: 5 within 15 minutes lock the login for 15 minutes. Logged in the sign-in history. */
+function failedTry(key: string, portal: AuthPortal) {
+  logSignIn("failed_sign_in", key, portal)
+  const now = Date.now()
+  const lock = locks()[key]
+  const fresh = !lock || now - Date.parse(lock.firstAt) > 15 * 60_000 || (!!lock.lockedUntil && Date.parse(lock.lockedUntil) <= now)
+  const next = fresh ? { failures: 1, firstAt: nowIso() } : { ...lock, failures: lock.failures + 1 }
+  if (next.failures >= 5) {
+    locks()[key] = { failures: 0, firstAt: nowIso(), lockedUntil: new Date(now + 15 * 60_000).toISOString() }
+    logSignIn("sign_in_locked", key, portal)
+  } else locks()[key] = { failures: next.failures, firstAt: next.firstAt }
+  commit(["audit"])
+}
+function checkPassword(login: string, password: string, portal: AuthPortal): LocalAccount {
+  const key = loginKey(login)
+  if (!key) throw new Error("Enter your phone number or email")
+  if (!password) throw new Error("Enter your password")
+  const wait = lockWait(key)
+  if (wait) throw tooManyTries(wait)
+  const account = accountForLogin(key)
+  if (!account || !passwordMatches(account, password)) {
+    failedTry(key, portal)
+    throw new Error(WRONG_LOGIN)
+  }
+  delete locks()[key]
   return account
 }
 /** A new login, or (same email, right password) the existing one. */
@@ -633,6 +702,7 @@ export const mockSource: DataSource = {
     let rider = s.riders.find((item) => item.id === account.riderId)
     if (!rider) {
       if (s.riders.some((item) => normalizePhone(item.phone) === phone)) throw new Error("This phone number is already on another account. Use another number, or write to Flyt support.")
+      checkPhoneFree(phone, account.email)
       rider = { ...newRider(phone, input.name.trim()), email: account.email }
       s.riders.push(rider)
       account.riderId = rider.id
@@ -641,11 +711,11 @@ export const mockSource: DataSource = {
     commit(["riders"])
     return { status: "signed_in", account: clone(rider) }
   },
-  async signInCustomer(email, password) {
+  async signInCustomer(login, password) {
     await delay(300)
-    const account = checkPassword(email, password, "customer")
+    const account = checkPassword(login, password, "customer")
     const rider = store().riders.find((item) => item.id === account.riderId)
-    if (!rider) throw new Error("No customer account for this email yet. Sign up first.")
+    if (!rider) throw new Error("No customer account for this login yet. Sign up first.")
     logSignIn("sign_in", account.email, "customer")
     return clone(rider)
   },
@@ -662,6 +732,7 @@ export const mockSource: DataSource = {
     let driver = s.drivers.find((item) => item.id === account.driverId)
     if (!driver) {
       if (s.drivers.some((item) => normalizePhone(item.phone) === phone)) throw new Error("This phone number is already on another driver account. Ask your firm, or write to Flyt support.")
+      checkPhoneFree(phone, account.email)
       const id = `driver-${Date.now()}`
       const documents = buildDocuments(id, "driver", {})
       // Sole drivers also need the car owner's written permission.
@@ -674,21 +745,21 @@ export const mockSource: DataSource = {
     commit(["drivers"])
     return { status: "signed_in", account: clone(driver) }
   },
-  async signInDriverByEmail(email, password) {
+  async signInDriverByEmail(login, password) {
     await delay(300)
-    const account = checkPassword(email, password, "driver")
+    const account = checkPassword(login, password, "driver")
     const driver = driverFor(account)
     if (!driver) {
       if (store().drivers.some((item) => item.email?.toLowerCase() === account.email)) throw new Error('First time here? Choose "First time or forgot password" to get a code by email.')
-      throw new Error("No driver account for this email yet. Sign up as a driver first.")
+      throw new Error("No driver account for this login yet. Sign up as a driver first.")
     }
     logSignIn("sign_in", account.email, "driver")
     commit(["drivers"])
     return clone(driver)
   },
-  async signInStaff(email, password) {
+  async signInStaff(login, password) {
     await delay(300)
-    const account = checkPassword(email, password, "staff")
+    const account = checkPassword(login, password, "staff")
     const rows = staffRowsFor(account)
     if (!rows.length) {
       logSignIn("failed_sign_in", account.email, "staff")
@@ -721,26 +792,41 @@ export const mockSource: DataSource = {
     const signedIn = app === "customer" ? !!customerId : app === "driver" ? !!driverId : staff.ops.length + staff.company.length > 0
     return { signedIn, customerId, driverId, staff }
   },
-  async requestPasswordCode(email, portal) {
+  async requestPasswordCode(login, portal) {
     await delay(200)
-    const address = emailOf(email)
-    if (portal === "customer" && !accountFor(address)) throw new Error("No account with this email. Sign up first")
+    const key = loginKey(login)
+    if (!key) throw new Error("Enter your phone number or email")
+    if (isEmailLogin(key)) emailOf(key)
+    else if (!normalizePhone(key)) throw new Error("Enter a valid Rwandan mobile number or an email")
+    const wait = lockWait(key)
+    if (wait) throw tooManyTries(wait)
+    logSignIn("reset_requested", key, portal)
+    // The same answer whether or not there is an account (customers need one: they sign up instead).
+    const address = codeEmailFor(key)
+    if (!address || (portal === "customer" && !accountFor(address))) return { sent: true }
     const code = String(Math.floor(100000 + Math.random() * 900000))
     const s = store()
     s.codes = [{ email: address, code, at: nowIso() }, ...(s.codes ?? []).filter((item) => item.email !== address)].slice(0, 50)
-    logSignIn("reset_requested", address, portal)
-    // Local data sends no email: the code is shown here instead. With Supabase it goes by email.
+    commit(["audit"])
+    // Local data sends no email: the code is shown here instead. With Supabase it goes to the account's email.
     return { sent: true, note: `Local data: no email is sent. Your code is ${code}` }
   },
-  async setPasswordWithCode({ email, code, password, portal }) {
+  async setPasswordWithCode({ login, code, password, portal }) {
     await delay(300)
-    const address = emailOf(email)
+    const key = loginKey(login)
     if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from the email")
     checkLocalPassword(password)
+    const wait = lockWait(key)
+    if (wait) throw tooManyTries(wait)
+    const address = codeEmailFor(key) ?? ""
     const s = store()
     const sent = (s.codes ?? []).find((item) => item.email === address && !item.used)
-    if (!sent || sent.code !== code || Date.now() - Date.parse(sent.at) > 3_600_000) throw new Error("That code is wrong or has expired")
+    if (!sent || sent.code !== code || Date.now() - Date.parse(sent.at) > 3_600_000) {
+      failedTry(key, portal)
+      throw new Error("That code is wrong or has expired")
+    }
     sent.used = true
+    delete locks()[key]
     let account = accountFor(address)
     if (!account) {
       account = newAccount(address, password, nowIso())
@@ -755,6 +841,24 @@ export const mockSource: DataSource = {
     if (portal === "driver") driverFor(account)
     logSignIn("password_reset", address, portal)
     commit(["admins", "drivers", "riders"])
+  },
+  async changeMyPhone(app, id, phone) {
+    await delay()
+    const s = store()
+    const normal = normalizePhone(phone)
+    if (!normal) throw new Error("Enter a valid Rwandan mobile number")
+    const kind = app === "customer" ? "rider" : app === "driver" ? "driver" : "admin"
+    const me = kind === "rider" ? s.riders.find((row) => row.id === id) : kind === "driver" ? s.drivers.find((row) => row.id === id) : s.admins.find((row) => row.id === id)
+    if (!me) throw new Error("No account to change")
+    const login = rowLogin(kind, me)
+    checkPhoneFree(normal, login, { kind, id })
+    // Every account of this person (customer, driver, team) keeps the same number.
+    const mine = <T extends { id: string; email?: string; phone?: string }>(rows: T[], rowKind: "rider" | "driver" | "admin") =>
+      rows.filter((row) => (rowKind === kind && row.id === id) || (!!login && rowLogin(rowKind, row) === login))
+    for (const row of [...mine(s.riders, "rider"), ...mine(s.drivers, "driver"), ...mine(s.admins, "admin")])
+      if (normalizePhone(row.phone ?? "") !== normal) Object.assign(row, { phone: normal, phoneVerified: false, phoneVerifiedAt: undefined })
+    commit(["riders", "drivers", "admins", "audit"])
+    return normal
   },
   async getSignupFirms() {
     await delay()
@@ -1859,7 +1963,10 @@ export const mockSource: DataSource = {
     if (!EMAIL.test(email)) throw new Error("Enter a valid email address")
     checkAdminScope(input.role, input.firmId, input.companyId)
     if (s.admins.some((admin) => admin.email?.toLowerCase() === email && admin.role === input.role)) throw new Error("This person already has this role")
-    const admin: AdminUser = { id: `admin-${Date.now()}`, name, email, role: input.role, firmId: input.role === "firm_admin" ? input.firmId : undefined, companyId: input.role === "company_admin" ? input.companyId : undefined, active: true }
+    const phone = input.phone?.trim() ? normalizePhone(input.phone) : undefined
+    if (input.phone?.trim() && !phone) throw new Error("Enter a valid Rwandan mobile number")
+    if (phone) checkPhoneFree(phone, email)
+    const admin: AdminUser = { id: `admin-${Date.now()}`, name, email, ...(phone ? { phone, phoneVerified: false } : {}), role: input.role, firmId: input.role === "firm_admin" ? input.firmId : undefined, companyId: input.role === "company_admin" ? input.companyId : undefined, active: true }
     s.admins.push(admin)
     commit(["admins", "audit"])
     return clone(admin)
@@ -1878,6 +1985,15 @@ export const mockSource: DataSource = {
       if (s.admins.filter((item) => item.role === "platform_admin" && item.active !== false).length <= 1) throw new Error("Keep at least one active platform admin")
     }
     if (admin.email && s.admins.some((item) => item.id !== adminId && item.email?.toLowerCase() === admin.email?.toLowerCase() && item.role === update.role)) throw new Error("This person already has this role")
+    if (update.phone !== undefined) {
+      const phone = update.phone.trim() ? normalizePhone(update.phone) : undefined
+      if (update.phone.trim() && !phone) throw new Error("Enter a valid Rwandan mobile number")
+      if (phone && phone !== (admin.phone && normalizePhone(admin.phone))) {
+        checkPhoneFree(phone, admin.email?.toLowerCase(), { kind: "admin", id: adminId })
+        Object.assign(admin, { phone, phoneVerified: false, phoneVerifiedAt: undefined })
+      }
+      if (!phone && admin.phone) Object.assign(admin, { phone: undefined, phoneVerified: false, phoneVerifiedAt: undefined })
+    }
     Object.assign(admin, { name: update.name.trim(), role: update.role, firmId: update.role === "firm_admin" ? update.firmId : undefined, companyId: update.role === "company_admin" ? update.companyId : undefined })
     commit(["admins", "audit"])
     return clone(admin)
@@ -1955,6 +2071,7 @@ export const mockSource: DataSource = {
       phone = normalizePhone(update.phone) ?? undefined
       if (!phone) throw new Error("Enter a valid Rwandan mobile number")
       if (s.drivers.some((item) => item.id !== driverId && normalizePhone(item.phone) === phone)) throw new Error("A driver with this phone number already exists")
+      checkPhoneFree(phone, rowLogin("driver", driver), { kind: "driver", id: driverId })
     }
     const email = update.email !== undefined ? update.email.trim().toLowerCase() || undefined : driver.email
     if (update.email !== undefined) {
@@ -1970,7 +2087,7 @@ export const mockSource: DataSource = {
     }
     if ("carId" in update && driver.status === "on_trip" && (update.carId ?? undefined) !== driver.carId) throw new Error("Change the car after the current trip")
     if (update.name !== undefined) driver.name = update.name.trim()
-    if (phone) driver.phone = phone
+    if (phone && phone !== normalizePhone(driver.phone)) Object.assign(driver, { phone, phoneVerified: false, phoneVerifiedAt: undefined })
     driver.email = email
     if (update.zone !== undefined) driver.zone = update.zone
     if ("carId" in update) driver.carId = update.carId ?? undefined
@@ -2205,8 +2322,13 @@ export const mockSource: DataSource = {
     if (reason?.trim()) needReason(reason)
     const rider = findRider(riderId)
     if (!update.name.trim()) throw new Error("Enter a name")
+    const phone = normalizePhone(update.phone)
+    if (!phone) throw new Error("Enter a valid Rwandan mobile number")
+    if (phone !== normalizePhone(rider.phone)) {
+      checkPhoneFree(phone, rowLogin("rider", rider), { kind: "rider", id: riderId })
+      Object.assign(rider, { phone, phoneVerified: false, phoneVerifiedAt: undefined })
+    }
     rider.name = update.name.trim().slice(0, 120)
-    rider.phone = update.phone.trim()
     rider.language = update.language
     commit(["riders", "audit"])
     return clone(rider)
@@ -2739,9 +2861,9 @@ function auditSnapshot(): Record<string, Rows> {
   const documents = [...s.drivers.flatMap((driver) => driver.documents.map((doc) => ({ ...doc, owner: driver.id }))), ...s.cars.flatMap((car) => car.documents.map((doc) => ({ ...doc, owner: car.id })))]
   return {
     firms: byKey(s.firms, (row) => row.id),
-    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber", "email", "archivedAt"]),
+    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "phoneVerified", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber", "email", "archivedAt"]),
     cars: byKey(s.cars, (row) => row.id, ["firmId", "plate", "make", "model", "colour", "year", "seats", "power", "zone", "archivedAt"]),
-    riders: byKey(s.riders, (row) => row.id, ["name", "phone", "email", "language", "companyId", "archivedAt", "suspendedAt"]),
+    riders: byKey(s.riders, (row) => row.id, ["name", "phone", "phoneVerified", "email", "language", "companyId", "archivedAt", "suspendedAt"]),
     incidents: byKey(s.incidents, (row) => row.id, ["type", "status", "notes", "archivedAt"]),
     invoice_credits: byKey(s.invoiceCredits ?? [], (row) => row.id),
     pricing_changes: byKey(s.pricingChanges ?? [], (row) => row.id),

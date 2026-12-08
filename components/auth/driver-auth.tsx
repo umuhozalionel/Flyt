@@ -39,7 +39,7 @@ export function DriverSignInPage() {
         </>
       }
     >
-      {(toast) => <SignInForm portal="driver" toast={toast} onSignIn={async (email, password) => signedIn(await api.signInDriverByEmail(email, password), toast)} />}
+      {(toast) => <SignInForm portal="driver" toast={toast} onSignIn={async (login, password) => signedIn(await api.signInDriverByEmail(login, password), toast)} />}
     </AuthPage>
   )
 }

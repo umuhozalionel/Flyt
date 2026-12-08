@@ -33,7 +33,7 @@ select pg_temp.as_runner();
 select pg_temp.new_user('c0000000-0000-4000-8000-000000000001', 'ama@example.com', '{"name": "Ama K", "phone": "0788 555 111", "consent": true}');
 select pg_temp.new_user('c0000000-0000-4000-8000-000000000002', 'ben@example.com');
 select pg_temp.act_as_user('c0000000-0000-4000-8000-000000000001');
-select is((select name || '|' || phone || '|' || email from register_rider()), 'Ama K|+250 788 555 111|ama@example.com', 'a new customer account is made from what was given at sign-up');
+select is((select name || '|' || phone || '|' || email from register_rider()), 'Ama K|+250788555111|ama@example.com', 'a new customer account is made from what was given at sign-up');
 select is((select count(*)::int from riders where auth_user_id = 'c0000000-0000-4000-8000-000000000001'), 1, 'one account per login');
 select is((select id from register_rider('Other', '0788 999 000', true)), (select id from riders where email = 'ama@example.com'), 'signing in again returns the same account');
 select is((select company_id from riders where email = 'ama@example.com'), null, 'a customer is never put in a company at sign-up');

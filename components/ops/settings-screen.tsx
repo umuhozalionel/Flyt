@@ -1,5 +1,6 @@
 "use client"
 
+import { PhoneVerifiedBadge } from "@/components/shared/phone-change"
 import { BellRing, Download, Flag, Pencil, Plus, Power, RotateCcw } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
@@ -83,7 +84,8 @@ export function SettingsScreen() {
                   <Td>
                     <span className="font-semibold">{row.name}</span> <ArchivedBadge at={row.archivedAt} />
                     {row.id === me?.id && <span className="ml-2 text-xs text-muted-foreground">{t("ops.settings.you")}</span>}
-                    <span className="block text-xs text-muted-foreground">{row.email ?? (row.phone ? formatPhone(row.phone) : "")}</span>
+                    <span className="block text-xs text-muted-foreground">{[row.email, row.phone ? formatPhone(row.phone) : ""].filter(Boolean).join(" · ")}</span>
+                    {row.phone && !row.phoneVerified && <PhoneVerifiedBadge />}
                   </Td>
                   <Td>
                     <Badge variant={row.role === "platform_admin" ? "default" : "outline"}>{t(`ops.settings.roles.${row.role}` as TranslationKey)}</Badge>
@@ -153,7 +155,7 @@ function MemberDialog({ member, firms, companies, byAdminId, onClose }: { member
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ name: member?.name ?? "", email: member?.email ?? "", role: member?.role ?? ("firm_admin" as AdminRole), firmId: member?.firmId ?? firms[0]?.id ?? "", companyId: member?.companyId ?? companies[0]?.id ?? "" })
+  const [form, setForm] = useState({ name: member?.name ?? "", email: member?.email ?? "", phone: member?.phone ? formatPhone(member.phone) : "", role: member?.role ?? ("firm_admin" as AdminRole), firmId: member?.firmId ?? firms[0]?.id ?? "", companyId: member?.companyId ?? companies[0]?.id ?? "" })
   const set = (key: keyof typeof form) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }))
 
   async function submit(event: React.FormEvent) {
@@ -162,10 +164,10 @@ function MemberDialog({ member, firms, companies, byAdminId, onClose }: { member
     try {
       const scope = { role: form.role, firmId: form.role === "firm_admin" ? form.firmId : undefined, companyId: form.role === "company_admin" ? form.companyId : undefined }
       if (member) {
-        await api.updateAdmin(member.id, { name: form.name, ...scope }, byAdminId)
+        await api.updateAdmin(member.id, { name: form.name, phone: form.phone, ...scope }, byAdminId)
         toast(t("team.saved", { name: form.name.trim() }))
       } else {
-        const added = await api.inviteAdmin({ name: form.name, email: form.email, ...scope }, byAdminId)
+        const added = await api.inviteAdmin({ name: form.name, email: form.email, phone: form.phone, ...scope }, byAdminId)
         toast(t("team.invited", { name: added.name, email: added.email ?? "" }))
       }
       onClose()
@@ -186,6 +188,9 @@ function MemberDialog({ member, firms, companies, byAdminId, onClose }: { member
             <Input id="member-email" type="email" inputMode="email" required placeholder="name@company.rw" value={form.email} onChange={set("email")} />
           </Field>
         )}
+        <Field id="member-phone" label={t("phone.title")} hint={t("team.phoneHint")}>
+          <Input id="member-phone" type="tel" inputMode="tel" placeholder="0788 123 456" value={form.phone} onChange={set("phone")} />
+        </Field>
         <Field id="member-role" label={t("ops.settings.role")}>
           <Select id="member-role" value={form.role} onChange={set("role")}>
             {roles.map((role) => (

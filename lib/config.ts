@@ -5,6 +5,9 @@ export const featureFlags = {
   cardPayments: false,
   // Step 3b: sign-in by phone and SMS code. Off: there is no SMS provider; everyone signs in with email and password.
   phoneSignIn: false,
+  // Step 11: proving a phone number with an SMS code. Off: no SMS provider. Every phone shows "not verified" in Ops;
+  // nothing on screen mentions SMS or codes while this is off.
+  phoneVerification: false,
   // Phase 13: AI features (lib/ai). Off until Lionel picks a provider; each suggestion still needs a person's click.
   aiOpsCopilot: false,
   aiDocAssist: false,

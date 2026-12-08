@@ -122,7 +122,7 @@ describe("riders", () => {
   test("new riders must accept the terms and get a clean profile (audit bug 2)", async () => {
     await expect(api.signInRider({ phone: "0788 123 456", name: "Test Person", consent: false })).rejects.toThrow()
     const rider = await api.signInRider({ phone: "0788 123 456", name: "Test Person", consent: true })
-    expect(rider).toMatchObject({ name: "Test Person", phone: "+250 788 123 456", companyId: undefined, savedPlaces: [], emergencyContacts: [] })
+    expect(rider).toMatchObject({ name: "Test Person", phone: "+250788123456", companyId: undefined, savedPlaces: [], emergencyContacts: [] })
   })
   test("returning riders sign in by phone in any format", async () => {
     const rider = await api.signInRider({ phone: "250788410301", consent: false })

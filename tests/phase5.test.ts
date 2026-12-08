@@ -195,7 +195,7 @@ describe("Phase 5 writes", () => {
   test("company: add, staff add by phone refused, remove unlinks from routes", async () => {
     const company = await api.addCompany({ name: "Nyarutarama Health", contactName: "Alice Uwera", phone: "0788 555 100", staffCount: 30, status: "active" })
     expect(company.joinCode).toMatch(/^NYARUTARAM-\d{2}$/)
-    expect(company.phone).toBe("+250 788 555 100")
+    expect(company.phone).toBe("+250788555100")
     await expect(api.addCompany({ name: "nyarutarama health", contactName: "X", phone: "0788 555 101", staffCount: 3, status: "active" })).rejects.toThrow("already exists")
     await expect(api.addCompany({ name: "Other", contactName: "X", phone: "0788 555 101", staffCount: 3, status: "active", joinCode: "akagera-24" })).rejects.toThrow("already used")
     // Step 10: staff are invited by email and accept themselves; adding by phone is refused (the same in Postgres).

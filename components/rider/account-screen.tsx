@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/shared/theme"
 import * as api from "@/lib/api"
 import { SUPPORT_EMAIL } from "@/lib/config"
 import { useLive } from "@/lib/use-live"
+import { PhoneChangeCard } from "@/components/shared/phone-change"
 import { formatPhone, initials } from "@/lib/format"
 import { languages, useT } from "@/lib/i18n"
 import type { Company, Language, Rider } from "@/lib/types"
@@ -86,6 +87,7 @@ export function AccountScreen(props: {
           </button>
         </form>
       )}
+      <PhoneChangeCard app="customer" id={rider.id} phone={rider.phone} toast={toast} />
       <div className="mt-4">
         <CompanyInvites rider={rider} toast={toast} />
       </div>

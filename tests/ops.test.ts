@@ -124,7 +124,7 @@ describe("fleet writes", () => {
 
   test("new driver starts pending; blank documents are missing", async () => {
     const driver = await api.addDriver({ firmId: "firm-1", name: "Aimable Ndoli", phone: "0722 111 222", zone: "remera", documents: { driving_licence: "2028-01-31" } })
-    expect(driver).toMatchObject({ approval: "pending", status: "offline", phone: "+250 722 111 222" })
+    expect(driver).toMatchObject({ approval: "pending", status: "offline", phone: "+250722111222" })
     expect(driver.documents.find((doc) => doc.type === "driving_licence")).toMatchObject({ review: "on_file", expiryDate: "2028-01-31" })
     expect(driver.documents.find((doc) => doc.type === "criminal_record")?.review).toBe("missing")
     await expect(api.setDriverApproval(driver.id, "approved")).rejects.toThrow("missing")

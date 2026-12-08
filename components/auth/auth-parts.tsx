@@ -52,6 +52,16 @@ export function EmailField({ id, value, onChange }: { id: string; value: string;
   )
 }
 
+/** Step 11: one field for signing in: a Rwandan mobile number (0788 123 456, 788123456, +250 788 123 456) or an email. */
+export function LoginField({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
+  const t = useT()
+  return (
+    <Field id={id} label={t("auth.login")}>
+      <Input id={id} type="text" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required placeholder={t("auth.loginPlaceholder")} value={value} onChange={(event) => onChange(event.target.value)} />
+    </Field>
+  )
+}
+
 /** Password with a show/hide button. New passwords need at least 8 characters. */
 export function PasswordField({ id, value, onChange, isNew = false, label }: { id: string; value: string; onChange: (value: string) => void; isNew?: boolean; label?: string }) {
   const t = useT()
@@ -96,12 +106,13 @@ export function useAuthAction(toast: (message: string) => void) {
 }
 
 /**
- * "First time or forgot password?": a 6-digit code by email, then a new password. The code proves the email, so this
- * is also how invited staff and drivers a firm added sign in the first time. onDone gets the email and new password.
+ * "First time or forgot password?": a 6-digit code to the account's email, then a new password. The person may type
+ * their phone number or their email; the email itself is never shown. The code proves the email, so this is also how
+ * invited staff and drivers a firm added sign in the first time. onDone gets what they typed and the new password.
  */
-export function PasswordCodeForm({ portal, startEmail, toast, onDone, onCancel }: { portal: AuthPortal; startEmail: string; toast: (message: string) => void; onDone: (email: string, password: string) => Promise<void>; onCancel: () => void }) {
+export function PasswordCodeForm({ portal, startLogin, toast, onDone, onCancel }: { portal: AuthPortal; startLogin: string; toast: (message: string) => void; onDone: (login: string, password: string) => Promise<void>; onCancel: () => void }) {
   const t = useT()
-  const [email, setEmail] = useState(startEmail)
+  const [login, setLogin] = useState(startLogin)
   const [sent, setSent] = useState(false)
   const [code, setCode] = useState("")
   const [password, setPassword] = useState("")
@@ -109,20 +120,20 @@ export function PasswordCodeForm({ portal, startEmail, toast, onDone, onCancel }
   return (
     <div className="mt-4">
       <h2 className="text-base font-semibold">{t("auth.reset.title")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{sent ? t("auth.reset.codeDetail", { email: email.trim() }) : t("auth.reset.detail")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{sent ? t("auth.reset.codeDetail") : t("auth.reset.detail")}</p>
       {!sent ? (
         <form
           className="mt-4 flex flex-col gap-3"
           onSubmit={(event) => {
             event.preventDefault()
             void run(async () => {
-              const result = await api.requestPasswordCode(email, portal)
+              const result = await api.requestPasswordCode(login, portal)
               toast(result.note ?? t("auth.reset.codeSent"))
               setSent(true)
             })
           }}
         >
-          <EmailField id={`${portal}-reset-email`} value={email} onChange={setEmail} />
+          <LoginField id={`${portal}-reset-login`} value={login} onChange={setLogin} />
           <Button type="submit" className="min-h-11" disabled={busy}>
             <Mail className="size-4" aria-hidden /> {busy ? t("auth.reset.sending") : t("auth.reset.sendCode")}
           </Button>
@@ -134,9 +145,9 @@ export function PasswordCodeForm({ portal, startEmail, toast, onDone, onCancel }
             event.preventDefault()
             if (password.length < 8) return toast(t("auth.tooShort"))
             void run(async () => {
-              await api.setPasswordWithCode({ email, code, password, portal })
+              await api.setPasswordWithCode({ login, code, password, portal })
               toast(t("auth.reset.done"))
-              await onDone(email, password)
+              await onDone(login, password)
             })
           }}
         >
@@ -159,23 +170,23 @@ export function PasswordCodeForm({ portal, startEmail, toast, onDone, onCancel }
   )
 }
 
-/** Email + password form with the "First time or forgot password?" switch. */
-export function SignInForm({ portal, toast, onSignIn }: { portal: AuthPortal; toast: (message: string) => void; onSignIn: (email: string, password: string) => Promise<void> }) {
+/** Phone number or email + password, with the "First time or forgot password?" switch. */
+export function SignInForm({ portal, toast, onSignIn }: { portal: AuthPortal; toast: (message: string) => void; onSignIn: (login: string, password: string) => Promise<void> }) {
   const t = useT()
-  const [email, setEmail] = useState("")
+  const [login, setLogin] = useState("")
   const [password, setPassword] = useState("")
   const [resetting, setResetting] = useState(false)
   const { busy, run } = useAuthAction(toast)
-  if (resetting) return <PasswordCodeForm portal={portal} startEmail={email} toast={toast} onCancel={() => setResetting(false)} onDone={(address, next) => onSignIn(address, next)} />
+  if (resetting) return <PasswordCodeForm portal={portal} startLogin={login} toast={toast} onCancel={() => setResetting(false)} onDone={(address, next) => onSignIn(address, next)} />
   return (
     <form
       className="mt-5 flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        void run(() => onSignIn(email, password))
+        void run(() => onSignIn(login, password))
       }}
     >
-      <EmailField id={`${portal}-email`} value={email} onChange={setEmail} />
+      <LoginField id={`${portal}-login`} value={login} onChange={setLogin} />
       <PasswordField id={`${portal}-password`} value={password} onChange={setPassword} />
       <Button type="submit" className="mt-1 min-h-12" disabled={busy}>
         {busy ? t("auth.signingIn") : t("auth.signIn")}

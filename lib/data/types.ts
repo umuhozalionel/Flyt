@@ -144,8 +144,8 @@ export type NewCompanyInput = Pick<Company, "name" | "contactName" | "phone" | "
 export interface NewStaffInput { name: string; phone: string }
 export interface NewAdminInput { name: string; phone: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
 /** Invite a team member by email (Phase 9). They sign in with a code sent to that email. */
-export interface InviteAdminInput { name: string; email: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
-export interface AdminUpdate { name: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
+export interface InviteAdminInput { name: string; email: string; phone?: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
+export interface AdminUpdate { name: string; phone?: string; role: AdminUser["role"]; firmId?: string; companyId?: string }
 
 /** Admin sign-in state (Supabase): the team rows, and whether the authenticator-app step is still needed. */
 export interface AdminSession { admins: AdminUser[]; needsMfa: boolean; hasAuthenticator: boolean }
@@ -185,8 +185,9 @@ export interface StaffSignIn { ops: AdminUser[]; company: AdminUser[]; needsMfa:
 /** Step 6b: who is signed in on this device, and which accounts they have (customer, driver, staff roles). */
 export interface MyAccounts { signedIn: boolean; customerId?: string; driverId?: string; staff: StaffSignIn }
 export interface SignupFirm { id: string; name: string; type: FirmType }
-export interface PasswordCodeInput { email: string; code: string; password: string; portal: AuthPortal }
-export type SignInEventType = "sign_in" | "failed_sign_in" | "reset_requested" | "password_reset" | "sign_out"
+/** login: the phone number or email the person typed (Step 11). */
+export interface PasswordCodeInput { login: string; code: string; password: string; portal: AuthPortal }
+export type SignInEventType = "sign_in" | "failed_sign_in" | "sign_in_locked" | "reset_requested" | "password_reset" | "sign_out"
 export interface SignInEvent { id: string; at: string; email: string; event: SignInEventType; portal: AuthPortal; userAgent?: string }
 
 export interface InvoiceRun { period: string; created: number; refreshed: number }
@@ -225,13 +226,14 @@ export interface DataSource {
   getPricing(): Promise<PricingConfig>
   getAdmins(): Promise<AdminUser[]>
 
-  // Sign-in with email and password (Step 3b). Staff are invite only; their first sign-in and every password
-  // reset use a 6-digit email code, which proves the email is theirs.
+  // Sign-in with a phone number or an email, and a password (Step 3b, Step 11). Staff are invite only; their first
+  // sign-in and every password reset use a 6-digit code sent to the account's email, which proves the email is theirs.
+  // `login` is what the person typed: a Rwandan mobile number in any common form, or an email.
   signUpCustomer(input: CustomerSignUpInput): Promise<SignUpResult<Rider>>
-  signInCustomer(email: string, password: string): Promise<Rider>
+  signInCustomer(login: string, password: string): Promise<Rider>
   signUpDriver(input: DriverSignUpInput): Promise<SignUpResult<Driver>>
-  signInDriverByEmail(email: string, password: string): Promise<Driver>
-  signInStaff(email: string, password: string): Promise<StaffSignIn>
+  signInDriverByEmail(login: string, password: string): Promise<Driver>
+  signInStaff(login: string, password: string): Promise<StaffSignIn>
   /** The current session's staff roles (after the authenticator step, or when a staff page opens). */
   getStaffSignIn(): Promise<StaffSignIn>
   /**
@@ -240,8 +242,13 @@ export interface DataSource {
    * which app is asking.
    */
   getMyAccounts(app: "customer" | "driver" | "ops" | "company"): Promise<MyAccounts>
-  /** "First time or forgot password": a 6-digit code by email. */
-  requestPasswordCode(email: string, portal: AuthPortal): Promise<SignInCodeResult>
+  /** "First time or forgot password": a 6-digit code to the account's email (asked for by phone number or email). */
+  requestPasswordCode(login: string, portal: AuthPortal): Promise<SignInCodeResult>
+  /**
+   * Step 11: the signed-in person changes their phone number (all their accounts keep the same one). It must be free,
+   * and "phone verified" goes back to off. `id` is the customer, driver or team row of that app (local data needs it).
+   */
+  changeMyPhone(app: "customer" | "driver" | "staff", id: string, phone: string): Promise<string>
   /** Checks the code, sets the new password and links the account (staff invite, firm-made driver). */
   setPasswordWithCode(input: PasswordCodeInput): Promise<void>
   /** Firms a new driver can pick: active firms only. */

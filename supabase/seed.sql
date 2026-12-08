@@ -27,42 +27,42 @@ insert into public.firms (id, name, type, rura_licence_no, licence_expiry, tin, 
   ('firm-3', 'Virunga Executive Cars', 'rental', 'RURA/RN/2026/0093', pg_temp.day(29), '101736492', '*182*8*1*622180#', '*500*4*2*622181#', 12, 15000, 55000, 'pending_licence');
 
 insert into public.companies (id, name, contact_name, phone, staff_count, status, join_code) values
-  ('co-1', 'Akagera Group', 'Solange Mutesi', '+250 788 600 101', 86, 'active', 'AKAGERA-24'),
-  ('co-2', 'Kivu Health Network', 'Olivier Ndayisaba', '+250 788 600 102', 42, 'active', 'KIVU-18'),
-  ('co-3', 'Imanzi Technologies', 'Clarisse Umutoni', '+250 788 600 103', 28, 'active', 'IMANZI-31'),
-  ('co-4', 'Rwanda Creative House', 'Fabrice Mugisha', '+250 788 600 104', 19, 'active', 'CREATIVE-07');
+  ('co-1', 'Akagera Group', 'Solange Mutesi', '+250788600101', 86, 'active', 'AKAGERA-24'),
+  ('co-2', 'Kivu Health Network', 'Olivier Ndayisaba', '+250788600102', 42, 'active', 'KIVU-18'),
+  ('co-3', 'Imanzi Technologies', 'Clarisse Umutoni', '+250788600103', 28, 'active', 'IMANZI-31'),
+  ('co-4', 'Rwanda Creative House', 'Fabrice Mugisha', '+250788600104', 19, 'active', 'CREATIVE-07');
 
 insert into public.riders (id, name, phone, email, language, company_id, saved_places, emergency_contacts, consent_at, created_at) values
-  ('rider-1', 'Aline Mukamana', '+250 788 410 301', 'rider-1@flyt.test', 'en', 'co-1', '[{"id":"sp-1-home","label":"Home","placeId":"kicukiro"},{"id":"sp-1-work","label":"Work","placeId":"kcc"}]'::jsonb, '[{"id":"ec-1","name":"Jean Mukamana","phone":"+250 788 410 900"}]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-2', 'Eric Niyonzima', '+250 788 410 302', 'rider-2@flyt.test', 'en', 'co-1', '[{"id":"sp-2-home","label":"Home","placeId":"remera"},{"id":"sp-2-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-3', 'Diane Uwase', '+250 788 410 303', 'rider-3@flyt.test', 'en', 'co-1', '[{"id":"sp-3-home","label":"Home","placeId":"kimihurura"},{"id":"sp-3-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-4', 'Patrick Habimana', '+250 788 410 304', 'rider-4@flyt.test', 'en', 'co-2', '[{"id":"sp-4-home","label":"Home","placeId":"kacyiru"},{"id":"sp-4-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-5', 'Jeanine Ingabire', '+250 788 410 305', 'rider-5@flyt.test', 'en', 'co-2', '[{"id":"sp-5-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-5-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-6', 'Yves Nshimiyimana', '+250 788 410 306', 'rider-6@flyt.test', 'en', 'co-2', '[{"id":"sp-6-home","label":"Home","placeId":"gisozi"},{"id":"sp-6-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-7', 'Chantal Uwera', '+250 788 410 307', 'rider-7@flyt.test', 'en', 'co-3', '[{"id":"sp-7-home","label":"Home","placeId":"kicukiro"},{"id":"sp-7-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-8', 'Jean Bosco Hakizimana', '+250 788 410 308', 'rider-8@flyt.test', 'en', 'co-3', '[{"id":"sp-8-home","label":"Home","placeId":"remera"},{"id":"sp-8-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-9', 'Grace Iradukunda', '+250 788 410 309', 'rider-9@flyt.test', 'en', 'co-3', '[{"id":"sp-9-home","label":"Home","placeId":"kimihurura"},{"id":"sp-9-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-10', 'Thierry Mugabo', '+250 788 410 310', 'rider-10@flyt.test', 'en', 'co-4', '[{"id":"sp-10-home","label":"Home","placeId":"kacyiru"},{"id":"sp-10-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-11', 'Sandrine Umuhire', '+250 788 410 311', 'rider-11@flyt.test', 'en', 'co-4', '[{"id":"sp-11-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-11-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-12', 'Kevin Ishimwe', '+250 788 410 312', 'rider-12@flyt.test', 'en', 'co-4', '[{"id":"sp-12-home","label":"Home","placeId":"gisozi"},{"id":"sp-12-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-13', 'Vestine Nyiraneza', '+250 788 410 313', 'rider-13@flyt.test', 'en', null, '[{"id":"sp-13-home","label":"Home","placeId":"kicukiro"},{"id":"sp-13-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-14', 'Alain Rukundo', '+250 788 410 314', 'rider-14@flyt.test', 'en', null, '[{"id":"sp-14-home","label":"Home","placeId":"remera"},{"id":"sp-14-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-15', 'Esther Mukeshimana', '+250 788 410 315', 'rider-15@flyt.test', 'en', null, '[{"id":"sp-15-home","label":"Home","placeId":"kimihurura"},{"id":"sp-15-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-16', 'Innocent Twagirayezu', '+250 788 410 316', 'rider-16@flyt.test', 'en', null, '[{"id":"sp-16-home","label":"Home","placeId":"kacyiru"},{"id":"sp-16-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-17', 'Liliane Uwamariya', '+250 788 410 317', 'rider-17@flyt.test', 'en', null, '[{"id":"sp-17-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-17-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-18', 'Emmanuel Gatete', '+250 788 410 318', 'rider-18@flyt.test', 'en', null, '[{"id":"sp-18-home","label":"Home","placeId":"gisozi"},{"id":"sp-18-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-19', 'Josiane Mukandayisenga', '+250 788 410 319', 'rider-19@flyt.test', 'en', null, '[{"id":"sp-19-home","label":"Home","placeId":"kicukiro"},{"id":"sp-19-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-20', 'Pacifique Niyitegeka', '+250 788 410 320', 'rider-20@flyt.test', 'en', null, '[{"id":"sp-20-home","label":"Home","placeId":"remera"},{"id":"sp-20-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-21', 'Beatrice Uwimana', '+250 788 410 321', 'rider-21@flyt.test', 'en', null, '[{"id":"sp-21-home","label":"Home","placeId":"kimihurura"},{"id":"sp-21-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-22', 'Fiston Irakoze', '+250 788 410 322', 'rider-22@flyt.test', 'en', null, '[{"id":"sp-22-home","label":"Home","placeId":"kacyiru"},{"id":"sp-22-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-23', 'Nadine Umubyeyi', '+250 788 410 323', 'rider-23@flyt.test', 'en', null, '[{"id":"sp-23-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-23-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-24', 'Claude Munyaneza', '+250 788 410 324', 'rider-24@flyt.test', 'en', null, '[{"id":"sp-24-home","label":"Home","placeId":"gisozi"},{"id":"sp-24-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-25', 'Gloria Ingabire', '+250 788 410 325', 'rider-25@flyt.test', 'en', null, '[{"id":"sp-25-home","label":"Home","placeId":"kicukiro"},{"id":"sp-25-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-26', 'Didier Bizimungu', '+250 788 410 326', 'rider-26@flyt.test', 'en', null, '[{"id":"sp-26-home","label":"Home","placeId":"remera"},{"id":"sp-26-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-27', 'Ange Mukarukundo', '+250 788 410 327', 'rider-27@flyt.test', 'en', null, '[{"id":"sp-27-home","label":"Home","placeId":"kimihurura"},{"id":"sp-27-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-28', 'Samuel Kamanzi', '+250 788 410 328', 'rider-28@flyt.test', 'en', null, '[{"id":"sp-28-home","label":"Home","placeId":"kacyiru"},{"id":"sp-28-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-29', 'Delphine Nyirahabimana', '+250 788 410 329', 'rider-29@flyt.test', 'en', null, '[{"id":"sp-29-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-29-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
-  ('rider-30', 'Moses Habyarimana', '+250 788 410 330', 'rider-30@flyt.test', 'en', null, '[{"id":"sp-30-home","label":"Home","placeId":"gisozi"},{"id":"sp-30-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980));
+  ('rider-1', 'Aline Mukamana', '+250788410301', 'rider-1@flyt.test', 'en', 'co-1', '[{"id":"sp-1-home","label":"Home","placeId":"kicukiro"},{"id":"sp-1-work","label":"Work","placeId":"kcc"}]'::jsonb, '[{"id":"ec-1","name":"Jean Mukamana","phone":"+250788410900"}]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-2', 'Eric Niyonzima', '+250788410302', 'rider-2@flyt.test', 'en', 'co-1', '[{"id":"sp-2-home","label":"Home","placeId":"remera"},{"id":"sp-2-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-3', 'Diane Uwase', '+250788410303', 'rider-3@flyt.test', 'en', 'co-1', '[{"id":"sp-3-home","label":"Home","placeId":"kimihurura"},{"id":"sp-3-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-4', 'Patrick Habimana', '+250788410304', 'rider-4@flyt.test', 'en', 'co-2', '[{"id":"sp-4-home","label":"Home","placeId":"kacyiru"},{"id":"sp-4-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-5', 'Jeanine Ingabire', '+250788410305', 'rider-5@flyt.test', 'en', 'co-2', '[{"id":"sp-5-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-5-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-6', 'Yves Nshimiyimana', '+250788410306', 'rider-6@flyt.test', 'en', 'co-2', '[{"id":"sp-6-home","label":"Home","placeId":"gisozi"},{"id":"sp-6-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-7', 'Chantal Uwera', '+250788410307', 'rider-7@flyt.test', 'en', 'co-3', '[{"id":"sp-7-home","label":"Home","placeId":"kicukiro"},{"id":"sp-7-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-8', 'Jean Bosco Hakizimana', '+250788410308', 'rider-8@flyt.test', 'en', 'co-3', '[{"id":"sp-8-home","label":"Home","placeId":"remera"},{"id":"sp-8-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-9', 'Grace Iradukunda', '+250788410309', 'rider-9@flyt.test', 'en', 'co-3', '[{"id":"sp-9-home","label":"Home","placeId":"kimihurura"},{"id":"sp-9-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-10', 'Thierry Mugabo', '+250788410310', 'rider-10@flyt.test', 'en', 'co-4', '[{"id":"sp-10-home","label":"Home","placeId":"kacyiru"},{"id":"sp-10-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-11', 'Sandrine Umuhire', '+250788410311', 'rider-11@flyt.test', 'en', 'co-4', '[{"id":"sp-11-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-11-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-12', 'Kevin Ishimwe', '+250788410312', 'rider-12@flyt.test', 'en', 'co-4', '[{"id":"sp-12-home","label":"Home","placeId":"gisozi"},{"id":"sp-12-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-13', 'Vestine Nyiraneza', '+250788410313', 'rider-13@flyt.test', 'en', null, '[{"id":"sp-13-home","label":"Home","placeId":"kicukiro"},{"id":"sp-13-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-14', 'Alain Rukundo', '+250788410314', 'rider-14@flyt.test', 'en', null, '[{"id":"sp-14-home","label":"Home","placeId":"remera"},{"id":"sp-14-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-15', 'Esther Mukeshimana', '+250788410315', 'rider-15@flyt.test', 'en', null, '[{"id":"sp-15-home","label":"Home","placeId":"kimihurura"},{"id":"sp-15-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-16', 'Innocent Twagirayezu', '+250788410316', 'rider-16@flyt.test', 'en', null, '[{"id":"sp-16-home","label":"Home","placeId":"kacyiru"},{"id":"sp-16-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-17', 'Liliane Uwamariya', '+250788410317', 'rider-17@flyt.test', 'en', null, '[{"id":"sp-17-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-17-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-18', 'Emmanuel Gatete', '+250788410318', 'rider-18@flyt.test', 'en', null, '[{"id":"sp-18-home","label":"Home","placeId":"gisozi"},{"id":"sp-18-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-19', 'Josiane Mukandayisenga', '+250788410319', 'rider-19@flyt.test', 'en', null, '[{"id":"sp-19-home","label":"Home","placeId":"kicukiro"},{"id":"sp-19-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-20', 'Pacifique Niyitegeka', '+250788410320', 'rider-20@flyt.test', 'en', null, '[{"id":"sp-20-home","label":"Home","placeId":"remera"},{"id":"sp-20-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-21', 'Beatrice Uwimana', '+250788410321', 'rider-21@flyt.test', 'en', null, '[{"id":"sp-21-home","label":"Home","placeId":"kimihurura"},{"id":"sp-21-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-22', 'Fiston Irakoze', '+250788410322', 'rider-22@flyt.test', 'en', null, '[{"id":"sp-22-home","label":"Home","placeId":"kacyiru"},{"id":"sp-22-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-23', 'Nadine Umubyeyi', '+250788410323', 'rider-23@flyt.test', 'en', null, '[{"id":"sp-23-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-23-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-24', 'Claude Munyaneza', '+250788410324', 'rider-24@flyt.test', 'en', null, '[{"id":"sp-24-home","label":"Home","placeId":"gisozi"},{"id":"sp-24-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-25', 'Gloria Ingabire', '+250788410325', 'rider-25@flyt.test', 'en', null, '[{"id":"sp-25-home","label":"Home","placeId":"kicukiro"},{"id":"sp-25-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-26', 'Didier Bizimungu', '+250788410326', 'rider-26@flyt.test', 'en', null, '[{"id":"sp-26-home","label":"Home","placeId":"remera"},{"id":"sp-26-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-27', 'Ange Mukarukundo', '+250788410327', 'rider-27@flyt.test', 'en', null, '[{"id":"sp-27-home","label":"Home","placeId":"kimihurura"},{"id":"sp-27-work","label":"Work","placeId":"kacyiru"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-28', 'Samuel Kamanzi', '+250788410328', 'rider-28@flyt.test', 'en', null, '[{"id":"sp-28-home","label":"Home","placeId":"kacyiru"},{"id":"sp-28-work","label":"Work","placeId":"remera"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-29', 'Delphine Nyirahabimana', '+250788410329', 'rider-29@flyt.test', 'en', null, '[{"id":"sp-29-home","label":"Home","placeId":"nyamirambo"},{"id":"sp-29-work","label":"Work","placeId":"kcc"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980)),
+  ('rider-30', 'Moses Habyarimana', '+250788410330', 'rider-30@flyt.test', 'en', null, '[{"id":"sp-30-home","label":"Home","placeId":"gisozi"},{"id":"sp-30-work","label":"Work","placeId":"city-centre"}]'::jsonb, '[]'::jsonb, pg_temp.at(-46980), pg_temp.at(-46980));
 
 insert into public.cars (id, firm_id, plate, make, model, colour, year, seats, power, availability, zone) values
   ('car-1', 'firm-1', 'RAG 120 B', 'Toyota', 'Corolla', 'Pearl white', 2020, 4, 'fuel', 'in_use', 'city-centre'),
@@ -80,19 +80,19 @@ insert into public.cars (id, firm_id, plate, make, model, colour, year, seats, p
   ('car-13', 'flyt-ltd', 'RAF 512 N', 'Toyota', 'Vitz', 'Silver', 2019, 4, 'fuel', 'available', 'gisozi');
 
 insert into public.drivers (id, firm_id, name, phone, email, rating, status, approval, zone, car_id, suspend_after_trip) values
-  ('driver-1', 'firm-1', 'Emmanuel Karemera', '+250 788 330 110', 'driver-1@flyt.test', 4.9, 'on_trip', 'approved', 'city-centre', 'car-1', false),
-  ('driver-2', 'firm-1', 'Grace Uwamahoro', '+250 788 330 111', 'driver-2@flyt.test', 4.8, 'offline', 'approved', 'remera', 'car-2', false),
-  ('driver-3', 'firm-1', 'David Nkurunziza', '+250 788 330 112', 'driver-3@flyt.test', 4.7, 'on_trip', 'approved', 'kimihurura', 'car-3', false),
-  ('driver-4', 'firm-1', 'Beatrice Mukamana', '+250 788 330 113', 'driver-4@flyt.test', 4.9, 'offline', 'approved', 'kacyiru', 'car-4', false),
-  ('driver-5', 'firm-1', 'Samuel Bizimana', '+250 788 330 114', 'driver-5@flyt.test', 4.6, 'on_trip', 'approved', 'kicukiro', 'car-5', false),
-  ('driver-6', 'firm-1', 'Claudine Nyirahabimana', '+250 788 330 115', 'driver-6@flyt.test', 4.8, 'offline', 'pending', 'nyabugogo', 'car-6', false),
-  ('driver-7', 'firm-2', 'Joseph Ntwari', '+250 788 330 116', 'driver-7@flyt.test', 4.8, 'on_trip', 'approved', 'kcc', 'car-7', false),
-  ('driver-8', 'firm-2', 'Florence Mukashyaka', '+250 788 330 117', 'driver-8@flyt.test', 4.9, 'offline', 'approved', 'gisozi', 'car-8', false),
-  ('driver-9', 'firm-2', 'Theogene Sibomana', '+250 788 330 118', 'driver-9@flyt.test', 4.7, 'on_trip', 'approved', 'remera', 'car-9', false),
-  ('driver-10', 'firm-2', 'Agnes Uwizeye', '+250 788 330 119', 'driver-10@flyt.test', 4.8, 'offline', 'approved', 'city-centre', 'car-10', false),
-  ('driver-11', 'firm-2', 'Robert Kayitare', '+250 788 330 120', 'driver-11@flyt.test', 4.6, 'offline', 'approved', 'nyamirambo', 'car-11', false),
-  ('driver-12', 'firm-2', 'Marie Claire Umutesi', '+250 788 330 121', 'driver-12@flyt.test', 4.5, 'offline', 'suspended', 'kicukiro', 'car-12', false),
-  ('driver-13', 'flyt-ltd', 'Innocent Habineza', '+250 788 330 122', 'driver-13@flyt.test', 5, 'offline', 'pending', 'gisozi', 'car-13', false);
+  ('driver-1', 'firm-1', 'Emmanuel Karemera', '+250788330110', 'driver-1@flyt.test', 4.9, 'on_trip', 'approved', 'city-centre', 'car-1', false),
+  ('driver-2', 'firm-1', 'Grace Uwamahoro', '+250788330111', 'driver-2@flyt.test', 4.8, 'offline', 'approved', 'remera', 'car-2', false),
+  ('driver-3', 'firm-1', 'David Nkurunziza', '+250788330112', 'driver-3@flyt.test', 4.7, 'on_trip', 'approved', 'kimihurura', 'car-3', false),
+  ('driver-4', 'firm-1', 'Beatrice Mukamana', '+250788330113', 'driver-4@flyt.test', 4.9, 'offline', 'approved', 'kacyiru', 'car-4', false),
+  ('driver-5', 'firm-1', 'Samuel Bizimana', '+250788330114', 'driver-5@flyt.test', 4.6, 'on_trip', 'approved', 'kicukiro', 'car-5', false),
+  ('driver-6', 'firm-1', 'Claudine Nyirahabimana', '+250788330115', 'driver-6@flyt.test', 4.8, 'offline', 'pending', 'nyabugogo', 'car-6', false),
+  ('driver-7', 'firm-2', 'Joseph Ntwari', '+250788330116', 'driver-7@flyt.test', 4.8, 'on_trip', 'approved', 'kcc', 'car-7', false),
+  ('driver-8', 'firm-2', 'Florence Mukashyaka', '+250788330117', 'driver-8@flyt.test', 4.9, 'offline', 'approved', 'gisozi', 'car-8', false),
+  ('driver-9', 'firm-2', 'Theogene Sibomana', '+250788330118', 'driver-9@flyt.test', 4.7, 'on_trip', 'approved', 'remera', 'car-9', false),
+  ('driver-10', 'firm-2', 'Agnes Uwizeye', '+250788330119', 'driver-10@flyt.test', 4.8, 'offline', 'approved', 'city-centre', 'car-10', false),
+  ('driver-11', 'firm-2', 'Robert Kayitare', '+250788330120', 'driver-11@flyt.test', 4.6, 'offline', 'approved', 'nyamirambo', 'car-11', false),
+  ('driver-12', 'firm-2', 'Marie Claire Umutesi', '+250788330121', 'driver-12@flyt.test', 4.5, 'offline', 'suspended', 'kicukiro', 'car-12', false),
+  ('driver-13', 'flyt-ltd', 'Innocent Habineza', '+250788330122', 'driver-13@flyt.test', 5, 'offline', 'pending', 'gisozi', 'car-13', false);
 
 insert into public.documents (id, driver_id, car_id, type, expiry_date, review, reject_reason) values
   ('driver-1-driving_licence', 'driver-1', null, 'driving_licence', pg_temp.day(400), 'on_file', null),
@@ -244,11 +244,11 @@ insert into public.incidents (id, trip_id, type, description, status, notes, rep
   ('INC-303', null, 'damage', 'Minor door mark noted after inspection of RAC 157 C.', 'closed', array['Firm confirmed it was there before the pilot.']::text[], 'ops', pg_temp.at(-16380));
 
 insert into public.admins (id, name, phone, email, role, firm_id, company_id) values
-  ('admin-1', 'Ange Uwimana', '+250 788 200 001', 'admin-1@flyt.test', 'platform_admin', null, null),
-  ('admin-2', 'Jean Paul Mugenzi', '+250 788 200 002', 'admin-2@flyt.test', 'firm_admin', 'firm-1', null),
-  ('admin-3', 'Odette Nyiransabimana', '+250 788 200 003', 'admin-3@flyt.test', 'firm_admin', 'firm-2', null),
-  ('admin-4', 'Solange Mutesi', '+250 788 600 101', 'admin-4@flyt.test', 'company_admin', null, 'co-1'),
-  ('admin-5', 'Olivier Ndayisaba', '+250 788 600 102', 'admin-5@flyt.test', 'company_admin', null, 'co-2');
+  ('admin-1', 'Ange Uwimana', '+250788200001', 'admin-1@flyt.test', 'platform_admin', null, null),
+  ('admin-2', 'Jean Paul Mugenzi', '+250788200002', 'admin-2@flyt.test', 'firm_admin', 'firm-1', null),
+  ('admin-3', 'Odette Nyiransabimana', '+250788200003', 'admin-3@flyt.test', 'firm_admin', 'firm-2', null),
+  ('admin-4', 'Solange Mutesi', '+250788600101', 'admin-4@flyt.test', 'company_admin', null, 'co-1'),
+  ('admin-5', 'Olivier Ndayisaba', '+250788600102', 'admin-5@flyt.test', 'company_admin', null, 'co-2');
 
 -- Last month's invoices, worked out by Postgres from the trips above: the first firm and company have paid, the rest are sent.
 do $$
@@ -269,7 +269,7 @@ update public.riders set benefit_id = 'ben-1' where id = 'rider-3';
 insert into public.company_invites (company_id, email, benefit_id, invited_by) values
   ('co-1', 'rider-20@flyt.test', 'ben-1', 'admin-4');
 insert into public.companies (id, name, contact_name, phone, staff_count, status, join_code, tin, contact_email, consent_at, applied_at) values
-  ('co-5', 'Nyungwe Logistics', 'Aimable Kalisa', '+250 788 600 105', 35, 'applied', 'APP-0005', '102345678', 'co-5-contact@flyt.test', pg_temp.at(-840), pg_temp.at(-840));
+  ('co-5', 'Nyungwe Logistics', 'Aimable Kalisa', '+250788600105', 35, 'applied', 'APP-0005', '102345678', 'co-5-contact@flyt.test', pg_temp.at(-840), pg_temp.at(-840));
 update public.firms set vat_registered = true where id in ('firm-1', 'firm-2');
 
 -- Local auth users: one per seeded rider, driver and team member.

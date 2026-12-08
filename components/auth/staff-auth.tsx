@@ -66,7 +66,7 @@ export function StaffSignInPage() {
           <AuthenticatorStep toast={toast} onDone={() => void api.getStaffSignIn().then((current) => go({ ...current, needsMfa: false }))} />
         ) : (
           <>
-            <SignInForm portal="staff" toast={toast} onSignIn={async (email, password) => afterSignIn(await api.signInStaff(email, password))} />
+            <SignInForm portal="staff" toast={toast} onSignIn={async (login, password) => afterSignIn(await api.signInStaff(login, password))} />
             <p className="mt-3 rounded-2xl bg-secondary p-3 text-xs text-muted-foreground">{t("auth.staff.firstTime")}</p>
             {featureFlags.phoneSignIn && <StaffPhoneSignIn portal="ops" toast={toast} onSignedIn={() => router.replace("/ops")} />}
           </>

@@ -100,7 +100,7 @@ select pg_temp.act_as('driver-3');
 select throws_ok($$select set_tip_settings(true, null)$$, 'P0001', 'Add the MoMo number tips should go to', 'opting in needs a MoMo number');
 select lives_ok($$select set_tip_settings(true, '0788 330 112')$$, 'driver opts in with their own MoMo number');
 select pg_temp.act_as('rider-16');
-select is((tip_details('FLT-2433') ->> 'momoNumber'), '+250 788 330 112', 'the rider gets the driver''s MoMo number on the tip screen');
+select is((tip_details('FLT-2433') ->> 'momoNumber'), '+250788330112', 'the rider gets the driver''s MoMo number on the tip screen');
 select throws_ok($$select record_tip('FLT-2433', 10001)$$, 'P0001', 'A tip is from Rwf 1 to Rwf 10,000', 'tips are capped at Rwf 10,000');
 select is((select amount from record_tip('FLT-2433', 1000)), 1000, 'the tip is recorded, Flyt holds nothing');
 select throws_ok($$select record_tip('FLT-2433', 500)$$, 'P0001', 'You already tipped on this trip', 'one tip per trip');
