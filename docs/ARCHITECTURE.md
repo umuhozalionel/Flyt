@@ -29,7 +29,7 @@ Both follow one interface, `DataSource` in `lib/data/types.ts`, so screens never
 - Built in the browser from `lib/mock-data.ts` with the same fare engine as real trips.
 - Saved to `localStorage` and announced to other open tabs with `BroadcastChannel`. A booking in the rider tab therefore shows at once in Ops and in the driver tab.
 - **Ops > Settings > System > Reset data** (platform admins, local data only) puts everything back to the start. `npm run cloud:check` refuses local data with a cloud project.
-- There are no demo helpers (removed in Step 2, Dec 2026): staff sign in as with Supabase, and automatic offers run in both modes (`lib/auto-offer.ts` here and `app.auto_offer` in Postgres). The test accounts are in `docs/TEST_ACCOUNTS.md`.
+- There are no demo helpers (removed in Step 2, Dec 2026): staff sign in as with Supabase, and automatic offers run in both modes (`lib/auto-offer.ts` here and `app.auto_offer` in Postgres).
 
 ### Supabase (`supabase`)
 

@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. With no settings it runs on local data kept in the browser (`NEXT_PUBLIC_DATA_SOURCE=mock`), with no backend. Copy `.env.example` to `.env.local` to change settings. Test accounts and how to sign in: [docs/TEST_ACCOUNTS.md](docs/TEST_ACCOUNTS.md).
+Open http://localhost:3000. With no settings it runs on local data kept in the browser (`NEXT_PUBLIC_DATA_SOURCE=mock`), with no backend. Copy `.env.example` to `.env.local` to change settings.
 
 | Command | What it does |
 | --- | --- |
@@ -40,7 +40,6 @@ Open http://localhost:3000. With no settings it runs on local data kept in the b
 - [Architecture](docs/ARCHITECTURE.md): data flow, data sources, RLS and RPC
 - [Decisions](docs/DECISIONS.md): every approved decision, dated
 - [Runbook](docs/RUNBOOK.md): running the pilot day to day
-- [Test accounts](docs/TEST_ACCOUNTS.md): accounts and sign-in for local testing
 - [Netlify](docs/NETLIFY.md): put Flyt online from a phone
 - [Cloud](docs/CLOUD.md): move to a cloud Supabase project
 - [Changelog](docs/CHANGELOG.md)
