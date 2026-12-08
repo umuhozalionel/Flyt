@@ -19,6 +19,7 @@ import { kigaliDay } from "@/lib/time"
 import { useLive } from "@/lib/use-live"
 import { errorText, useOps } from "./ops-context"
 import { AdditionsSettings } from "./additions-settings"
+import { ComplianceCard } from "./compliance-screen"
 import { useOpsData } from "./ops-data"
 import { Card, LoadError, Loading, PageHeader, PlatformOnly } from "./ops-ui"
 import { ArchiveAction, ArchivedBadge, useShowArchived } from "./record-actions"
@@ -114,6 +115,7 @@ export function SettingsScreen() {
         <p className="mt-1 text-xs text-muted-foreground">{t("team.signInNote")}</p>
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <ComplianceCard />
         <PushSettingsCard />
         <OfferTimingCard />
         <RoadFactorCard />

@@ -1,3 +1,4 @@
+import { checkComplianceInput, effectiveSwitches, startComplianceItems, startFeatureSwitches, switchOnBlocked, type RegulatedFeature } from "../compliance"
 import { documentBlocks } from "../documents"
 import { riderForDriver } from "../driver"
 import { pickupEtas, pickupMinutes } from "../eta"
@@ -7,7 +8,6 @@ import { canInvoicePeriod, generateInvoices, nextInvoiceStatus } from "../invoic
 import { kigaliDay, kigaliMonth } from "../time"
 import { keepSplit, splitFare } from "../benefits"
 import { departureFor } from "../commute"
-import { featureFlags } from "../config"
 import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { isEmailLogin, normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
@@ -963,7 +963,7 @@ export const mockSource: DataSource = {
     const pickup = priced.pickupPlace ?? input.pickup
     const dropoff = priced.dropoffPlace ?? input.dropoff
     // Step 10: the rider's company route first, else a public route while public shared rides are on (create_booking_at).
-    const publicOn = featureFlags.publicSharedRides
+    const publicOn = featureOn(s, "publicSharedRides")
     const route =
       input.type === "shared_commute"
         ? s.commuteRoutes
@@ -2792,11 +2792,68 @@ export const mockSource: DataSource = {
     return clone(firm)
   },
 
+  // ── Step 20: compliance (the same rules as 20261208000800_compliance.sql) ──
+  async getComplianceItems() {
+    platformOnly()
+    return clone(complianceOf(store()).items)
+  },
+  async updateComplianceItem(id, input) {
+    await delay()
+    platformOnly()
+    checkComplianceInput(input)
+    const s = store()
+    const { items, switches } = complianceOf(s)
+    const item = items.find((row) => row.id === id)
+    if (!item) throw new Error("Question not found")
+    Object.assign(item, { status: input.status, askedOn: input.askedOn || undefined, reference: input.reference?.trim() || undefined, note: input.note?.trim() || undefined, updatedAt: nowIso() })
+    // No longer Approved: every feature waiting on it goes off.
+    if (item.status !== "approved") for (const row of switches) if (row.itemId === id && row.enabled) Object.assign(row, { enabled: false, changedAt: nowIso() })
+    commit(["compliance", "audit"])
+    return clone(item)
+  },
+  async uploadComplianceLetter(id, file) {
+    await delay()
+    platformOnly()
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Upload a PDF or a photo (JPG, PNG or WebP)")
+    if (file.size > 5 * 1024 * 1024) throw new Error("The file is over 5 MB")
+    const item = complianceOf(store()).items.find((row) => row.id === id)
+    if (!item) throw new Error("Question not found")
+    // Local data keeps no files: only the name is kept (with Supabase the file goes to private storage).
+    Object.assign(item, { letterName: file.name.slice(0, 200), letterPath: `${id}/${Date.now()}`, updatedAt: nowIso() })
+    commit(["compliance", "audit"])
+    return clone(item)
+  },
+  async getComplianceLetterUrl() {
+    return undefined
+  },
+  async getFeatureSwitchRows() {
+    platformOnly()
+    return clone(complianceOf(store()).switches)
+  },
+  async getFeatureSwitches() {
+    const { items, switches } = complianceOf(store())
+    return effectiveSwitches(switches, items)
+  },
+  async setFeatureSwitch(feature, on) {
+    await delay()
+    platformOnly()
+    const { items, switches } = complianceOf(store())
+    const row = switches.find((item) => item.feature === feature)
+    if (!row) throw new Error("Unknown feature")
+    if (on) {
+      const blocked = switchOnBlocked(feature, items)
+      if (blocked) throw new Error(blocked)
+    }
+    Object.assign(row, { enabled: on, changedAt: nowIso() })
+    commit(["compliance", "audit"])
+    return clone(switches)
+  },
+
   async resetLocalData() {
     await delay()
     db = buildSeed(new Date())
     setPlaceData({ places: db.places, distances: db.distances })
-    commit(["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit"])
+    commit(["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit", "compliance"])
   },
 }
 
@@ -2863,6 +2920,19 @@ function needReason(reason: string) {
   return text
 }
 
+/** Step 20: the compliance rows, made from the start rows the first time (older local data has none). */
+function complianceOf(s: MockDb) {
+  s.compliance ??= startComplianceItems()
+  s.featureSwitches ??= startFeatureSwitches()
+  return { items: s.compliance, switches: s.featureSwitches }
+}
+
+/** Step 20: a regulated feature is on (switched on and its question Approved). */
+function featureOn(s: MockDb, feature: RegulatedFeature) {
+  const { items, switches } = complianceOf(s)
+  return effectiveSwitches(switches, items)[feature]
+}
+
 function recordAudit(action: AuditEntry["action"], entity: string, entityId: string, changes: Record<string, unknown>, actorName?: string, actorRole?: string) {
   const s = store()
   const admin = actingAdmin()
@@ -2896,6 +2966,8 @@ function auditSnapshot(): Record<string, Rows> {
     place_distances: byKey(s.distances, (row) => [row.from, row.to].sort().join(" ↔ "), ["km"]),
     fee_invoices: byKey(s.feeInvoices, (row) => row.id),
     company_invoices: byKey(s.companyInvoices, (row) => row.id),
+    compliance_items: byKey(complianceOf(s).items, (row) => row.id, ["status", "askedOn", "reference", "note", "letterName", "letterPath"]),
+    feature_switches: byKey(complianceOf(s).switches, (row) => row.feature, ["enabled"]),
     app_settings: Object.fromEntries(Object.entries(s.settings).map(([key, value]) => [key, { value }])),
     bonus_targets: byKey(s.bonusTargets, (row) => row.id),
     pricing_plans: byKey(s.pricing.plans, (row) => row.name),

@@ -1,3 +1,4 @@
+import type { ComplianceItem, FeatureSwitch } from "./compliance"
 import { fareSplit, quoteFare } from "./pricing"
 import { kigaliDay, kigaliMonth, previousMonth } from "./time"
 import { defaultSettings } from "./additions"
@@ -98,6 +99,9 @@ export interface MockDb extends SignInData {
   /** Step 10: company staff groups and email invites. Optional so older local data still loads. */
   benefits?: CompanyBenefit[]
   invites?: CompanyInvite[]
+  /** Step 20: compliance questions and the features they unlock. Optional: made from the start rows when missing. */
+  compliance?: ComplianceItem[]
+  featureSwitches?: FeatureSwitch[]
 }
 
 /** A fixed 4-digit PIN for each seeded trip, so the data is the same every time. */

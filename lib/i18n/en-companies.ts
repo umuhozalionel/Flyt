@@ -130,7 +130,7 @@ const companies = {
   "route.public": "Public route",
   "route.publicLabel": "Public route: any customer can book a seat and pays for it",
 
-  "rider.receipt.issuedBySole": "Issued by Flyt Ltd for a sole driver (Flyt Ltd's RURA licence)",
+  "rider.receipt.issuedBySole": "Trip run by {firm} for a sole driver",
 
   "tax.title": "Tax",
   "tax.rate": "VAT rate (%)",
@@ -139,7 +139,7 @@ const companies = {
   "tax.includedHint": "Receipts of VAT-registered firms show \"of which VAT\" inside the fare.",
   "tax.excludedHint": "Off: Flyt shows no VAT line; the firm adds VAT itself on its EBM receipt.",
   "tax.registered": "VAT registered",
-  "tax.registeredHint": "Only receipts of ticked firms show VAT. The firm's EBM receipt stays the official tax receipt.",
+  "tax.registeredHint": "Only receipts of ticked firms show VAT, and only once VAT lines are switched on in Compliance. The firm's EBM receipt stays the official tax receipt.",
   "tax.firmSaved": "{name} saved.",
   "tax.flytLtd": "{name} (sole drivers' receipts)",
   "tax.ofWhich": "Of which VAT {rate}%: {amount} (on the fare of {fare})",

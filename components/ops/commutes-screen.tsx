@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import * as api from "@/lib/api"
-import { featureFlags } from "@/lib/config"
+import { useFeatures } from "@/lib/use-features"
 import { commuteRuns } from "@/lib/commute"
 import { formatDay } from "@/lib/format"
 import { useT } from "@/lib/i18n"
@@ -158,6 +158,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 /** Add or edit a commute route: company, stops in order, departure times, seats per car and the staff who ride it. */
 function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: OpsData; onClose: () => void }) {
+  const features = useFeatures()
   const t = useT()
   const { toast } = useOps()
   const [busy, setBusy] = useState(false)
@@ -189,7 +190,7 @@ function RouteDialog({ route, data, onClose }: { route?: CommuteRoute; data: Ops
   return (
     <Dialog title={route ? t("route.editTitle", { name: route.name }) : t("route.add")} onClose={onClose} closeLabel={t("common.close")} wide>
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
-        {featureFlags.publicSharedRides && (
+        {features.publicSharedRides && (
           <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
             {t("route.publicLabel")}

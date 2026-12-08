@@ -10,6 +10,7 @@ import live from "./en-live"
 import admin from "./en-admin"
 import companies from "./en-companies"
 import phone from "./en-phone"
+import compliance from "./en-compliance"
 
 // All interface text, in English. Kinyarwanda (rw.ts) and French (fr.ts) use the same keys.
 // Placeholders in braces, like {name}, are filled in by t(key, vars).
@@ -26,6 +27,7 @@ const en = {
   ...admin,
   ...companies,
   ...phone,
+  ...compliance,
   "brand.name": "Flyt",
   "meta.title": "Flyt App — Your city. Your ride.",
   "meta.description": "Book a trusted ride around Kigali with Flyt and RURA-licensed local partners.",
@@ -217,7 +219,7 @@ const en = {
   "rider.rate.thanks": "Thanks for riding with Flyt.",
 
   "rider.receipt.heading": "EBM TAX RECEIPT",
-  "rider.receipt.issuedBy": "Issued by your licensed transport firm",
+  "rider.receipt.issuedBy": "Trip run by {firm}",
   "rider.receipt.number": "Receipt number",
   "rider.receipt.pending": "Pending EBM issue",
   "rider.receipt.tin": "Firm TIN",

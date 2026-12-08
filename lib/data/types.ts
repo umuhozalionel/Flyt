@@ -1,3 +1,4 @@
+import type { ComplianceItem, ComplianceStatus, FeatureSwitch, FeatureSwitches, RegulatedFeature } from "../compliance"
 import type { RiderForDriver } from "../driver"
 import type { FareQuote } from "../pricing"
 import type {
@@ -93,6 +94,7 @@ export type Topic =
   | "audit"
   | "positions"
   | "events"
+  | "compliance"
 
 export interface BookingInput {
   riderId: string
@@ -498,6 +500,20 @@ export interface DataSource {
   /** Seats left on a commute route for the departure nearest to a time. */
   getSeatsLeft(routeId: string, at: string): Promise<number>
   setFirmVat(firmId: string, registered: boolean): Promise<Firm>
+
+  // ── Step 20: compliance questions and the features they unlock (platform admins; switches readable by everyone) ──
+  getComplianceItems(): Promise<ComplianceItem[]>
+  updateComplianceItem(id: string, input: ComplianceInput): Promise<ComplianceItem>
+  /** Uploads the authority's letter (PDF or image, up to 5 MB) and links it to the question. */
+  uploadComplianceLetter(id: string, file: File): Promise<ComplianceItem>
+  /** A link to the letter that works for 60 seconds (undefined with local data, which keeps no files). */
+  getComplianceLetterUrl(id: string): Promise<string | undefined>
+  getFeatureSwitchRows(): Promise<FeatureSwitch[]>
+  /** What is on now: switched on AND its question Approved. Works signed out (sign-up pages need it). */
+  getFeatureSwitches(): Promise<FeatureSwitches>
+  setFeatureSwitch(feature: RegulatedFeature, on: boolean): Promise<FeatureSwitch[]>
 }
+
+export interface ComplianceInput { status: ComplianceStatus; askedOn?: string; reference?: string; note?: string }
 
 export type BenefitInput = Omit<CompanyBenefit, "id" | "createdAt" | "active"> & { id?: string; active?: boolean }

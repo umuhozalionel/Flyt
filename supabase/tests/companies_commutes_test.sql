@@ -173,9 +173,11 @@ select throws_ok($$ select pg_temp.book(-1.9706, 30.1044, -1.9441, 30.0619, 'sha
 select pg_temp.act_as('admin-1');
 select throws_ok($$ select set_setting('public_shared_rides', 'true') $$, null, null, 'public shared rides are not switched on from Ops');
 select pg_temp.as_runner();
-update app_settings set value = 'true' where key = 'public_shared_rides';
+-- Step 20: public shared rides are on once their compliance question is Approved and the switch is on.
+update compliance_items set status = 'approved', asked_on = current_date where id = 'rura-platform-licence';
+update feature_switches set enabled = true where feature = 'publicSharedRides';
 select pg_temp.act_as('rider-21');
-select is((select count(*)::integer from commute_routes where id = 'route-pub'), 1, 'with the flag on, any customer sees a public route');
+select is((select count(*)::integer from commute_routes where id = 'route-pub'), 1, 'once switched on (Compliance), any customer sees a public route');
 select is((select (company_pays, customer_pays = fare, payment_method::text)::text from pg_temp.book(-1.9706, 30.1044, -1.9441, 30.0619, 'shared_commute', 'momo', pg_temp.monday(8))), '(0,t,momo)', 'and pays their own seat');
 
 -- ── Tax settings: platform admins only ──

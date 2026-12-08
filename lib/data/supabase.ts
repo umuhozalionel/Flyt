@@ -1,4 +1,5 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js"
+import { ALL_FEATURES_OFF, type ComplianceItem, type FeatureSwitch, type FeatureSwitches } from "../compliance"
 import { isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
 import type { Database } from "../database.types"
 import { isEmailLogin, normalizePhone } from "../format"
@@ -105,13 +106,13 @@ async function select<T>(table: keyof Database["public"]["Tables"], match?: Reco
 // ── Change notices: local listeners, plus Supabase Realtime for trips, offers and drivers ────
 const listeners = new Set<{ topics: Topic[]; callback: () => void }>()
 let channel: RealtimeChannel | undefined
-const realtimeTopics: Record<string, Topic> = { trips: "trips", job_offers: "offers", drivers: "drivers", notifications: "notifications", chat_messages: "chat", driver_positions: "positions" }
+const realtimeTopics: Record<string, Topic> = { trips: "trips", job_offers: "offers", drivers: "drivers", notifications: "notifications", chat_messages: "chat", driver_positions: "positions", compliance_items: "compliance", feature_switches: "compliance" }
 
 function notify(topics: Topic[]) {
   for (const listener of listeners) if (listener.topics.some((topic) => topics.includes(topic))) listener.callback()
 }
 
-const allTopics: Topic[] = ["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit", "positions"]
+const allTopics: Topic[] = ["firms", "companies", "riders", "drivers", "cars", "trips", "offers", "routes", "invoices", "incidents", "pricing", "admins", "notifications", "chat", "extras", "places", "audit", "positions", "compliance"]
 
 function ensureRealtime() {
   if (channel || typeof window === "undefined" || !supabaseAnonKey) return
@@ -133,6 +134,13 @@ async function write<T>(topics: Topic[], action: () => Promise<T>): Promise<T> {
   notify(topics)
   return result
 }
+
+// Step 20: a compliance row as Postgres keeps it.
+type ComplianceRow = Omit<ComplianceItem, "askedOn" | "reference" | "note" | "letterPath" | "letterName" | "updatedAt"> & { askedOn: string | null; reference: string | null; note: string | null; letterPath: string | null; letterName: string | null; updatedAt: string }
+const toComplianceItem = (row: ComplianceRow): ComplianceItem => ({
+  id: row.id, authority: row.authority, question: row.question, status: row.status, sort: row.sort, updatedAt: row.updatedAt,
+  askedOn: row.askedOn ?? undefined, reference: row.reference ?? undefined, note: row.note ?? undefined, letterPath: row.letterPath ?? undefined, letterName: row.letterName ?? undefined,
+})
 
 // ── Loading full app objects ──────────────────────────────────────────────────────────────
 type DocRow = ComplianceDocument & { driverId?: string; carId?: string; filePath?: string }
@@ -927,5 +935,29 @@ export const supabaseSource: DataSource = {
   declineInvite: (inviteId) => write(["companies"], async () => void (await rpc("decline_invite", { p_invite: inviteId }))),
   leaveCompany: () => write(["companies", "riders", "routes"], async () => one<Rider>(await rpc("leave_company", {}))),
   getSeatsLeft: async (routeId, at) => Number(await rpc("seats_left", { p_route: routeId, p_at: at })),
+  // ── Step 20: compliance ──
+  getComplianceItems: async () => (await select<ComplianceRow>("compliance_items")).map(toComplianceItem).sort((a, b) => a.sort - b.sort),
+  updateComplianceItem: (id, input) =>
+    write(["compliance", "audit"], async () => toComplianceItem(camel<ComplianceRow>(await rpc<Row>("update_compliance_item", { p_id: id, p_status: input.status, p_asked_on: input.askedOn || null, p_reference: input.reference ?? null, p_note: input.note ?? null })))),
+  async uploadComplianceLetter(id, file) {
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Upload a PDF or a photo (JPG, PNG or WebP)")
+    if (file.size > 5 * 1024 * 1024) throw new Error("The file is over 5 MB")
+    // Private bucket; only platform admins can read or add letters.
+    const extension = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"
+    const path = `${id}/${Date.now()}.${extension}`
+    const { error } = await db().storage.from("compliance").upload(path, file, { contentType: file.type, upsert: false })
+    fail(error)
+    return write(["compliance", "audit"], async () => toComplianceItem(camel<ComplianceRow>(await rpc<Row>("set_compliance_letter", { p_id: id, p_path: path, p_name: file.name }))))
+  },
+  async getComplianceLetterUrl(id) {
+    const item = (await select<ComplianceRow>("compliance_items", { id }))[0]
+    if (!item?.letterPath) return undefined
+    const { data, error } = await db().storage.from("compliance").createSignedUrl(item.letterPath, 60)
+    fail(error)
+    return data?.signedUrl
+  },
+  getFeatureSwitchRows: async () => (await select<FeatureSwitch & { changedAt: string }>("feature_switches")).map(({ feature, itemId, enabled, changedAt }) => ({ feature, itemId, enabled, changedAt })),
+  getFeatureSwitches: async () => ({ ...ALL_FEATURES_OFF, ...((await rpc<Partial<FeatureSwitches> | null>("feature_switches")) ?? {}) }),
+  setFeatureSwitch: (feature, on) => write(["compliance", "audit"], async () => camelAll<FeatureSwitch>(await rpc<Row[]>("set_feature_switch", { p_feature: feature, p_on: on }))),
   setFirmVat: (firmId, registered) => write(["firms", "audit"], async () => one<Firm>(await rpc("set_firm_vat", { p_firm: firmId, p_registered: registered }))),
 }

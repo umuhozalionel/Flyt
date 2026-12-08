@@ -106,9 +106,10 @@ describe("VAT", () => {
     expect(vatOf(1000, 0)).toBe(0)
   })
   test("shown only for VAT-registered firms while fares include VAT", () => {
-    expect(receiptVat(11800, { vatRate: 18, vatIncluded: true }, true)).toEqual({ rate: 18, amount: 1800 })
-    expect(receiptVat(11800, { vatRate: 18, vatIncluded: true }, false)).toBeUndefined()
-    expect(receiptVat(11800, { vatRate: 18, vatIncluded: false }, true)).toBeUndefined()
+    expect(receiptVat(11800, { vatRate: 18, vatIncluded: true }, true, true)).toEqual({ rate: 18, amount: 1800 })
+    expect(receiptVat(11800, { vatRate: 18, vatIncluded: true }, true, false)).toBeUndefined() // Step 20: VAT lines locked
+    expect(receiptVat(11800, { vatRate: 18, vatIncluded: true }, false, true)).toBeUndefined()
+    expect(receiptVat(11800, { vatRate: 18, vatIncluded: false }, true, true)).toBeUndefined()
   })
 })
 

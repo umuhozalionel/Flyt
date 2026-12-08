@@ -15,7 +15,7 @@ export function ReceiptScreen({ assignment, companyName, onDone, toast }: { assi
     <div className="px-5 pb-8 pt-6">
       <p className="text-center text-xs font-semibold tracking-widest text-muted-foreground">{t("rider.receipt.heading")}</p>
       <h1 className="mt-2 text-center text-2xl font-semibold">{firm?.name ?? "—"}</h1>
-      <p className="mt-1 text-center text-sm text-muted-foreground">{firm?.type === "flyt_direct" ? t("rider.receipt.issuedBySole") : t("rider.receipt.issuedBy")}</p>
+      <p className="mt-1 text-center text-sm text-muted-foreground">{t(firm?.type === "flyt_direct" ? "rider.receipt.issuedBySole" : "rider.receipt.issuedBy", { firm: firm?.name ?? "—" })}</p>
       <div className="my-5 border-t border-dashed" />
       <div className="space-y-3 text-sm">
         <div className="flex justify-between">
@@ -26,10 +26,13 @@ export function ReceiptScreen({ assignment, companyName, onDone, toast }: { assi
           <span className="text-muted-foreground">{t("rider.receipt.tin")}</span>
           <span>{firm?.tin ?? "—"}</span>
         </div>
-        <div className="flex justify-between">
-          <span className="text-muted-foreground">{t("rider.receipt.licence")}</span>
-          <span className="text-right">{firm?.ruraLicenceNo ?? "—"}</span>
-        </div>
+        {/* Step 20: Flyt Ltd's own record has no RURA licence to show until RURA answers (Ops > Settings > Compliance). */}
+        {firm?.type !== "flyt_direct" && (
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">{t("rider.receipt.licence")}</span>
+            <span className="text-right">{firm?.ruraLicenceNo ?? "—"}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span className="text-muted-foreground">{t("rider.receipt.date")}</span>
           <span>{formatDate(trip.completedAt ?? trip.createdAt)}</span>

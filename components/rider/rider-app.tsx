@@ -14,6 +14,7 @@ import * as api from "@/lib/api"
 import { splitFare } from "@/lib/benefits"
 import { CUSTOMER_KEY } from "@/lib/app-access"
 import { featureFlags } from "@/lib/config"
+import { useFeatures } from "@/lib/use-features"
 import { initials } from "@/lib/format"
 import { haptic } from "@/lib/haptics"
 import { inRwanda, nearestPlace, type LngLat } from "@/lib/map"
@@ -207,11 +208,12 @@ export default function RiderApp() {
     return result
   }, [pricing.data, firms.data, roadFactor.data, sharedOk, draft.pickupAt, draft.dropoffAt, draft.hireQuantity, t])
 
+  const features = useFeatures()
   // Step 10: what the company pays for the selected ride (the same rules as the database, fixed at booking).
   const selectedQuote = quotes?.[draft.type]
   const splitPreview = useMemo(() => {
     if (!rider || !selectedQuote || "error" in selectedQuote) return undefined
-    const base = { fare: selectedQuote.fare, type: draft.type, at: bookingAt ?? new Date().toISOString(), rider, company, benefits: benefits.data ?? [], trips: trips.data ?? [], publicRoute: route?.isPublic, publicRidesOn: featureFlags.publicSharedRides }
+    const base = { fare: selectedQuote.fare, type: draft.type, at: bookingAt ?? new Date().toISOString(), rider, company, benefits: benefits.data ?? [], trips: trips.data ?? [], publicRoute: route?.isPublic, publicRidesOn: features.publicSharedRides }
     const tryPay = (paymentMethod: PaymentMethod) => {
       try {
         return splitFare({ ...base, paymentMethod })
@@ -222,7 +224,7 @@ export default function RiderApp() {
     const own = tryPay("momo")
     const full = tryPay("company_account")
     return { split: own, companyAccountOk: !!full && full.customerPays === 0 && full.companyPays > 0 }
-  }, [rider, selectedQuote, draft.type, bookingAt, company, benefits.data, trips.data, route?.isPublic])
+  }, [rider, selectedQuote, draft.type, bookingAt, company, benefits.data, trips.data, route?.isPublic, features.publicSharedRides])
   const companyAccountOk = !!splitPreview?.companyAccountOk
 
   /** Open the map picker for the pickup or the drop-off, starting at the current point. */

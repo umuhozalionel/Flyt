@@ -284,6 +284,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"compliance_items": {
+                  Row: {
+                    "asked_on": string | null,"authority": string,"id": string,"letter_name": string | null,"letter_path": string | null,"note": string | null,"question": string,"reference": string | null,"sort": number,"status": Database["public"]['Enums']["compliance_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asked_on"?: string | null,"authority": string,"id": string,"letter_name"?: string | null,"letter_path"?: string | null,"note"?: string | null,"question": string,"reference"?: string | null,"sort": number,"status"?: Database["public"]['Enums']["compliance_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "asked_on"?: string | null,"authority"?: string,"id"?: string,"letter_name"?: string | null,"letter_path"?: string | null,"note"?: string | null,"question"?: string,"reference"?: string | null,"sort"?: number,"status"?: Database["public"]['Enums']["compliance_status"],"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"documents": {
                   Row: {
                     "car_id": string | null,"driver_id": string | null,"expiry_date": string | null,"file_path": string | null,"id": string,"reject_reason": string | null,"review": Database["public"]['Enums']["document_review"],"type": Database["public"]['Enums']["document_type"],"updated_at": string
@@ -445,6 +459,26 @@ isOneToOne: false
       columns: ["rider_id"]
 isOneToOne: false
       referencedRelation: "riders"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"feature_switches": {
+                  Row: {
+                    "changed_at": string,"enabled": boolean,"feature": string,"item_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "changed_at"?: string,"enabled"?: boolean,"feature": string,"item_id": string
+                  }
+                  Update: {
+                    "changed_at"?: string,"enabled"?: boolean,"feature"?: string,"item_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "feature_switches_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "compliance_items"
       referencedColumns: ["id"]
     }
                   ]
@@ -1787,6 +1821,9 @@ isOneToOne: false
                            },
 "fare_quote_at":
 { Args: { "p_dropoff_lat": number,"p_dropoff_lng": number,"p_firm"?: string,"p_hire_quantity"?: number,"p_pickup_lat": number,"p_pickup_lng": number,"p_type": Database["public"]['Enums']["trip_type"] }; Returns: Json
+                           },
+"feature_switches":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "free_cars":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -3169,6 +3206,26 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"set_compliance_letter":
+{ Args: { "p_id": string,"p_name": string,"p_path": string }; Returns: {
+              "asked_on": string | null,
+"authority": string,
+"id": string,
+"letter_name": string | null,
+"letter_path": string | null,
+"note": string | null,
+"question": string,
+"reference": string | null,
+"sort": number,
+"status": Database["public"]['Enums']["compliance_status"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "compliance_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "set_customer_suspended":
 { Args: { "p_reason": string,"p_rider": string,"p_suspended": boolean }; Returns: {
               "archive_reason": string | null,
@@ -3272,6 +3329,19 @@ isOneToOne: false
 "set_favourite_driver":
 { Args: { "p_driver": string,"p_favourite": boolean }; Returns: undefined
                            },
+"set_feature_switch":
+{ Args: { "p_feature": string,"p_on": boolean }; Returns: {
+              "changed_at": string,
+"enabled": boolean,
+"feature": string,
+"item_id": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "feature_switches"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "set_firm_auto_offer":
 { Args: { "p_firm": string,"p_on": boolean }; Returns: {
               "airtel_merchant_code": string,
@@ -3751,6 +3821,26 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"update_compliance_item":
+{ Args: { "p_asked_on": string,"p_id": string,"p_note": string,"p_reference": string,"p_status": Database["public"]['Enums']["compliance_status"] }; Returns: {
+              "asked_on": string | null,
+"authority": string,
+"id": string,
+"letter_name": string | null,
+"letter_path": string | null,
+"note": string | null,
+"question": string,
+"reference": string | null,
+"sort": number,
+"status": Database["public"]['Enums']["compliance_status"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "compliance_items"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "update_driver":
 { Args: { "p": Json,"p_driver": string }; Returns: {
               "approval": Database["public"]['Enums']["driver_approval"],
@@ -3941,7 +4031,7 @@ isOneToOne: false
       } }
           }
           Enums: {
-            "admin_role": "platform_admin"|"firm_admin"|"company_admin","cancelled_by": "rider"|"driver"|"ops"|"system","car_availability": "available"|"in_use"|"out_of_service","car_power": "electric"|"fuel","company_status": "active"|"pending"|"applied"|"rejected"|"suspended","document_review": "on_file"|"missing"|"pending_review"|"rejected","document_type": "driving_licence"|"national_id"|"criminal_record"|"professional_certificate"|"registration"|"inspection"|"insurance"|"owner_permission","driver_approval": "pending"|"approved"|"suspended","driver_presence": "offline"|"online"|"on_trip","firm_status": "active"|"pending_licence"|"suspended","firm_type": "taxi"|"rental"|"flyt_direct","incident_status": "open"|"investigating"|"closed","incident_type": "safety"|"complaint"|"damage"|"lost_item"|"other","invoice_status": "draft"|"sent"|"paid","language": "en"|"rw"|"fr","offer_status": "pending"|"accepted"|"declined"|"expired","payment_method": "momo"|"airtel"|"company_account","payment_status": "pending"|"paid"|"billed_to_company"|"failed","plan_name": "Baseline"|"Test","trip_status": "requested"|"scheduled"|"assigned"|"driver_arriving"|"driver_arrived"|"in_progress"|"completed"|"cancelled_by_rider"|"cancelled_by_driver"|"no_driver_found","trip_type": "private"|"shared_commute"|"hourly"|"daily"|"airport"
+            "admin_role": "platform_admin"|"firm_admin"|"company_admin","cancelled_by": "rider"|"driver"|"ops"|"system","car_availability": "available"|"in_use"|"out_of_service","car_power": "electric"|"fuel","company_status": "active"|"pending"|"applied"|"rejected"|"suspended","compliance_status": "not_asked"|"asked"|"answer_received"|"approved"|"refused","document_review": "on_file"|"missing"|"pending_review"|"rejected","document_type": "driving_licence"|"national_id"|"criminal_record"|"professional_certificate"|"registration"|"inspection"|"insurance"|"owner_permission","driver_approval": "pending"|"approved"|"suspended","driver_presence": "offline"|"online"|"on_trip","firm_status": "active"|"pending_licence"|"suspended","firm_type": "taxi"|"rental"|"flyt_direct","incident_status": "open"|"investigating"|"closed","incident_type": "safety"|"complaint"|"damage"|"lost_item"|"other","invoice_status": "draft"|"sent"|"paid","language": "en"|"rw"|"fr","offer_status": "pending"|"accepted"|"declined"|"expired","payment_method": "momo"|"airtel"|"company_account","payment_status": "pending"|"paid"|"billed_to_company"|"failed","plan_name": "Baseline"|"Test","trip_status": "requested"|"scheduled"|"assigned"|"driver_arriving"|"driver_arrived"|"in_progress"|"completed"|"cancelled_by_rider"|"cancelled_by_driver"|"no_driver_found","trip_type": "private"|"shared_commute"|"hourly"|"daily"|"airport"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -4061,7 +4151,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "admin_role": ["platform_admin", "firm_admin", "company_admin"],"cancelled_by": ["rider", "driver", "ops", "system"],"car_availability": ["available", "in_use", "out_of_service"],"car_power": ["electric", "fuel"],"company_status": ["active", "pending", "applied", "rejected", "suspended"],"document_review": ["on_file", "missing", "pending_review", "rejected"],"document_type": ["driving_licence", "national_id", "criminal_record", "professional_certificate", "registration", "inspection", "insurance", "owner_permission"],"driver_approval": ["pending", "approved", "suspended"],"driver_presence": ["offline", "online", "on_trip"],"firm_status": ["active", "pending_licence", "suspended"],"firm_type": ["taxi", "rental", "flyt_direct"],"incident_status": ["open", "investigating", "closed"],"incident_type": ["safety", "complaint", "damage", "lost_item", "other"],"invoice_status": ["draft", "sent", "paid"],"language": ["en", "rw", "fr"],"offer_status": ["pending", "accepted", "declined", "expired"],"payment_method": ["momo", "airtel", "company_account"],"payment_status": ["pending", "paid", "billed_to_company", "failed"],"plan_name": ["Baseline", "Test"],"trip_status": ["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress", "completed", "cancelled_by_rider", "cancelled_by_driver", "no_driver_found"],"trip_type": ["private", "shared_commute", "hourly", "daily", "airport"]
+            "admin_role": ["platform_admin", "firm_admin", "company_admin"],"cancelled_by": ["rider", "driver", "ops", "system"],"car_availability": ["available", "in_use", "out_of_service"],"car_power": ["electric", "fuel"],"company_status": ["active", "pending", "applied", "rejected", "suspended"],"compliance_status": ["not_asked", "asked", "answer_received", "approved", "refused"],"document_review": ["on_file", "missing", "pending_review", "rejected"],"document_type": ["driving_licence", "national_id", "criminal_record", "professional_certificate", "registration", "inspection", "insurance", "owner_permission"],"driver_approval": ["pending", "approved", "suspended"],"driver_presence": ["offline", "online", "on_trip"],"firm_status": ["active", "pending_licence", "suspended"],"firm_type": ["taxi", "rental", "flyt_direct"],"incident_status": ["open", "investigating", "closed"],"incident_type": ["safety", "complaint", "damage", "lost_item", "other"],"invoice_status": ["draft", "sent", "paid"],"language": ["en", "rw", "fr"],"offer_status": ["pending", "accepted", "declined", "expired"],"payment_method": ["momo", "airtel", "company_account"],"payment_status": ["pending", "paid", "billed_to_company", "failed"],"plan_name": ["Baseline", "Test"],"trip_status": ["requested", "scheduled", "assigned", "driver_arriving", "driver_arrived", "in_progress", "completed", "cancelled_by_rider", "cancelled_by_driver", "no_driver_found"],"trip_type": ["private", "shared_commute", "hourly", "daily", "airport"]
           }
         }
 } as const

@@ -1,4 +1,5 @@
-import { dataSource, featureFlags } from "./config"
+import { ALL_FEATURES_OFF, type FeatureSwitches, type RegulatedFeature } from "./compliance"
+import { dataSource } from "./config"
 import { mockSource } from "./data/mock"
 import { supabaseSource } from "./data/supabase"
 import type { DataSource } from "./data/types"
@@ -11,15 +12,40 @@ export type { AdminPortal, BonusTargetInput, SendChatInput, TipSettingsInput, Bo
 
 export const subscribe: DataSource["subscribe"] = (topics, callback) => source.subscribe(topics, callback)
 
-// Sole drivers work under Flyt Ltd's own firm record (type flyt_direct). Until privateOwnerCars is on, that firm,
-// its drivers and its cars are not shown anywhere.
-const soleHidden = () => !featureFlags.privateOwnerCars
-const notSoleFirm = (firm: { type: string }) => !soleHidden() || firm.type !== "flyt_direct"
-async function soleFirmIds() {
-  return soleHidden() ? new Set((await source.getFirms()).filter((firm) => firm.type === "flyt_direct").map((firm) => firm.id)) : new Set<string>()
+// Step 20: regulated features (sole drivers, public shared rides, VAT lines...) are on only while switched on in
+// Ops > Settings > Compliance AND their question is Approved. Read at most every 10 seconds; a change here clears it.
+let switchCache: { at: number; value: Promise<FeatureSwitches> } | undefined
+export function getFeatureSwitches(): Promise<FeatureSwitches> {
+  if (!switchCache || Date.now() - switchCache.at > 10_000) {
+    const value = source.getFeatureSwitches().catch(() => ({ ...ALL_FEATURES_OFF }))
+    switchCache = { at: Date.now(), value }
+  }
+  return switchCache.value
+}
+source.subscribe(["compliance"], () => (switchCache = undefined))
+export const getComplianceItems = () => source.getComplianceItems()
+export const updateComplianceItem: DataSource["updateComplianceItem"] = (id, input) => source.updateComplianceItem(id, input)
+export const uploadComplianceLetter: DataSource["uploadComplianceLetter"] = (id, file) => source.uploadComplianceLetter(id, file)
+export const getComplianceLetterUrl: DataSource["getComplianceLetterUrl"] = (id) => source.getComplianceLetterUrl(id)
+export const getFeatureSwitchRows = () => source.getFeatureSwitchRows()
+export async function setFeatureSwitch(feature: RegulatedFeature, on: boolean) {
+  switchCache = undefined
+  const rows = await source.setFeatureSwitch(feature, on)
+  switchCache = undefined
+  return rows
 }
 
-export const getFirms = async () => (await source.getFirms()).filter(notSoleFirm)
+// Sole drivers work under Flyt Ltd's own firm record (type flyt_direct). Until privateOwnerCars is on, that firm,
+// its drivers and its cars are not shown anywhere.
+const soleHidden = async () => !(await getFeatureSwitches()).privateOwnerCars
+async function soleFirmIds() {
+  return (await soleHidden()) ? new Set((await source.getFirms()).filter((firm) => firm.type === "flyt_direct").map((firm) => firm.id)) : new Set<string>()
+}
+
+export const getFirms = async () => {
+  const [firms, hidden] = await Promise.all([source.getFirms(), soleHidden()])
+  return firms.filter((firm) => !hidden || firm.type !== "flyt_direct")
+}
 export const getCompanies = () => source.getCompanies()
 export const getRiders = () => source.getRiders()
 export const getRider: DataSource["getRider"] = (id) => source.getRider(id)
@@ -39,7 +65,10 @@ export const getRiderTrips: DataSource["getRiderTrips"] = (riderId) => source.ge
 export const getTripAssignment: DataSource["getTripAssignment"] = (tripId) => source.getTripAssignment(tripId)
 export const getOffers: DataSource["getOffers"] = (driverId) => source.getOffers(driverId)
 /** Step 10: public routes are hidden everywhere while publicSharedRides is off. */
-export const getCommuteRoutes = async () => (await source.getCommuteRoutes()).filter((route) => featureFlags.publicSharedRides || !route.isPublic)
+export const getCommuteRoutes = async () => {
+  const [routes, on] = await Promise.all([source.getCommuteRoutes(), getFeatureSwitches()])
+  return routes.filter((route) => on.publicSharedRides || !route.isPublic)
+}
 export const getFeeInvoices = () => source.getFeeInvoices()
 export const getCompanyInvoices = () => source.getCompanyInvoices()
 export const getIncidents = () => source.getIncidents()
@@ -59,7 +88,10 @@ export const getMyAccounts = (app: "customer" | "driver" | "ops" | "company") =>
 export const requestPasswordCode: DataSource["requestPasswordCode"] = (login, portal) => source.requestPasswordCode(login, portal)
 export const changeMyPhone: DataSource["changeMyPhone"] = (app, id, phone) => source.changeMyPhone(app, id, phone)
 export const setPasswordWithCode: DataSource["setPasswordWithCode"] = (input) => source.setPasswordWithCode(input)
-export const getSignupFirms = async () => (await source.getSignupFirms()).filter(notSoleFirm)
+export const getSignupFirms = async () => {
+  const [firms, hidden] = await Promise.all([source.getSignupFirms(), soleHidden()])
+  return firms.filter((firm) => !hidden || firm.type !== "flyt_direct")
+}
 export const getSignInHistory = () => source.getSignInHistory()
 export const signOut = () => source.signOut()
 export const getDocumentFileUrl: DataSource["getDocumentFileUrl"] = (owner, ownerId, type) => source.getDocumentFileUrl(owner, ownerId, type)

@@ -1,7 +1,7 @@
 // Features that are not part of version 1 stay off. Anything behind a false flag is hidden.
 export const featureFlags = {
-  publicSharedRides: false,
-  privateOwnerCars: false,
+  // Step 20: publicSharedRides and privateOwnerCars moved to Ops > Settings > Compliance (lib/compliance.ts): they turn
+  // on only once their RURA question is Approved.
   cardPayments: false,
   // Step 3b: sign-in by phone and SMS code. Off: there is no SMS provider; everyone signs in with email and password.
   phoneSignIn: false,

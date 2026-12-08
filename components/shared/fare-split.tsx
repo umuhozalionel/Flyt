@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { receiptVat } from "@/lib/tax"
 import type { Firm, Trip } from "@/lib/types"
+import { useFeatures } from "@/lib/use-features"
 import { useLive } from "@/lib/use-live"
 
 /**
@@ -17,7 +18,9 @@ export function FareSplit({ trip, firm, companyName, total = true }: { trip: Tri
   const settings = useLive(() => api.getSettings(), ["extras"])
   const company = companyPart(trip)
   const customer = customerPart(trip)
-  const vat = settings.data ? receiptVat(trip.fare, settings.data, firm?.vatRegistered) : undefined
+  // Step 20: no VAT line of any kind until RRA's answer on passenger transport VAT is Approved and switched on.
+  const vatLinesOn = useFeatures().receiptVat
+  const vat = settings.data ? receiptVat(trip.fare, settings.data, firm?.vatRegistered, vatLinesOn) : undefined
   return (
     <div className="space-y-2 text-sm" data-testid="fare-split">
       {company > 0 && (
@@ -40,7 +43,7 @@ export function FareSplit({ trip, firm, companyName, total = true }: { trip: Tri
       )}
       {vat ? (
         <p className="text-xs text-muted-foreground">{t("tax.ofWhich", { rate: vat.rate, amount: formatMoney(vat.amount), fare: formatMoney(trip.fare) })}</p>
-      ) : settings.data && firm?.vatRegistered && !settings.data.vatIncluded ? (
+      ) : vatLinesOn && settings.data && firm?.vatRegistered && !settings.data.vatIncluded ? (
         <p className="text-xs text-muted-foreground">{t("tax.addedByFirm")}</p>
       ) : null}
     </div>
