@@ -1,3 +1,4 @@
+import { ACCESS_OFF, accountReason, makeTempPassword, MustChangePasswordError, TEMP_EXPIRED, TEMP_PASSWORD_HOURS, type AccountKind, type LoginAccount } from "../accounts"
 import { checkComplianceInput, effectiveSwitches, REGULATED_FEATURES, startComplianceItems, startFeatureSwitches, switchOnBlocked, type RegulatedFeature } from "../compliance"
 import { documentBlocks } from "../documents"
 import { riderForDriver } from "../driver"
@@ -596,6 +597,48 @@ function driverFor(account: LocalAccount) {
   return added
 }
 
+// ── Step 17 helpers ──
+/** Every customer, driver and team row of one login (by its email). */
+function rowsOfLogin(email: string): (Rider | Driver | AdminUser)[] {
+  const s = store()
+  return [...s.riders.filter((row) => rowLogin("rider", row) === email), ...s.drivers.filter((row) => rowLogin("driver", row) === email), ...s.admins.filter((row) => rowLogin("admin", row) === email)]
+}
+/** Access off, an expired temporary password, or (at sign-in) a temporary password to change first. */
+function loginGate(account: LocalAccount, signingIn = true) {
+  const rows = rowsOfLogin(account.email)
+  if (rows.some((row) => row.accessOffAt)) throw new Error(ACCESS_OFF)
+  const temp = rows.find((row) => row.mustChangePassword)
+  if (temp?.tempPasswordUntil && Date.parse(temp.tempPasswordUntil) < Date.now()) throw new Error(TEMP_EXPIRED)
+  if (temp && signingIn) throw new MustChangePasswordError()
+}
+/** A platform admin acting on someone else's login, with a reason. */
+function accountTarget(kind: AccountKind, id: string, reason: string) {
+  platformOnly()
+  needReason(accountReason(reason))
+  const s = store()
+  const rowKind = kind === "customer" ? "rider" : kind === "driver" ? "driver" : "admin"
+  const row = kind === "customer" ? s.riders.find((item) => item.id === id) : kind === "driver" ? s.drivers.find((item) => item.id === id) : s.admins.find((item) => item.id === id)
+  if (!row) throw new Error("Account not found")
+  const email = rowLogin(rowKind, row)
+  const account = email ? accountFor(email) : undefined
+  const me = actingAdmin()
+  if (me && ((kind === "staff" && me.id === id) || (!!email && rowLogin("admin", me) === email))) throw new Error("You can't do this to your own login")
+  const rows = email ? [...new Set([row, ...rowsOfLogin(email)])] : [row]
+  return { row, rows, account, entity: kind === "customer" ? "riders" : kind === "driver" ? "drivers" : "admins" }
+}
+/** Local data: sign-ins live in this browser, so "everywhere" is this browser's sign-in for those rows. */
+function endLocalSessions(rows: { id: string }[]) {
+  if (!isBrowser) return
+  const ids = new Set(rows.map((row) => row.id))
+  for (const key of [CUSTOMER_KEY, DRIVER_KEY, SESSION_ADMIN_KEY]) {
+    try {
+      if (ids.has(JSON.parse(localStorage.getItem(key) ?? "null") ?? localStorage.getItem(key) ?? "")) localStorage.removeItem(key)
+    } catch {
+      if (ids.has(localStorage.getItem(key) ?? "")) localStorage.removeItem(key)
+    }
+  }
+}
+
 // ── Step 9 helpers ──
 /** Only platform admins (in the browser, the signed-in staff member; tests run without one). */
 function platformOnly() {
@@ -747,6 +790,7 @@ export const mockSource: DataSource = {
   async signInCustomer(login, password) {
     await delay(300)
     const account = checkPassword(login, password, "customer")
+    loginGate(account)
     const rider = store().riders.find((item) => item.id === account.riderId)
     if (!rider) throw new Error("No customer account for this login yet. Sign up first.")
     logSignIn("sign_in", account.email, "customer")
@@ -781,6 +825,7 @@ export const mockSource: DataSource = {
   async signInDriverByEmail(login, password) {
     await delay(300)
     const account = checkPassword(login, password, "driver")
+    loginGate(account)
     const driver = driverFor(account)
     if (!driver) {
       if (store().drivers.some((item) => item.email?.toLowerCase() === account.email)) throw new Error('First time here? Choose "First time or forgot password" to get a code by email.')
@@ -793,6 +838,7 @@ export const mockSource: DataSource = {
   async signInStaff(login, password) {
     await delay(300)
     const account = checkPassword(login, password, "staff")
+    loginGate(account)
     const rows = staffRowsFor(account)
     if (!rows.length) {
       logSignIn("failed_sign_in", account.email, "staff")
@@ -804,7 +850,7 @@ export const mockSource: DataSource = {
     return staffSplit(rows)
   },
   async getStaffSignIn() {
-    const me = store().admins.find((admin) => admin.id === sessionAdmin() && admin.active !== false)
+    const me = store().admins.find((admin) => admin.id === sessionAdmin() && admin.active !== false && !admin.accessOffAt && !admin.mustChangePassword)
     const account = me?.email ? accountFor(me.email.toLowerCase()) : undefined
     return staffSplit(account ? staffRowsFor(account) : me ? [me] : [])
   },
@@ -819,8 +865,11 @@ export const mockSource: DataSource = {
         return ""
       }
     }
-    const customerId = s.riders.find((rider) => rider.id === stored(CUSTOMER_KEY))?.id
-    const driverId = s.drivers.find((driver) => driver.id === stored(DRIVER_KEY))?.id
+    // Step 17: a login whose access is off, or that must still change a temporary password, is not signed in.
+    const open = (row?: { accessOffAt?: string; mustChangePassword?: boolean }) => !!row && !row.accessOffAt && !row.mustChangePassword
+    const stripQuotes = (value: string) => value.replace(/^"|"$/g, "")
+    const customerId = s.riders.find((rider) => rider.id === stripQuotes(stored(CUSTOMER_KEY)) && open(rider))?.id
+    const driverId = s.drivers.find((driver) => driver.id === stripQuotes(stored(DRIVER_KEY)) && open(driver))?.id
     const staff = await this.getStaffSignIn()
     const signedIn = app === "customer" ? !!customerId : app === "driver" ? !!driverId : staff.ops.length + staff.company.length > 0
     return { signedIn, customerId, driverId, staff }
@@ -900,6 +949,87 @@ export const mockSource: DataSource = {
   async getSignInHistory() {
     await delay()
     return clone(store().signInHistory ?? [])
+  },
+
+  // ── Step 17: Ops > Accounts ──
+  async getAccounts() {
+    await delay()
+    platformOnly()
+    const s = store()
+    const lastSignIn = (email?: string) => (email ? (s.signInHistory ?? []).find((event) => event.email === email && event.event === "sign_in")?.at : undefined)
+    const row = (kind: AccountKind, item: Rider | Driver | AdminUser, detail?: string): LoginAccount => {
+      const email = rowLogin(kind === "customer" ? "rider" : kind === "driver" ? "driver" : "admin", item)
+      const account = email ? accountFor(email) : undefined
+      return {
+        kind,
+        id: item.id,
+        name: item.name,
+        email: email ?? item.email,
+        phone: item.phone,
+        detail,
+        hasLogin: !!account,
+        lastSignInAt: lastSignIn(account?.email),
+        accessOffAt: item.accessOffAt,
+        accessOffReason: item.accessOffReason,
+        mustChangePassword: !!item.mustChangePassword,
+        tempPasswordUntil: item.tempPasswordUntil,
+        archivedAt: item.archivedAt,
+      }
+    }
+    return clone([
+      ...s.riders.map((item) => row("customer", item)),
+      ...s.drivers.map((item) => row("driver", item, s.firms.find((firm) => firm.id === item.firmId)?.name)),
+      ...s.admins.map((item) => row("staff", item, item.role)),
+    ].sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)))
+  },
+  async setAccountAccess(kind, id, on, reason) {
+    await delay()
+    const target = accountTarget(kind, id, reason)
+    for (const item of target.rows) Object.assign(item, on ? { accessOffAt: undefined, accessOffReason: undefined } : { accessOffAt: nowIso(), accessOffReason: accountReason(reason) })
+    if (!on) endLocalSessions(target.rows)
+    commit(["riders", "drivers", "admins", "audit"])
+  },
+  async giveTempPassword(kind, id, reason) {
+    await delay()
+    const target = accountTarget(kind, id, reason)
+    if (!target.account) throw new Error("This person has no login yet. Send a reset code instead: it makes their login")
+    const password = makeTempPassword()
+    const fresh = newAccount(target.account.email, password, nowIso())
+    Object.assign(target.account, { salt: fresh.salt, hash: fresh.hash })
+    const until = new Date(Date.now() + TEMP_PASSWORD_HOURS * 3_600_000).toISOString()
+    for (const item of target.rows) Object.assign(item, { mustChangePassword: true, tempPasswordUntil: until })
+    endLocalSessions(target.rows)
+    commit(["riders", "drivers", "admins", "audit"])
+    return password
+  },
+  async signOutEverywhere(kind, id, reason) {
+    await delay()
+    const target = accountTarget(kind, id, reason)
+    if (!target.account) throw new Error("This person has no login yet")
+    endLocalSessions(target.rows)
+    recordAudit("changed", target.entity, id, { _action: "signed_out_everywhere" })
+    commit(["audit"])
+  },
+  async sendResetCode(kind, id, reason) {
+    await delay()
+    const target = accountTarget(kind, id, reason)
+    const email = target.account?.email ?? target.row.email?.toLowerCase()
+    if (!email) throw new Error("This person has no email to send a code to")
+    recordAudit("changed", target.entity, id, { _action: "reset_code_sent" })
+    commit(["audit"])
+    return this.requestPasswordCode(email, kind)
+  },
+  async changeMyPassword({ login, current, password, portal }) {
+    await delay(200)
+    const account = checkPassword(login, current, portal)
+    loginGate(account, false)
+    checkLocalPassword(password)
+    if (password === current) throw new Error("Choose a password different from the temporary one")
+    const fresh = newAccount(account.email, password, nowIso())
+    Object.assign(account, { salt: fresh.salt, hash: fresh.hash })
+    for (const item of rowsOfLogin(account.email)) Object.assign(item, { mustChangePassword: false, tempPasswordUntil: undefined })
+    logSignIn("password_reset", account.email, portal)
+    commit(["riders", "drivers", "admins", "audit"])
   },
 
   async signInRider({ phone, name, consent, joinCode }) {
@@ -2986,9 +3116,9 @@ function auditSnapshot(): Record<string, Rows> {
   const documents = [...s.drivers.flatMap((driver) => driver.documents.map((doc) => ({ ...doc, owner: driver.id }))), ...s.cars.flatMap((car) => car.documents.map((doc) => ({ ...doc, owner: car.id })))]
   return {
     firms: byKey(s.firms, (row) => row.id),
-    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "phoneVerified", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber", "email", "archivedAt"]),
+    drivers: byKey(s.drivers, (row) => row.id, ["name", "phone", "phoneVerified", "firmId", "approval", "suspendAfterTrip", "zone", "carId", "tipMomoNumber", "email", "archivedAt", "accessOffAt", "accessOffReason", "mustChangePassword", "tempPasswordUntil"]),
     cars: byKey(s.cars, (row) => row.id, ["firmId", "plate", "make", "model", "colour", "year", "seats", "power", "zone", "archivedAt"]),
-    riders: byKey(s.riders, (row) => row.id, ["name", "phone", "phoneVerified", "email", "language", "companyId", "archivedAt", "suspendedAt"]),
+    riders: byKey(s.riders, (row) => row.id, ["name", "phone", "phoneVerified", "email", "language", "companyId", "archivedAt", "suspendedAt", "accessOffAt", "accessOffReason", "mustChangePassword", "tempPasswordUntil"]),
     incidents: byKey(s.incidents, (row) => row.id, ["type", "status", "notes", "archivedAt"]),
     invoice_credits: byKey(s.invoiceCredits ?? [], (row) => row.id),
     pricing_changes: byKey(s.pricingChanges ?? [], (row) => row.id),

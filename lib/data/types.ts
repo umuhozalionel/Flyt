@@ -1,3 +1,4 @@
+import type { AccountKind, LoginAccount } from "../accounts"
 import type { ComplianceItem, ComplianceStatus, FeatureSwitch, FeatureSwitches, RegulatedFeature } from "../compliance"
 import type { RiderForDriver } from "../driver"
 import type { FareQuote } from "../pricing"
@@ -258,6 +259,17 @@ export interface DataSource {
   getSignupFirms(): Promise<SignupFirm[]>
   /** Sign-ins, failed sign-ins and password resets: all for platform admins, otherwise the person's own. */
   getSignInHistory(): Promise<SignInEvent[]>
+
+  // Step 17: Ops > Accounts (platform admins). Each action needs a reason and is in the audit log; never on your own login.
+  getAccounts(): Promise<LoginAccount[]>
+  setAccountAccess(kind: AccountKind, id: string, on: boolean, reason: string): Promise<void>
+  /** 12 random characters, returned once only. Must be changed at the next sign-in; stops working after 24 hours. */
+  giveTempPassword(kind: AccountKind, id: string, reason: string): Promise<string>
+  signOutEverywhere(kind: AccountKind, id: string, reason: string): Promise<void>
+  /** A 6-digit code to the login's email ("First time or forgot password"). */
+  sendResetCode(kind: AccountKind, id: string, reason: string): Promise<{ note?: string }>
+  /** After a temporary password: the person sets their own (sign-in then goes on as usual). */
+  changeMyPassword(input: { login: string; current: string; password: string; portal: AuthPortal }): Promise<void>
 
   // Phone sign-in: kept for later behind featureFlags.phoneSignIn (off). Nothing on screen uses it while it is off.
   requestSignInCode(phone: string): Promise<SignInCodeResult>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Field, Input } from "@/components/ui/input"
 import * as api from "@/lib/api"
 import type { AuthPortal } from "@/lib/api"
+import { MustChangePasswordError } from "@/lib/accounts"
 import { useT } from "@/lib/i18n"
 
 /** The page around every sign-in and sign-up form: logo, title, the form, and a toast for messages. */
@@ -176,14 +177,46 @@ export function SignInForm({ portal, toast, onSignIn }: { portal: AuthPortal; to
   const [login, setLogin] = useState("")
   const [password, setPassword] = useState("")
   const [resetting, setResetting] = useState(false)
+  // Step 17: signed in with a temporary password from Ops: choose a new one first.
+  const [changing, setChanging] = useState(false)
+  const [next, setNext] = useState("")
   const { busy, run } = useAuthAction(toast)
   if (resetting) return <PasswordCodeForm portal={portal} startLogin={login} toast={toast} onCancel={() => setResetting(false)} onDone={(address, next) => onSignIn(address, next)} />
+  if (changing)
+    return (
+      <form
+        className="mt-5 flex flex-col gap-3"
+        data-testid="must-change-password"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (next.length < 8) return toast(t("auth.tooShort"))
+          void run(async () => {
+            await api.changeMyPassword({ login, current: password, password: next, portal })
+            await onSignIn(login, next)
+          })
+        }}
+      >
+        <h2 className="text-base font-semibold">{t("auth.mustChange.title")}</h2>
+        <p className="text-sm text-muted-foreground">{t("auth.mustChange.detail")}</p>
+        <PasswordField id={`${portal}-new-password`} value={next} onChange={setNext} isNew label={t("auth.newPassword")} />
+        <Button type="submit" className="mt-1 min-h-12" disabled={busy}>
+          <KeyRound className="size-4" aria-hidden /> {t("auth.mustChange.save")}
+        </Button>
+      </form>
+    )
   return (
     <form
       className="mt-5 flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        void run(() => onSignIn(login, password))
+        void run(async () => {
+          try {
+            await onSignIn(login, password)
+          } catch (caught) {
+            if (caught instanceof MustChangePasswordError) return setChanging(true)
+            throw caught
+          }
+        })
       }}
     >
       <LoginField id={`${portal}-login`} value={login} onChange={setLogin} />

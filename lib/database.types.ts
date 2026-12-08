@@ -26,14 +26,14 @@ export type Database = {
           Tables: {
             "admins": {
                   Row: {
-                    "active": boolean,"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"company_id": string | null,"created_at": string,"deactivated_at": string | null,"email": string | null,"firm_id": string | null,"id": string,"name": string,"phone": string | null,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"role": Database["public"]['Enums']["admin_role"]
+                    "access_off_at": string | null,"access_off_reason": string | null,"active": boolean,"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"company_id": string | null,"created_at": string,"deactivated_at": string | null,"email": string | null,"firm_id": string | null,"id": string,"must_change_password": boolean,"name": string,"phone": string | null,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"role": Database["public"]['Enums']["admin_role"],"temp_password_until": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"company_id"?: string | null,"created_at"?: string,"deactivated_at"?: string | null,"email"?: string | null,"firm_id"?: string | null,"id": string,"name": string,"phone"?: string | null,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"role": Database["public"]['Enums']["admin_role"]
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"active"?: boolean,"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"company_id"?: string | null,"created_at"?: string,"deactivated_at"?: string | null,"email"?: string | null,"firm_id"?: string | null,"id": string,"must_change_password"?: boolean,"name": string,"phone"?: string | null,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"role": Database["public"]['Enums']["admin_role"],"temp_password_until"?: string | null
                   }
                   Update: {
-                    "active"?: boolean,"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"company_id"?: string | null,"created_at"?: string,"deactivated_at"?: string | null,"email"?: string | null,"firm_id"?: string | null,"id"?: string,"name"?: string,"phone"?: string | null,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"role"?: Database["public"]['Enums']["admin_role"]
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"active"?: boolean,"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"company_id"?: string | null,"created_at"?: string,"deactivated_at"?: string | null,"email"?: string | null,"firm_id"?: string | null,"id"?: string,"must_change_password"?: boolean,"name"?: string,"phone"?: string | null,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"role"?: Database["public"]['Enums']["admin_role"],"temp_password_until"?: string | null
                   }
                   Relationships: [
                     {
@@ -392,14 +392,14 @@ isOneToOne: true
                   ]
                 },"drivers": {
                   Row: {
-                    "approval": Database["public"]['Enums']["driver_approval"],"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"car_id": string | null,"email": string | null,"firm_id": string,"id": string,"name": string,"phone": string,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"rating": number,"status": Database["public"]['Enums']["driver_presence"],"suspend_after_trip": boolean,"tip_momo_number": string | null,"tips_opt_in": boolean,"zone": string
+                    "access_off_at": string | null,"access_off_reason": string | null,"approval": Database["public"]['Enums']["driver_approval"],"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"car_id": string | null,"email": string | null,"firm_id": string,"id": string,"must_change_password": boolean,"name": string,"phone": string,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"rating": number,"status": Database["public"]['Enums']["driver_presence"],"suspend_after_trip": boolean,"temp_password_until": string | null,"tip_momo_number": string | null,"tips_opt_in": boolean,"zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id": string,"id": string,"name": string,"phone": string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone": string
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id": string,"id": string,"must_change_password"?: boolean,"name": string,"phone": string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"temp_password_until"?: string | null,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone": string
                   }
                   Update: {
-                    "approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id"?: string,"id"?: string,"name"?: string,"phone"?: string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone"?: string
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id"?: string,"id"?: string,"must_change_password"?: boolean,"name"?: string,"phone"?: string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"temp_password_until"?: string | null,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone"?: string
                   }
                   Relationships: [
                     {
@@ -780,14 +780,14 @@ isOneToOne: true
                   ]
                 },"riders": {
                   Row: {
-                    "archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"benefit_id": string | null,"company_id": string | null,"consent_at": string | null,"created_at": string,"email": string | null,"emergency_contacts": NonNullable<Json>,"id": string,"language": Database["public"]['Enums']["language"],"name": string,"phone": string,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"saved_places": NonNullable<Json>,"suspend_reason": string | null,"suspended_at": string | null
+                    "access_off_at": string | null,"access_off_reason": string | null,"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"benefit_id": string | null,"company_id": string | null,"consent_at": string | null,"created_at": string,"email": string | null,"emergency_contacts": NonNullable<Json>,"id": string,"language": Database["public"]['Enums']["language"],"must_change_password": boolean,"name": string,"phone": string,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"saved_places": NonNullable<Json>,"suspend_reason": string | null,"suspended_at": string | null,"temp_password_until": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"benefit_id"?: string | null,"company_id"?: string | null,"consent_at"?: string | null,"created_at"?: string,"email"?: string | null,"emergency_contacts"?: NonNullable<Json>,"id": string,"language"?: Database["public"]['Enums']["language"],"name": string,"phone": string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"saved_places"?: NonNullable<Json>,"suspend_reason"?: string | null,"suspended_at"?: string | null
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"benefit_id"?: string | null,"company_id"?: string | null,"consent_at"?: string | null,"created_at"?: string,"email"?: string | null,"emergency_contacts"?: NonNullable<Json>,"id": string,"language"?: Database["public"]['Enums']["language"],"must_change_password"?: boolean,"name": string,"phone": string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"saved_places"?: NonNullable<Json>,"suspend_reason"?: string | null,"suspended_at"?: string | null,"temp_password_until"?: string | null
                   }
                   Update: {
-                    "archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"benefit_id"?: string | null,"company_id"?: string | null,"consent_at"?: string | null,"created_at"?: string,"email"?: string | null,"emergency_contacts"?: NonNullable<Json>,"id"?: string,"language"?: Database["public"]['Enums']["language"],"name"?: string,"phone"?: string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"saved_places"?: NonNullable<Json>,"suspend_reason"?: string | null,"suspended_at"?: string | null
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"benefit_id"?: string | null,"company_id"?: string | null,"consent_at"?: string | null,"created_at"?: string,"email"?: string | null,"emergency_contacts"?: NonNullable<Json>,"id"?: string,"language"?: Database["public"]['Enums']["language"],"must_change_password"?: boolean,"name"?: string,"phone"?: string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"saved_places"?: NonNullable<Json>,"suspend_reason"?: string | null,"suspended_at"?: string | null,"temp_password_until"?: string | null
                   }
                   Relationships: [
                     {
@@ -1000,7 +1000,9 @@ isOneToOne: false
           Functions: {
             "accept_invite":
 { Args: { "p_invite": string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -1011,6 +1013,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -1018,7 +1021,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -1028,7 +1032,9 @@ isOneToOne: false
       } },
 "add_admin":
 { Args: { "p_company"?: string,"p_email"?: string,"p_firm"?: string,"p_name": string,"p_phone": string,"p_role": Database["public"]['Enums']["admin_role"] }; Returns: {
-              "active": boolean,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"active": boolean,
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -1038,12 +1044,14 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string | null,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string | null,
 "phone_key": string | null,
 "phone_verified": boolean,
 "phone_verified_at": string | null,
-"role": Database["public"]['Enums']["admin_role"]
+"role": Database["public"]['Enums']["admin_role"],
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -1100,7 +1108,9 @@ isOneToOne: false
       } },
 "add_driver":
 { Args: { "p": Json }; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -1108,6 +1118,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -1116,6 +1127,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -1173,7 +1185,9 @@ isOneToOne: false
       } },
 "add_staff":
 { Args: { "p_company": string,"p_name": string,"p_phone": string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -1184,6 +1198,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -1191,7 +1206,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -1363,7 +1379,9 @@ isOneToOne: false
                            },
 "claim_admin":
 { Args: { "p_portal": string }; Returns: {
-              "active": boolean,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"active": boolean,
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -1373,12 +1391,14 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string | null,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string | null,
 "phone_key": string | null,
 "phone_verified": boolean,
 "phone_verified_at": string | null,
-"role": Database["public"]['Enums']["admin_role"]
+"role": Database["public"]['Enums']["admin_role"],
+"temp_password_until": string | null
             }[]
                           SetofOptions: {
         from: "*"
@@ -1388,7 +1408,9 @@ isOneToOne: false
       } },
 "claim_driver":
 { Args: Record<PropertyKey, never>; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -1396,6 +1418,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -1404,6 +1427,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -1910,9 +1934,14 @@ isOneToOne: false
 "get_push_settings":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"give_temp_password":
+{ Args: { "p_id": string,"p_kind": string,"p_reason": string }; Returns: string
+                           },
 "invite_admin":
 { Args: { "p_company"?: string,"p_email": string,"p_firm"?: string,"p_name": string,"p_phone"?: string,"p_role": Database["public"]['Enums']["admin_role"] }; Returns: {
-              "active": boolean,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"active": boolean,
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -1922,12 +1951,14 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string | null,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string | null,
 "phone_key": string | null,
 "phone_verified": boolean,
 "phone_verified_at": string | null,
-"role": Database["public"]['Enums']["admin_role"]
+"role": Database["public"]['Enums']["admin_role"],
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -1940,7 +1971,9 @@ isOneToOne: false
                            },
 "leave_company":
 { Args: Record<PropertyKey, never>; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -1951,6 +1984,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -1958,7 +1992,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -2140,11 +2175,20 @@ isOneToOne: false
 "my_admin_status":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"my_login_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "note_code_attempt":
 { Args: { "p_agent"?: string,"p_device"?: string,"p_event": string,"p_login": string,"p_portal": string }; Returns: number
                            },
+"note_reset_code":
+{ Args: { "p_id": string,"p_kind": string,"p_reason": string }; Returns: string
+                           },
 "offer_ends_at":
 { Args: { "p_trip": string }; Returns: string
+                           },
+"ops_accounts":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "ops_book_again":
 { Args: { "p_reason": string,"p_trip": string }; Returns: {
@@ -2428,7 +2472,9 @@ isOneToOne: false
       } },
 "ops_update_customer":
 { Args: { "p_language": Database["public"]['Enums']["language"],"p_name": string,"p_phone": string,"p_reason"?: string,"p_rider": string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -2439,6 +2485,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -2446,7 +2493,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -2454,6 +2502,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"password_changed":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "pause_trip":
 { Args: { "p_trip": string }; Returns: {
               "accepted_at": string | null,
@@ -2770,7 +2821,9 @@ isOneToOne: false
       } },
 "register_driver":
 { Args: { "p_consent"?: boolean,"p_firm": string,"p_name": string,"p_phone": string }; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -2778,6 +2831,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -2786,6 +2840,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -2798,7 +2853,9 @@ isOneToOne: false
       } },
 "register_rider":
 { Args: { "p_consent"?: boolean,"p_name"?: string,"p_phone"?: string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -2809,6 +2866,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -2816,7 +2874,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -2829,7 +2888,9 @@ isOneToOne: false
                            },
 "remove_staff":
 { Args: { "p_company": string,"p_rider": string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -2840,6 +2901,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -2847,7 +2909,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3251,12 +3314,17 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"set_account_access":
+{ Args: { "p_id": string,"p_kind": string,"p_on": boolean,"p_reason": string }; Returns: undefined
+                           },
 "set_active_plan":
 { Args: { "p_name": Database["public"]['Enums']["plan_name"] }; Returns: undefined
                            },
 "set_admin_active":
 { Args: { "p_active": boolean,"p_admin": string }; Returns: {
-              "active": boolean,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"active": boolean,
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -3266,12 +3334,14 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string | null,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string | null,
 "phone_key": string | null,
 "phone_verified": boolean,
 "phone_verified_at": string | null,
-"role": Database["public"]['Enums']["admin_role"]
+"role": Database["public"]['Enums']["admin_role"],
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3281,7 +3351,9 @@ isOneToOne: false
       } },
 "set_admin_phone":
 { Args: { "p_admin": string,"p_phone": string,"p_reason"?: string }; Returns: {
-              "active": boolean,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"active": boolean,
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -3291,12 +3363,14 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string | null,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string | null,
 "phone_key": string | null,
 "phone_verified": boolean,
 "phone_verified_at": string | null,
-"role": Database["public"]['Enums']["admin_role"]
+"role": Database["public"]['Enums']["admin_role"],
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3354,7 +3428,9 @@ isOneToOne: false
       } },
 "set_customer_suspended":
 { Args: { "p_reason": string,"p_rider": string,"p_suspended": boolean }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -3365,6 +3441,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -3372,7 +3449,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3385,7 +3463,9 @@ isOneToOne: false
                            },
 "set_driver_approval":
 { Args: { "p_approval": Database["public"]['Enums']["driver_approval"],"p_driver": string }; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -3393,6 +3473,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -3401,6 +3482,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -3426,7 +3508,9 @@ isOneToOne: false
       } },
 "set_driver_presence":
 { Args: { "p_presence": Database["public"]['Enums']["driver_presence"] }; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -3434,6 +3518,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -3442,6 +3527,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -3620,7 +3706,9 @@ isOneToOne: false
                            },
 "set_staff_benefit":
 { Args: { "p_benefit": string,"p_rider": string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -3631,6 +3719,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -3638,7 +3727,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3666,7 +3756,9 @@ isOneToOne: false
       } },
 "set_tip_settings":
 { Args: { "p_number"?: string,"p_opt_in": boolean }; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -3674,6 +3766,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -3682,6 +3775,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -3700,6 +3794,9 @@ isOneToOne: false
                            },
 "sign_in_check":
 { Args: { "p_agent"?: string,"p_device"?: string,"p_login": string,"p_password": string,"p_portal": string }; Returns: string
+                           },
+"sign_out_everywhere":
+{ Args: { "p_id": string,"p_kind": string,"p_reason": string }; Returns: undefined
                            },
 "signup_firms":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -3872,7 +3969,9 @@ isOneToOne: false
                            },
 "unlink_customer_company":
 { Args: { "p_reason": string,"p_rider": string }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -3883,6 +3982,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -3890,7 +3990,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3900,7 +4001,9 @@ isOneToOne: false
       } },
 "update_admin":
 { Args: { "p_admin": string,"p_company"?: string,"p_firm"?: string,"p_name": string,"p_role": Database["public"]['Enums']["admin_role"] }; Returns: {
-              "active": boolean,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"active": boolean,
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -3910,12 +4013,14 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string | null,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string | null,
 "phone_key": string | null,
 "phone_verified": boolean,
 "phone_verified_at": string | null,
-"role": Database["public"]['Enums']["admin_role"]
+"role": Database["public"]['Enums']["admin_role"],
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3995,7 +4100,9 @@ isOneToOne: false
       } },
 "update_driver":
 { Args: { "p": Json,"p_driver": string }; Returns: {
-              "approval": Database["public"]['Enums']["driver_approval"],
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"approval": Database["public"]['Enums']["driver_approval"],
 "archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
@@ -4003,6 +4110,7 @@ isOneToOne: false
 "email": string | null,
 "firm_id": string,
 "id": string,
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -4011,6 +4119,7 @@ isOneToOne: false
 "rating": number,
 "status": Database["public"]['Enums']["driver_presence"],
 "suspend_after_trip": boolean,
+"temp_password_until": string | null,
 "tip_momo_number": string | null,
 "tips_opt_in": boolean,
 "zone": string
@@ -4089,7 +4198,9 @@ isOneToOne: false
                            },
 "update_rider_profile":
 { Args: { "p_emergency_contacts"?: Json,"p_language"?: Database["public"]['Enums']["language"],"p_name"?: string,"p_saved_places"?: Json }; Returns: {
-              "archive_reason": string | null,
+              "access_off_at": string | null,
+"access_off_reason": string | null,
+"archive_reason": string | null,
 "archived_at": string | null,
 "auth_user_id": string | null,
 "benefit_id": string | null,
@@ -4100,6 +4211,7 @@ isOneToOne: false
 "emergency_contacts": NonNullable<Json>,
 "id": string,
 "language": Database["public"]['Enums']["language"],
+"must_change_password": boolean,
 "name": string,
 "phone": string,
 "phone_key": string | null,
@@ -4107,7 +4219,8 @@ isOneToOne: false
 "phone_verified_at": string | null,
 "saved_places": NonNullable<Json>,
 "suspend_reason": string | null,
-"suspended_at": string | null
+"suspended_at": string | null,
+"temp_password_until": string | null
             }
                           SetofOptions: {
         from: "*"

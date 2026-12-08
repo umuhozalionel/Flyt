@@ -1,3 +1,4 @@
+import type { LoginControls } from "./accounts"
 // Shared data types. Every money value is a whole number of Rwandan francs (Rwf).
 // Every timestamp is an ISO 8601 string in UTC; screens show it in Africa/Kigali time.
 
@@ -67,7 +68,7 @@ export interface ComplianceDocument {
 export interface SavedPlace { id: string; label: string; placeId: PlaceId }
 export interface EmergencyContact { id: string; name: string; phone: string }
 
-export interface Rider {
+export interface Rider extends LoginControls {
   id: string
   name: string
   phone: string
@@ -174,7 +175,7 @@ export interface Firm {
   archiveReason?: string
 }
 
-export interface Driver {
+export interface Driver extends LoginControls {
   id: string
   firmId: string
   name: string
@@ -355,7 +356,7 @@ export interface PlaceHit { name: string; area?: string; district?: string; lat:
 /** Step 13: road distance between two points, or "estimated" when routing is not available. */
 export type RouteResult = { source: "road"; km: number; minutes: number } | { source: "estimated" }
 
-export interface AdminUser {
+export interface AdminUser extends LoginControls {
   id: string
   name: string
   /** Older team rows were added by phone; new ones are invited by email. */

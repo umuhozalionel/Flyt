@@ -1,6 +1,7 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js"
 import { ALL_FEATURES_OFF, type ComplianceItem, type FeatureSwitch, type FeatureSwitches } from "../compliance"
 import { isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
+import { accountReason, MustChangePasswordError, type LoginAccount } from "../accounts"
 import type { Database } from "../database.types"
 import { isEmailLogin, normalizePhone } from "../format"
 import { defaultSettings } from "../additions"
@@ -272,7 +273,7 @@ async function passwordSignIn(login: string, password: string, portal: AuthPorta
   if (!password) throw new Error("Enter your password")
   const agent = typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 300)
   const { data: found, error: checkError } = await db().rpc("sign_in_check", { p_login: key, p_password: password, p_portal: portal, p_agent: agent ?? undefined, p_device: deviceId() })
-  if (checkError) throw new Error(/too many tries/i.test(checkError.message) ? checkError.message : authMessage(checkError.message))
+  if (checkError) throw new Error(/too many tries|switched off|temporary password/i.test(checkError.message) ? checkError.message : authMessage(checkError.message))
   if (!found) throw new Error(WRONG_LOGIN)
   const address = String(found)
   const { error } = await db().auth.signInWithPassword({ email: address, password })
@@ -280,6 +281,9 @@ async function passwordSignIn(login: string, password: string, portal: AuthPorta
     await logAuth("failed_sign_in", address, portal)
     throw new Error(authMessage(error.message))
   }
+  // Step 17: a temporary password from Ops must be changed first (every role check says no until then).
+  const state = await rpc<{ mustChangePassword?: boolean }>("my_login_state").catch(() => ({ mustChangePassword: false }))
+  if (state.mustChangePassword) throw new MustChangePasswordError()
   return address
 }
 /** Make the login, or (an existing login with the right password) sign in to it. False: "confirm your email" is on. */
@@ -524,6 +528,24 @@ export const supabaseSource: DataSource = {
   },
   async getSignupFirms() {
     return camelAll<SignupFirm>(await rpc<Row[]>("signup_firms"))
+  },
+  getAccounts: async () => (await rpc<LoginAccount[]>("ops_accounts")).map((row) => camel<LoginAccount>(row as unknown as Row)),
+  setAccountAccess: (kind, id, on, reason) => write(["audit", "riders", "drivers", "admins"], () => rpc("set_account_access", { p_kind: kind, p_id: id, p_on: on, p_reason: accountReason(reason) })),
+  giveTempPassword: (kind, id, reason) => write(["audit", "riders", "drivers", "admins"], () => rpc<string>("give_temp_password", { p_kind: kind, p_id: id, p_reason: accountReason(reason) })),
+  signOutEverywhere: (kind, id, reason) => write(["audit"], () => rpc("sign_out_everywhere", { p_kind: kind, p_id: id, p_reason: accountReason(reason) })),
+  async sendResetCode(kind, id, reason) {
+    const email = await write(["audit"], () => rpc<string>("note_reset_code", { p_kind: kind, p_id: id, p_reason: accountReason(reason) }))
+    await accountCode({ action: "send", login: email, portal: kind })
+    return { note: isLocalSupabase ? "Local Supabase: the code is in the local inbox at http://127.0.0.1:54324" : undefined }
+  },
+  async changeMyPassword({ password, portal }) {
+    checkPassword(password)
+    const { data } = await db().auth.getSession()
+    if (!data.session) throw new Error("Sign in again with the temporary password")
+    const { error } = await db().auth.updateUser({ password })
+    if (error) throw new Error(/same.*password|different from the old/i.test(error.message) ? "Choose a password different from the temporary one" : authMessage(error.message))
+    await rpc("password_changed")
+    await logAuth("password_reset", data.session.user.email ?? "", portal)
   },
   async getSignInHistory() {
     const { data, error } = await db().from("sign_in_history").select("*").order("at", { ascending: false }).limit(500)

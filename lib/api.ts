@@ -180,6 +180,13 @@ export const setActivePlan: DataSource["setActivePlan"] = (name) => source.setAc
 export const updatePlan: DataSource["updatePlan"] = (name, values) => source.updatePlan(name, values)
 export const updateAirportZones: DataSource["updateAirportZones"] = (zones) => source.updateAirportZones(zones)
 export const setTariff: DataSource["setTariff"] = (tariff) => source.setTariff(tariff)
+// Step 17: Ops > Accounts.
+export const getAccounts = () => source.getAccounts()
+export const setAccountAccess: DataSource["setAccountAccess"] = (kind, id, on, reason) => source.setAccountAccess(kind, id, on, reason)
+export const giveTempPassword: DataSource["giveTempPassword"] = (kind, id, reason) => source.giveTempPassword(kind, id, reason)
+export const signOutEverywhere: DataSource["signOutEverywhere"] = (kind, id, reason) => source.signOutEverywhere(kind, id, reason)
+export const sendResetCode: DataSource["sendResetCode"] = (kind, id, reason) => source.sendResetCode(kind, id, reason)
+export const changeMyPassword: DataSource["changeMyPassword"] = (input) => source.changeMyPassword(input)
 // Step 13: search by name and road distance, through our server (lib/geo-search.ts), the same for both data sources.
 export { getRoute, hitAddress, hitDetail, matchLocal, searchPlaces } from "./geo-search"
 export const setFirmFee: DataSource["setFirmFee"] = (firmId, feePercent) => source.setFirmFee(firmId, feePercent)
