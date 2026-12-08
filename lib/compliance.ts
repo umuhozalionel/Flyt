@@ -31,6 +31,7 @@ export const COMPLIANCE_QUESTIONS: { id: string; authority: Authority; question:
   { id: "rura-rented-cars", authority: "RURA", question: "May rented cars carry paying passengers (youth driver programme with rental firms)?" },
   { id: "rura-bus-licences", authority: "RURA", question: "Which licences are needed for minibus, bus and school-bus services?" },
   { id: "rura-platform-registration", authority: "RURA", question: "Can RURA issue a registration certificate for an online platform (RRA asks for it for VAT)?" },
+  { id: "rura-shared-seats", authority: "RURA", question: "May an app sell individual seats on shared routes, and under which licence?" },
   { id: "rra-transport-vat", authority: "RRA", question: "Is passenger transport by taxi VAT exempt, or charged at 18%?" },
   { id: "rra-platform-fee-vat", authority: "RRA", question: "Is VAT due on the platform fee under the April 2026 online services order, and from when?" },
   { id: "rra-ebm-issuer", authority: "RRA", question: "Who issues the EBM receipt: for a firm driver, a sole driver, and a ride a company pays for?" },
@@ -50,7 +51,7 @@ export type RegulatedFeature = "liveMeter" | "privateOwnerCars" | "publicSharedR
 export const REGULATED_FEATURES: { feature: RegulatedFeature; itemId: string }[] = [
   { feature: "liveMeter", itemId: "rura-meter" },
   { feature: "privateOwnerCars", itemId: "rura-sole-drivers" },
-  { feature: "publicSharedRides", itemId: "rura-platform-licence" },
+  { feature: "publicSharedRides", itemId: "rura-shared-seats" },
   { feature: "receiptVat", itemId: "rra-transport-vat" },
   { feature: "youthRental", itemId: "rura-rented-cars" },
   { feature: "schoolServices", itemId: "rura-bus-licences" },

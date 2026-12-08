@@ -15,10 +15,10 @@ beforeEach(() => __resetMockStore(buildTestData(new Date())))
 const approve = (id: string) => api.updateComplianceItem(id, { status: "approved", askedOn: "2026-12-01", reference: "RURA/2026/123" })
 
 describe("start rows", () => {
-  test("7 RURA, 4 RRA and 3 NCSA questions, all Not asked; every feature off", async () => {
+  test("8 RURA, 4 RRA and 3 NCSA questions, all Not asked; every feature off", async () => {
     const items = await api.getComplianceItems()
-    expect(items).toHaveLength(14)
-    expect(items.filter((item) => item.authority === "RURA")).toHaveLength(7)
+    expect(items).toHaveLength(15)
+    expect(items.filter((item) => item.authority === "RURA")).toHaveLength(8)
     expect(items.filter((item) => item.authority === "RRA")).toHaveLength(4)
     expect(items.filter((item) => item.authority === "NCSA")).toHaveLength(3)
     expect(items.every((item) => item.status === "not_asked" && !item.askedOn && !item.letterName)).toBe(true)
@@ -37,8 +37,28 @@ describe("start rows", () => {
   test("the start data and older local data get the rows too", async () => {
     const back = buildTestData(new Date())
     __resetMockStore(buildSeed(new Date()))
-    expect(await api.getComplianceItems()).toHaveLength(14)
+    expect(await api.getComplianceItems()).toHaveLength(15)
     __resetMockStore(back) // puts the test data's places back for the next tests
+  })
+})
+
+describe("seat sales question (fix)", () => {
+  test("public shared rides wait for the seat-sales question, listed after the other RURA questions", async () => {
+    const items = await api.getComplianceItems()
+    const seats = items.find((item) => item.id === "rura-shared-seats")
+    expect(seats).toMatchObject({ authority: "RURA", status: "not_asked", question: "May an app sell individual seats on shared routes, and under which licence?" })
+    expect(items.filter((item) => item.authority === "RURA").at(-1)?.id).toBe("rura-shared-seats")
+    expect(REGULATED_FEATURES.find((row) => row.feature === "publicSharedRides")?.itemId).toBe("rura-shared-seats")
+  })
+
+  test("local data saved before the fix gets the new question, and public shared rides go off", async () => {
+    const old = buildTestData(new Date())
+    old.compliance = startComplianceItems().filter((item) => item.id !== "rura-shared-seats").map((item) => (item.id === "rura-platform-licence" ? { ...item, status: "approved" as const, askedOn: "2026-12-01" } : item))
+    old.featureSwitches = startFeatureSwitches().map((row) => (row.feature === "publicSharedRides" ? { ...row, itemId: "rura-platform-licence", enabled: true } : row))
+    __resetMockStore(old)
+    expect(await api.getComplianceItems()).toHaveLength(15)
+    expect((await api.getComplianceItems()).find((item) => item.id === "rura-platform-licence")?.status).toBe("approved")
+    expect((await api.getFeatureSwitches()).publicSharedRides).toBe(false)
   })
 })
 
@@ -79,7 +99,7 @@ describe("locked features", () => {
   })
 
   test("Approved but not switched on stays off (switching on is its own confirmed step)", async () => {
-    await approve("rura-platform-licence")
+    await approve("rura-shared-seats")
     expect((await api.getFeatureSwitches()).publicSharedRides).toBe(false)
   })
 
@@ -118,7 +138,9 @@ describe("locked features", () => {
     const places = (await api.getPlaces()).places.map((place) => place.id)
     const route = await api.saveCommuteRoute({ name: "Public test route", stops: [places[0], places[1]], departureTimes: ["07:30"], seatsPerCar: 3, riderIds: [], isPublic: true })
     expect((await appApi.getCommuteRoutes()).some((item) => item.id === route.id)).toBe(false)
-    await approve("rura-platform-licence")
+    await approve("rura-platform-licence") // the platform licence is not enough
+    await expect(appApi.setFeatureSwitch("publicSharedRides", true)).rejects.toThrow("Approved")
+    await approve("rura-shared-seats")
     await appApi.setFeatureSwitch("publicSharedRides", true)
     expect((await appApi.getCommuteRoutes()).some((item) => item.id === route.id)).toBe(true)
   })

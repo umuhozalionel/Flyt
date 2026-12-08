@@ -3,7 +3,7 @@
 begin;
 \ir fixtures/test_data.psql
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(33);
 
 create function pg_temp.act_as(person text) returns void language plpgsql as $$
 begin
@@ -24,8 +24,11 @@ begin
 end $$;
 
 -- ── Start rows ──
-select is((select count(*)::int from compliance_items), 14, '14 questions');
-select results_eq($$select authority, count(*)::int from compliance_items group by authority order by authority$$, $$values ('NCSA', 3), ('RRA', 4), ('RURA', 7)$$, '7 RURA, 4 RRA, 3 NCSA');
+select is((select count(*)::int from compliance_items), 15, '15 questions');
+select results_eq($$select authority, count(*)::int from compliance_items group by authority order by authority$$, $$values ('NCSA', 3), ('RRA', 4), ('RURA', 8)$$, '8 RURA, 4 RRA, 3 NCSA');
+select is((select item_id from feature_switches where feature = 'publicSharedRides'), 'rura-shared-seats', 'public shared rides wait for the seat-sales question');
+select is((select question from compliance_items where id = 'rura-shared-seats'), 'May an app sell individual seats on shared routes, and under which licence?', '... worded as asked');
+select is((select array_agg(id order by sort) from compliance_items where authority = 'RURA'), array['rura-tariff', 'rura-platform-licence', 'rura-sole-drivers', 'rura-meter', 'rura-rented-cars', 'rura-bus-licences', 'rura-platform-registration', 'rura-shared-seats'], '... after the other RURA questions');
 select is((select count(*)::int from compliance_items where status <> 'not_asked'), 0, 'all Not asked');
 select is((select count(*)::int from feature_switches where enabled), 0, 'every feature switched off');
 select is(feature_switches(), '{"liveMeter": false, "receiptVat": false, "youthRental": false, "schoolServices": false, "privateOwnerCars": false, "publicSharedRides": false}'::jsonb, 'feature_switches(): all off');
@@ -45,7 +48,7 @@ select throws_ok($$ select set_compliance_letter('rura-meter', 'rura-meter/1.pdf
 
 -- ── A platform admin ──
 select pg_temp.act_as('admin-1');
-select is((select count(*)::int from compliance_items), 14, 'a platform admin sees every question');
+select is((select count(*)::int from compliance_items), 15, 'a platform admin sees every question');
 select throws_ok($$ select update_compliance_item('rura-meter', 'asked', null, null, null) $$, 'P0001', 'Give the date the question was asked', 'asked needs the date');
 select lives_ok($$ select update_compliance_item('rura-meter', 'answer_received', date '2026-12-01', ' RURA/ICT/2026/7 ', 'Reply received') $$, 'status, date, reference and note saved');
 select is((select reference from compliance_items where id = 'rura-meter'), 'RURA/ICT/2026/7', '... reference trimmed');
@@ -62,7 +65,7 @@ select is((feature_switches()->>'liveMeter')::boolean, false, '... the feature w
 -- ── Public shared rides follow their switch ──
 select is(app.public_rides_on(), false, 'public rides off');
 select pg_temp.as_runner();
-update compliance_items set status = 'approved', asked_on = current_date where id = 'rura-platform-licence';
+update compliance_items set status = 'approved', asked_on = current_date where id = 'rura-shared-seats';
 update feature_switches set enabled = true where feature = 'publicSharedRides';
 select is(app.public_rides_on(), true, 'public rides on once Approved and switched on');
 

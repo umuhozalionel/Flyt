@@ -174,7 +174,7 @@ select pg_temp.act_as('admin-1');
 select throws_ok($$ select set_setting('public_shared_rides', 'true') $$, null, null, 'public shared rides are not switched on from Ops');
 select pg_temp.as_runner();
 -- Step 20: public shared rides are on once their compliance question is Approved and the switch is on.
-update compliance_items set status = 'approved', asked_on = current_date where id = 'rura-platform-licence';
+update compliance_items set status = 'approved', asked_on = current_date where id = 'rura-shared-seats';
 update feature_switches set enabled = true where feature = 'publicSharedRides';
 select pg_temp.act_as('rider-21');
 select is((select count(*)::integer from commute_routes where id = 'route-pub'), 1, 'once switched on (Compliance), any customer sees a public route');

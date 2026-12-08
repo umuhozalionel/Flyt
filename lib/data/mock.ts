@@ -1,4 +1,4 @@
-import { checkComplianceInput, effectiveSwitches, startComplianceItems, startFeatureSwitches, switchOnBlocked, type RegulatedFeature } from "../compliance"
+import { checkComplianceInput, effectiveSwitches, REGULATED_FEATURES, startComplianceItems, startFeatureSwitches, switchOnBlocked, type RegulatedFeature } from "../compliance"
 import { documentBlocks } from "../documents"
 import { riderForDriver } from "../driver"
 import { pickupEtas, pickupMinutes } from "../eta"
@@ -2924,6 +2924,16 @@ function needReason(reason: string) {
 function complianceOf(s: MockDb) {
   s.compliance ??= startComplianceItems()
   s.featureSwitches ??= startFeatureSwitches()
+  // Questions added later (like 20261208000900_compliance_shared_seats.sql): added as "Not asked", in their place.
+  const start = startComplianceItems()
+  if (start.some((row) => !s.compliance!.some((item) => item.id === row.id))) {
+    s.compliance = start.map((row) => ({ ...row, ...s.compliance!.find((item) => item.id === row.id), sort: row.sort }))
+  }
+  // A feature moved to another question goes off until that question is Approved and it is switched on again.
+  for (const link of REGULATED_FEATURES) {
+    const row = s.featureSwitches.find((item) => item.feature === link.feature)
+    if (row && row.itemId !== link.itemId) Object.assign(row, { itemId: link.itemId, enabled: false })
+  }
   return { items: s.compliance, switches: s.featureSwitches }
 }
 
