@@ -188,7 +188,7 @@ export const signOutEverywhere: DataSource["signOutEverywhere"] = (kind, id, rea
 export const sendResetCode: DataSource["sendResetCode"] = (kind, id, reason) => source.sendResetCode(kind, id, reason)
 export const changeMyPassword: DataSource["changeMyPassword"] = (input) => source.changeMyPassword(input)
 // Step 13: search by name and road distance, through our server (lib/geo-search.ts), the same for both data sources.
-export { getRoute, hitAddress, hitDetail, matchLocal, searchPlaces } from "./geo-search"
+export { getRoute, goodMatch, hitAddress, hitDetail, lookupPlaces, matchLocal, rememberPlace, searchPlaces } from "./geo-search"
 export const setFirmFee: DataSource["setFirmFee"] = (firmId, feePercent) => source.setFirmFee(firmId, feePercent)
 export const correctTripFare: DataSource["correctTripFare"] = (input) => source.correctTripFare(input)
 export const setFirmRates: DataSource["setFirmRates"] = (firmId, rates) => source.setFirmRates(firmId, rates)

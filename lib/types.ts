@@ -351,7 +351,17 @@ export interface Tariff {
 }
 
 /** Step 13: a place found by name (Photon, via our server), or one of ours, saved or recent. */
-export interface PlaceHit { name: string; area?: string; district?: string; lat: number; lng: number }
+export interface PlaceHit {
+  name: string
+  area?: string
+  district?: string
+  lat: number
+  lng: number
+  /** Search fix: our own place's id (OpenStreetMap n.., w.., r.., or p:.. for a picked one). */
+  id?: string
+  /** Search fix: where the result came from: our own places, Photon or Nominatim. */
+  source?: "flyt" | "photon" | "nominatim"
+}
 
 /** Step 13: road distance between two points, or "estimated" when routing is not available. */
 export type RouteResult = { source: "road"; km: number; minutes: number } | { source: "estimated" }

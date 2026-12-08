@@ -43,7 +43,8 @@ export function PickScreen(props: {
   const locationOff = props.location === "denied" || props.location === "unavailable" || props.location === "outside"
   const [query, setQuery] = useState("")
   const [mapMode, setMapMode] = useState(false)
-  const [found, setFound] = useState<{ query: string; hits?: PlaceHit[] }>()
+  const [found, setFound] = useState<{ query: string; hits?: PlaceHit[]; looked?: boolean }>()
+  const [looking, setLooking] = useState(false)
   const typing = query.trim().length >= 2
 
   // Search after a short pause in typing. Older answers are ignored once the text changes.
@@ -97,9 +98,21 @@ export function PickScreen(props: {
   const searching = typing && !current
   const unavailable = typing && current && current.hits === undefined
 
-  function pick(row: PlaceHit) {
+  function pick(row: Row) {
     setMapMode(true)
+    if (row.kind === "search") api.rememberPlace(query, row)
     props.onPickPlace({ name: row.name, area: row.area, district: row.district, lat: row.lat, lng: row.lng })
+  }
+
+  // Search pressed with no result that fits the words typed: one wider search (Nominatim, on the server).
+  function lookFurther() {
+    if (!typing || looking || current?.looked || api.goodMatch(query, results)) return
+    const asked = query
+    setLooking(true)
+    void api.lookupPlaces(asked).then((hits) => {
+      setLooking(false)
+      setFound((before) => (hits && hits.length ? { query: asked, hits, looked: true } : before && before.query === asked ? { ...before, looked: true } : before))
+    })
   }
 
   const rowButton = (row: Row) => {
@@ -138,6 +151,12 @@ export function PickScreen(props: {
           className="min-w-0 flex-1 bg-transparent py-3 text-base outline-none"
           enterKeyHint="search"
           autoComplete="off"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              lookFurther()
+            }
+          }}
           data-testid="place-search"
         />
         {query && (
@@ -150,9 +169,10 @@ export function PickScreen(props: {
       {typing && !mapMode && (
         <div className="mt-2" aria-live="polite">
           {results.length > 0 && <ul className="divide-y">{results.map(rowButton)}</ul>}
-          {searching && <p className="py-3 text-sm text-muted-foreground">{t("search.searching")}</p>}
+          {(searching || looking) && <p className="py-3 text-sm text-muted-foreground">{t("search.searching")}</p>}
+          {!searching && !looking && !current?.looked && results.length > 0 && !api.goodMatch(query, results) && <p className="py-2 text-xs text-muted-foreground">{t("search.pressSearch")}</p>}
           {unavailable && results.length === 0 && <p className="py-3 text-sm text-muted-foreground">{t("search.unavailable")}</p>}
-          {!searching && results.length === 0 && !unavailable && (
+          {!searching && !looking && results.length === 0 && !unavailable && (
             <p className="py-3 text-sm" data-testid="search-empty">
               {t("search.none", { text: query.trim() })}
             </p>

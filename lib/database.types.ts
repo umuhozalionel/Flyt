@@ -656,6 +656,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"osm_places": {
+                  Row: {
+                    "area": string | null,"district": string | null,"id": string,"kind": string,"lat": number,"lng": number,"name": string,"name_key": string,"picks": number,"rank": number,"source": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "area"?: string | null,"district"?: string | null,"id": string,"kind": string,"lat": number,"lng": number,"name": string,"name_key"?: string,"picks"?: number,"rank"?: number,"source"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "area"?: string | null,"district"?: string | null,"id"?: string,"kind"?: string,"lat"?: number,"lng"?: number,"name"?: string,"name_key"?: string,"picks"?: number,"rank"?: number,"source"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"place_distances": {
                   Row: {
                     "from_place": string,"km": number,"to_place": string
@@ -2181,6 +2195,9 @@ isOneToOne: false
 "note_code_attempt":
 { Args: { "p_agent"?: string,"p_device"?: string,"p_event": string,"p_login": string,"p_portal": string }; Returns: number
                            },
+"note_place_pick":
+{ Args: { "p_place": Json }; Returns: undefined
+                           },
 "note_reset_code":
 { Args: { "p_id": string,"p_kind": string,"p_reason": string }; Returns: string
                            },
@@ -3294,6 +3311,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"search_osm_places":
+{ Args: { "p_limit"?: number,"p_query": string }; Returns: Json
+                           },
 "seats_left":
 { Args: { "p_at"?: string,"p_route": string }; Returns: number
                            },

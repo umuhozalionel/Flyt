@@ -49,7 +49,7 @@ describe("Photon results (geo function)", () => {
       ],
     })
     expect(hits).toHaveLength(6)
-    expect(hits[0]).toEqual({ name: "Kigali Heights", area: "Kimihurura", district: "Gasabo", ...kigaliHeights })
+    expect(hits[0]).toEqual({ name: "Kigali Heights", area: "Kimihurura", district: "Gasabo", ...kigaliHeights, source: "photon" })
     expect(hits[1]).toMatchObject({ name: "KG 7 Ave 12", district: "Kigali" })
     expect(hits.some((hit) => /Kigali Hotel|Goma|Wrong/.test(hit.name))).toBe(false)
     expect(parsePhoton(undefined)).toEqual([])

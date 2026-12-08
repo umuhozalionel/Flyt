@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "places:import": "node scripts/osm-places.mjs",
     "test:db": "vitest run --config vitest.db.config.ts && supabase test db",
     "cloud:check": "node scripts/cloud-guard.mjs",
     "cloud:config-push": "node scripts/cloud-guard.mjs --config && supabase config push"
@@ -41,6 +42,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.4.6",
+    "pbf": "^5.2.1",
     "postcss": "^8.5",
     "shadcn": "^4.11.0",
     "supabase": "^3.2.0",

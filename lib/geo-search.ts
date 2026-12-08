@@ -48,22 +48,49 @@ export const searchKey = (text: string) => text.replace(/\s+/g, " ").trim().toLo
 
 const searches = new Map<string, { at: number; hits: PlaceHit[] }>()
 
-/**
- * Places in Rwanda whose name matches, from Photon through our server (cached here 10 minutes and on the server 30
- * days). undefined when search can't be reached: the screen then shows our own places that match.
- */
-export async function searchPlaces(text: string, fetcher: typeof fetch = fetch): Promise<PlaceHit[] | undefined> {
+async function askPlaces(action: "search" | "lookup", text: string, fetcher: typeof fetch): Promise<PlaceHit[] | undefined> {
   const query = searchKey(text)
   if (query.length < 2) return []
-  const cached = searches.get(query)
+  const key = `${action}:${query}`
+  const cached = searches.get(key)
   if (cached && Date.now() - cached.at < SEARCH_CACHE_MS) return cached.hits
-  const reply = await callGeo<{ results?: PlaceHit[] }>({ action: "search", query }, fetcher)
+  const reply = await callGeo<{ results?: PlaceHit[] }>({ action, query }, fetcher)
   if (!reply || !Array.isArray(reply.results)) return undefined
   // Rwanda only, also checked here against the real border (the server checks the box and the country code).
   const hits = reply.results.filter((hit) => Number.isFinite(hit.lat) && Number.isFinite(hit.lng) && inRwanda([hit.lng, hit.lat]))
-  searches.set(query, { at: Date.now(), hits })
+  searches.set(key, { at: Date.now(), hits })
   if (searches.size > 200) searches.delete(searches.keys().next().value as string)
   return hits
+}
+
+/**
+ * Places in Rwanda whose name matches, as the person types: our own places (Rwanda's named places from
+ * OpenStreetMap) first, Photon added on the server when ours are fewer than 3. Cached here 10 minutes.
+ * undefined when the server can't be reached: the screen then shows our quick-pick places that match.
+ */
+export function searchPlaces(text: string, fetcher: typeof fetch = fetch): Promise<PlaceHit[] | undefined> {
+  return askPlaces("search", text, fetcher)
+}
+
+/** The person pressed Search with no good result: our places plus one Nominatim search on the server. */
+export function lookupPlaces(text: string, fetcher: typeof fetch = fetch): Promise<PlaceHit[] | undefined> {
+  return askPlaces("lookup", text, fetcher)
+}
+
+/** A picked search result, kept on the server so the next search finds it at once. Never waits or fails loudly. */
+export function rememberPlace(text: string, hit: PlaceHit, fetcher: typeof fetch = fetch) {
+  if (!hit.source || !geoUrl()) return
+  void callGeo({ action: "remember", query: searchKey(text), hit: { id: hit.id, name: hit.name, area: hit.area, district: hit.district, lat: hit.lat, lng: hit.lng } }, fetcher)
+}
+
+/** A result that fits what was typed: every word typed starts a word of the name ("kanombe hosp" fits). */
+export function goodMatch(text: string, hits: Pick<PlaceHit, "name">[]) {
+  const words = searchKey(text).split(" ").filter(Boolean)
+  if (!words.length) return false
+  return hits.some((hit) => {
+    const nameWords = hit.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/)
+    return words.every((word) => nameWords.some((part) => part.startsWith(word)))
+  })
 }
 
 const routes: { at: number; from: LngLat; to: LngLat; result: RouteResult }[] = []

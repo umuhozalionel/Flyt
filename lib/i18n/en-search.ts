@@ -5,6 +5,7 @@ const search = {
   "search.labelDropoff": "Search for a destination",
   "search.clear": "Clear search",
   "search.searching": "Searching…",
+  "search.pressSearch": "Not here? Press Search to look further.",
   "search.none": "No places found for “{text}”. Check the spelling, or choose the spot on the map.",
   "search.unavailable": "Search is not available right now. Choose the spot on the map.",
   "search.chooseOnMap": "Choose on map",

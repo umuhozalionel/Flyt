@@ -5,7 +5,23 @@ export const RWANDA_BBOX = "28.85,-2.85,30.9,-1.04"
 export const MAX_RESULTS = 6
 export const MIN_QUERY = 2
 
-export interface PlaceHit { name: string; area?: string; district?: string; lat: number; lng: number }
+export interface PlaceHit {
+  name: string
+  area?: string
+  district?: string
+  lat: number
+  lng: number
+  /** Our own places (OpenStreetMap ids n.., w.., r.., or p:.. for picked ones). */
+  id?: string
+  kind?: string
+  /** Where the hit came from: our database, Photon or Nominatim. */
+  source?: "flyt" | "photon" | "nominatim"
+}
+
+/** Shown under the results: every list comes from OpenStreetMap data. */
+export const ATTRIBUTION = "© OpenStreetMap contributors"
+/** Search results kept on screen. */
+export const MAX_MERGED = 8
 
 type PhotonFeature = { geometry?: { coordinates?: unknown }; properties?: Record<string, unknown> }
 
@@ -44,7 +60,7 @@ export function parsePhoton(reply: unknown): PlaceHit[] {
     const key = `${name}|${district ?? ""}|${lat.toFixed(3)},${lng.toFixed(3)}`
     if (seen.has(key)) continue
     seen.add(key)
-    hits.push({ name: name.slice(0, 120), ...(area ? { area: area.slice(0, 80) } : {}), ...(district ? { district: district.slice(0, 80) } : {}), lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) })
+    hits.push({ name: name.slice(0, 120), ...(area ? { area: area.slice(0, 80) } : {}), ...(district ? { district: district.slice(0, 80) } : {}), lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), source: "photon" })
     if (hits.length >= MAX_RESULTS) break
   }
   return hits
@@ -66,4 +82,43 @@ export function pointOf(value: unknown): { lat: number; lng: number } | undefine
   const lng = Number(point?.lng)
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRwandaBox(lat, lng)) return undefined
   return { lat, lng }
+}
+
+/** Two hits for the same place: same name (any case) within 300 m. */
+export function samePlace(a: PlaceHit, b: PlaceHit) {
+  if (a.name.toLowerCase() !== b.name.toLowerCase()) return false
+  const dLat = (a.lat - b.lat) * 111_320
+  const dLng = (a.lng - b.lng) * 111_320 * Math.cos((a.lat * Math.PI) / 180)
+  return Math.hypot(dLat, dLng) < 300
+}
+
+/** Our own places first, then the others that are not the same place, at most 8. */
+export function mergeHits(own: PlaceHit[], other: PlaceHit[]): PlaceHit[] {
+  const out = [...own]
+  for (const hit of other) if (!out.some((kept) => samePlace(kept, hit))) out.push(hit)
+  return out.slice(0, MAX_MERGED)
+}
+
+type NominatimItem = { lat?: unknown; lon?: unknown; name?: unknown; display_name?: unknown; address?: Record<string, unknown> }
+
+/** Nominatim search results as places (Rwanda only, inside the box, no duplicates, at most 6). */
+export function parseNominatim(reply: unknown): PlaceHit[] {
+  if (!Array.isArray(reply)) return []
+  const hits: PlaceHit[] = []
+  for (const item of reply as NominatimItem[]) {
+    const lat = Number(item?.lat)
+    const lng = Number(item?.lon)
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || !inRwandaBox(lat, lng)) continue
+    const address = item.address ?? {}
+    if (str(address.country_code) && str(address.country_code)?.toLowerCase() !== "rw") continue
+    const name = str(item.name) ?? str(item.display_name)?.split(",")[0]?.trim()
+    if (!name) continue
+    const district = str(address.county) ?? str(address.city_district) ?? str(address.state_district) ?? str(address.city)
+    const area = [str(address.suburb), str(address.neighbourhood), str(address.quarter), str(address.village), str(address.road)].find((part) => part && part !== name && part !== district)
+    const hit: PlaceHit = { name: name.slice(0, 120), ...(area ? { area: area.slice(0, 80) } : {}), ...(district ? { district: district.slice(0, 80) } : {}), lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), source: "nominatim" }
+    if (hits.some((kept) => samePlace(kept, hit))) continue
+    hits.push(hit)
+    if (hits.length >= MAX_RESULTS) break
+  }
+  return hits
 }
