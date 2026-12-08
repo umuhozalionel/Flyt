@@ -14,7 +14,8 @@ import { formatMoney, initials } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { driveMinutes, minutesLeft, pickupMinutes } from "@/lib/eta"
 import { driverKmToPickup } from "@/lib/gps"
-import { useDriverPosition } from "@/lib/use-driver-position"
+import { currentPauseSeconds, pauseText, totalPausedSeconds } from "@/lib/live-trip"
+import { useLiveTrip } from "@/lib/use-live-trip"
 import { tripPlaceLabel } from "@/lib/places"
 import { useNow } from "@/lib/use-now"
 import { OfferCountdown, useOfferCountdown } from "./finding-screen"
@@ -45,21 +46,24 @@ export function TripScreen(props: {
     if (trip.status === "driver_arrived" || trip.status === "in_progress") haptic("success")
   }, [trip.status])
 
-  const now = useNow(15_000)
-  // With the driver's live GPS (Phase 10): minutes from where they are now. Without it: from their zone, counting
-  // down from when they set off (see lib/eta.ts).
-  const live = useDriverPosition(driver && trip.status === "driver_arriving" ? driver.id : undefined, now)
+  const paused = !!trip.pausedAt
+  const now = useNow(paused ? 1000 : 5000)
+  // Step 7: with the driver's live GPS, minutes from where the car is now at its live speed. Without it: from their
+  // zone, counting down from when they set off (see lib/eta.ts).
+  const live = useLiveTrip(trip, driver, now)
   const toPickup = !driver
     ? undefined
-    : live.position
-      ? Math.max(1, driveMinutes(driverKmToPickup(driver, trip, { positions: live.positions, roadFactor: live.roadFactor, now }).km))
+    : live.eta && live.stop === "pickup"
+      ? live.eta.minutes
       : minutesLeft(pickupMinutes(driverKmToPickup(driver, trip).km), trip.acceptedAt, now)
-  const toDropoff = trip.distanceKm > 0 ? minutesLeft(driveMinutes(trip.distanceKm), trip.startedAt, now) : undefined
+  const toDropoff = live.eta && live.stop === "dropoff" ? live.eta.minutes : trip.distanceKm > 0 ? minutesLeft(driveMinutes(trip.distanceKm) + Math.ceil(totalPausedSeconds(trip, now) / 60), trip.startedAt, now) : undefined
 
   const heading =
     trip.status === "driver_arrived"
       ? t("rider.trip.driverHere")
-      : trip.status === "in_progress"
+      : paused
+        ? t("trip.paused.title")
+        : trip.status === "in_progress"
         ? toDropoff
           ? t("rider.trip.dropoffIn", { min: toDropoff })
           : t("rider.trip.enjoy")
@@ -81,6 +85,16 @@ export function TripScreen(props: {
         </button>
       </div>
       {waitingForAccept && offer.counting && <OfferCountdown left={offer.left} testId="trip-offer-countdown" />}
+      {paused && (
+        <p data-testid="trip-paused" role="timer" className="mt-3 rounded-xl bg-orange-100 px-3 py-2 text-center text-sm font-semibold tabular-nums text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+          {t("trip.paused.timer", { time: pauseText(currentPauseSeconds(trip, now)) })}
+        </p>
+      )}
+      {live.eta && !paused && (
+        <p data-testid="trip-eta" className="mt-2 text-sm text-muted-foreground">
+          {t(live.stop === "pickup" ? "trip.eta.toPickup" : "trip.eta.toDropoff", { min: live.eta.minutes, km: live.eta.km })}
+        </p>
+      )}
       <TripSteps status={trip.status} />
       {driver && car && firm ? (
         <div className="mt-4 rounded-2xl border bg-card p-4">

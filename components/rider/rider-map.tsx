@@ -5,9 +5,8 @@ import { useState } from "react"
 import { MapView, type MapCar, type MapPick } from "@/components/shared/map-view"
 import * as api from "@/lib/api"
 import { useT } from "@/lib/i18n"
-import { lngLatOf } from "@/lib/gps"
-import { carPosition, tripCarPosition, tripEnd, type LngLat } from "@/lib/map"
-import { useDriverPosition } from "@/lib/use-driver-position"
+import { carPosition, tripEnd, type LngLat } from "@/lib/map"
+import { useLiveTrip } from "@/lib/use-live-trip"
 import type { LocationState } from "@/lib/use-location"
 import { useLive } from "@/lib/use-live"
 import { useNow } from "@/lib/use-now"
@@ -26,13 +25,14 @@ export function RiderMap({ screen, draft, current, me, location, onLocate, sheet
   const onTrip = screen === "trip" && trip
   const pickup = (onTrip || screen === "finding") && trip ? tripEnd(trip, "pickup") : screen === "book" ? ([draft.pickupAt.lng, draft.pickupAt.lat] as LngLat) : undefined
   const dropoff = (onTrip || screen === "finding") && trip ? tripEnd(trip, "dropoff") : screen === "book" ? ([draft.dropoffAt.lng, draft.dropoffAt.lat] as LngLat) : undefined
-  // The driver's live GPS during the rider's own active trip; otherwise an estimate from the timeline.
-  const live = useDriverPosition(onTrip ? current?.driver?.id : undefined, now)
-  const tripCar = onTrip ? (live.position ? lngLatOf(live.position) : tripCarPosition(trip, current?.driver?.zone, now)) : undefined
+  // Step 7: the driver's live GPS during the customer's own active trip (else an estimate from the timeline), and the
+  // line from the car to its next stop.
+  const live = useLiveTrip(onTrip ? trip : undefined, current?.driver, now)
+  const tripCar = onTrip ? live.car : undefined
 
   return (
     <>
-      <MapView full pickup={pickup} dropoff={dropoff} pick={pick} cars={onTrip ? [] : cars} car={tripCar} me={me} searching={screen === "finding" && trip?.status === "requested"} padding={{ bottom: sheetHeight }} focus={focus} />
+      <MapView full pickup={pickup} dropoff={dropoff} pick={pick} cars={onTrip ? [] : cars} car={tripCar} toward={live.live ? live.toward : undefined} me={me} searching={screen === "finding" && trip?.status === "requested"} padding={{ bottom: sheetHeight }} focus={focus} />
       {screen === "home" && (
         <div className="absolute right-3 top-3 z-[5]">
           {location === "on" ? (

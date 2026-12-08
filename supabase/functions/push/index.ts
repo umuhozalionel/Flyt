@@ -14,7 +14,7 @@ const subject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:Muhozalionel@gmail.com"
 /** Where a tap on the notification opens, by notification type. */
 function linkFor(type: string, tripId: string | null, isDriver = false) {
   if (type === "trip_cancelled_by_ops") return isDriver ? "/driver" : "/rider"
-  if (["invoice_sent", "incident_opened", "request_waiting"].includes(type)) return tripId ? `/ops/trips?id=${tripId}` : "/ops"
+  if (["invoice_sent", "incident_opened", "request_waiting", "trip_paused_long"].includes(type)) return tripId ? `/ops/trips?id=${tripId}` : "/ops"
   if (["offer_new", "trip_cancelled_by_rider", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed"].includes(type)) return "/driver"
   return "/rider"
 }

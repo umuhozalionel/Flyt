@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useCallback, useEffect, useState } from "react"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { PausedBadge } from "./paused-badge"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
@@ -112,6 +113,8 @@ export function DispatchScreen() {
   const scheduled = data.trips.filter((trip) => trip.status === "scheduled").sort(byTime)
   const accepting = data.trips.filter((trip) => trip.status === "assigned").sort(byTime)
   const arriving = data.trips.filter((trip) => trip.status === "driver_arriving").sort(byTime)
+  // Step 7: trips paused by their driver (in progress), longest pause first. Shown only while there are some.
+  const paused = data.trips.filter((trip) => trip.status === "in_progress" && trip.pausedAt).sort((a, b) => a.pausedAt!.localeCompare(b.pausedAt!))
 
   const card = (trip: Trip) => (
     <DispatchCard
@@ -161,6 +164,13 @@ export function DispatchScreen() {
             </Link>
           )}
         </p>
+      )}
+      {paused.length > 0 && (
+        <div className="mb-5" data-testid="dispatch-paused">
+          <Column title={t("ops.dispatch.paused", { count: paused.length })} empty="">
+            {paused.map(card)}
+          </Column>
+        </div>
       )}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Column title={t("ops.dispatch.waiting", { count: waiting.length })} empty={t("ops.dispatch.noneWaiting")}>
@@ -261,6 +271,7 @@ function DispatchCard(props: {
         </Link>
         <Badge variant="outline">{t(`tripType.${trip.type}` as TranslationKey)}</Badge>
         <StatusBadge status={trip.status} />
+        <PausedBadge trip={trip} />
         <span className="ml-auto font-semibold tabular-nums">{formatMoney(trip.fare)}</span>
       </div>
       <p className="mt-2 flex items-center gap-2 text-sm">
@@ -365,9 +376,11 @@ function DispatchCard(props: {
             {props.reassigning ? t("ops.dispatch.hideReassign") : t("ops.dispatch.reassign")}
           </Button>
         )}
-        <Button variant="ghost" className="ml-auto min-h-11 text-destructive" disabled={!!props.busy} onClick={props.onCancel} data-cancel aria-keyshortcuts="c">
-          {t("ops.dispatch.cancel")}
-        </Button>
+        {trip.status !== "in_progress" && (
+          <Button variant="ghost" className="ml-auto min-h-11 text-destructive" disabled={!!props.busy} onClick={props.onCancel} data-cancel aria-keyshortcuts="c">
+            {t("ops.dispatch.cancel")}
+          </Button>
+        )}
       </div>
     </article>
   )

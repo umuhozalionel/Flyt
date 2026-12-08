@@ -1,9 +1,10 @@
 "use client"
 
-import { BadgeCheck, Building2, MessageCircle, Navigation, Phone, ShieldAlert, X } from "lucide-react"
+import { BadgeCheck, Building2, MessageCircle, Navigation, Pause, Phone, Play, ShieldAlert, X } from "lucide-react"
 import { useState } from "react"
 import { TripSteps } from "@/components/rider/trip-steps"
 import { ChatPanel } from "@/components/shared/chat-panel"
+import { MapView } from "@/components/shared/map-view"
 import { Button } from "@/components/ui/button"
 import type { DriverJob } from "@/lib/api"
 import { emergencyNumber } from "@/lib/config"
@@ -12,9 +13,13 @@ import { formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripEnd } from "@/lib/map"
 import { tripPlaceLabel } from "@/lib/places"
+import { currentPauseSeconds, pauseText } from "@/lib/live-trip"
+import type { PlaceId } from "@/lib/types"
+import { useLiveTrip } from "@/lib/use-live-trip"
+import { useNow } from "@/lib/use-now"
 
 /** The driver's live trip: navigate, arrive, start, end, call the rider, SOS. */
-export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, toast }: { job: DriverJob; busy: boolean; onArrived: () => void; onStart: (pin: string) => void; onEnd: () => void; onSos: () => Promise<void>; toast: (message: string) => void }) {
+export function DriverTripScreen({ job, driver, busy, onArrived, onStart, onEnd, onPause, onResume, onSos, toast }: { job: DriverJob; driver: { id: string; zone: PlaceId }; busy: boolean; onArrived: () => void; onStart: (pin: string) => void; onEnd: () => void; onPause: () => void; onResume: () => void; onSos: () => Promise<void>; toast: (message: string) => void }) {
   const t = useT()
   const [sos, setSos] = useState(false)
   const [pin, setPin] = useState("")
@@ -25,6 +30,10 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
   const end = trip.status === "in_progress" ? "dropoff" : "pickup"
   const [lng, lat] = tripEnd(trip, end)
   const place = { lat, lng, name: tripPlaceLabel(trip, end) }
+  // Step 7: the same live map as the customer: the car, a line to the next stop, the ETA at live speed.
+  const paused = !!trip.pausedAt
+  const now = useNow(paused ? 1000 : 5000)
+  const live = useLiveTrip(trip, driver, now)
   const action =
     trip.status === "driver_arriving"
       ? { label: t("driver.trip.arrived"), run: onArrived }
@@ -49,6 +58,19 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
         </button>
       </div>
       <TripSteps status={trip.status} />
+      <div className="mt-4 overflow-hidden rounded-3xl border">
+        <MapView className="h-52" pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={live.car ?? true} toward={live.live ? live.toward : undefined} label={t("driver.trip.mapLabel")} />
+      </div>
+      {live.eta && !paused && (
+        <p data-testid="driver-trip-eta" className="mt-2 text-sm text-muted-foreground">
+          {t(live.stop === "pickup" ? "trip.eta.toPickup" : "trip.eta.toDropoff", { min: live.eta.minutes, km: live.eta.km })}
+        </p>
+      )}
+      {paused && (
+        <p data-testid="driver-trip-paused" role="timer" className="mt-3 rounded-2xl bg-orange-100 px-4 py-3 text-center text-base font-semibold tabular-nums text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+          {t("trip.paused.timer", { time: pauseText(currentPauseSeconds(trip, now)) })} · {t("trip.paused.note")}
+        </p>
+      )}
       <div className="mt-5 rounded-3xl border bg-card p-5">
         <p className="text-xs uppercase text-muted-foreground">{trip.status === "in_progress" ? t("driver.offer.dropoff") : t("driver.offer.pickup")}</p>
         <p className="mt-1 text-2xl font-semibold">{place.name}</p>
@@ -107,6 +129,11 @@ export function DriverTripScreen({ job, busy, onArrived, onStart, onEnd, onSos, 
       {action && (
         <Button className="mt-5 min-h-16 w-full text-lg" disabled={busy || (trip.status === "driver_arrived" && pin.length !== 4)} onClick={action.run}>
           {busy ? t("common.saving") : action.label}
+        </Button>
+      )}
+      {trip.status === "in_progress" && (
+        <Button variant="outline" className="mt-2 min-h-14 w-full text-base" disabled={busy} onClick={paused ? onResume : onPause} data-testid={paused ? "resume-trip" : "pause-trip"}>
+          {paused ? <Play className="size-5" /> : <Pause className="size-5" />} {paused ? t("driver.trip.resume") : t("driver.trip.pause")}
         </Button>
       )}
       {chat && (

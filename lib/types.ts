@@ -191,6 +191,10 @@ export interface Trip {
   autoOfferTries?: number
   /** "tries": no driver took it after 3 automatic offers; "ops": a person took the trip over. */
   autoOfferEnded?: "tries" | "ops"
+  /** Step 7: the driver paused the trip (in progress only); the fare never changes. */
+  pausedAt?: string
+  /** Step 7: total seconds of pauses that have ended. */
+  pausedSeconds?: number
 }
 
 export interface JobOffer { id: string; tripId: string; driverId: string; status: OfferStatus; createdAt: string; expiresAt: string; /** Sent by the system (automatic offers), not by a person. */ auto?: boolean }
@@ -285,6 +289,7 @@ export type NotificationType =
   | "incident_opened"
   | "request_waiting"
   | "chat_message"
+  | "trip_paused_long"
 
 export interface AppNotification { id: string; type: NotificationType; title: string; body: string; link?: string; tripId?: string; createdAt: string; readAt?: string }
 
@@ -322,6 +327,11 @@ export interface SharedTripView {
   pickupEtaMinutes?: number
   driverFirstName?: string
   car?: { plate: string; make: string; model: string; colour: string }
+  /** Step 7: paused now, and the pauses so far. */
+  pausedAt?: string
+  pausedSeconds?: number
+  /** Step 7: the driver's live position, while fresh (2 minutes). */
+  position?: { lat: number; lng: number; speedMps?: number; at: string }
 }
 
 export type LostItemStatus = "open" | "found" | "returned" | "not_found"
@@ -352,7 +362,7 @@ export interface AppSettings {
 }
 
 /** Phase 13: what kind of thing happened. */
-export type EventKind = "trip_status" | "offer_expired" | "incident_reported" | "document_reviewed" | "driver_approval"
+export type EventKind = "trip_status" | "offer_expired" | "incident_reported" | "document_reviewed" | "driver_approval" | "trip_paused" | "trip_resumed"
 
 /**
  * Phase 13: one thing that happened, for later AI features and reports. Written only by the database (or the local

@@ -506,6 +506,8 @@ export const supabaseSource: DataSource = {
       return one<Trip>(row)
     }),
   endTrip: (tripId) => write(["trips", "drivers", "cars"], async () => one<Trip>(await rpc("end_trip", { p_trip: tripId }))),
+  pauseTrip: (tripId) => write(["trips"], async () => one<Trip>(await rpc("pause_trip", { p_trip: tripId }))),
+  resumeTrip: (tripId) => write(["trips"], async () => one<Trip>(await rpc("resume_trip", { p_trip: tripId }))),
   // Who cancels (rider, driver or Ops) is worked out in Postgres from the signed-in person.
   cancelTrip: (tripId, _by, reason) => write(["trips", "drivers", "cars", "offers"], async () => one<Trip>(await rpc("cancel_trip", { p_trip: tripId, p_reason: reason }))),
   markNoDriverFound: (tripId) => write(["trips"], async () => one<Trip>(await rpc("mark_no_driver_found", { p_trip: tripId }))),
@@ -764,8 +766,10 @@ export const supabaseSource: DataSource = {
   },
 
   // ── Phase 13: events. Written by database triggers; RLS limits firm admins to their firm. ──
-  async getEvents() {
-    const { data, error } = await db().from("events").select("*").order("at", { ascending: false }).limit(1000)
+  async getEvents(tripId) {
+    let query = db().from("events").select("*")
+    if (tripId) query = query.eq("trip_id", tripId)
+    const { data, error } = await query.order("at", { ascending: false }).limit(1000)
     fail(error)
     return camelAll<FlytEvent & { id: number }>(data as Row[]).map((row) => ({ ...row, id: String(row.id), tripId: row.tripId ?? undefined, firmId: row.firmId ?? undefined, driverId: row.driverId ?? undefined, riderId: row.riderId ?? undefined }))
   },

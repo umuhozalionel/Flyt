@@ -193,7 +193,7 @@ export function isVerifiedRider(rider: Pick<Rider, "companyId"> | undefined, com
 export const notificationTypesFor: Record<"rider" | "driver" | "admin", NotificationType[]> = {
   driver: ["offer_new", "trip_cancelled_by_rider", "trip_cancelled_by_ops", "scheduled_reminder", "document_expiring_30", "document_expiring_7", "document_approved", "document_rejected", "account_approved", "account_suspended", "payment_confirmed", "chat_message"],
   rider: ["driver_assigned", "driver_arriving", "driver_arrived", "trip_started", "trip_cancelled_by_ops", "receipt_ready", "scheduled_reminder", "chat_message"],
-  admin: ["invoice_sent", "incident_opened", "request_waiting", "chat_message"],
+  admin: ["invoice_sent", "incident_opened", "request_waiting", "trip_paused_long", "chat_message"],
 }
 
 /** Lost-item report window. */

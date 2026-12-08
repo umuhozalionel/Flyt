@@ -756,14 +756,14 @@ isOneToOne: false
                   ]
                 },"trips": {
                   Row: {
-                    "accepted_at": string | null,"arrived_at": string | null,"assigned_at": string | null,"auto_offer_ended": string | null,"auto_offer_tries": number,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,"car_id": string | null,"commute_route_id": string | null,"company_id": string | null,"completed_at": string | null,"corrections": NonNullable<Json>,"created_at": string,"distance_km": number,"driver_id": string | null,"driver_rating": number | null,"dropoff": string,"dropoff_address": string | null,"dropoff_lat": number | null,"dropoff_lng": number | null,"fare": number,"firm_id": string,"hire_quantity": number | null,"id": string,"paid_at": string | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_address": string | null,"pickup_eta_minutes": number | null,"pickup_lat": number | null,"pickup_lng": number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment": string | null,"rating_tags": (string)[] | null,"receipt_no": string | null,"rider_id": string,"rider_paid_at": string | null,"rider_rating": number | null,"scheduled_for": string | null,"started_at": string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at": string
+                    "accepted_at": string | null,"arrived_at": string | null,"assigned_at": string | null,"auto_offer_ended": string | null,"auto_offer_tries": number,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,"car_id": string | null,"commute_route_id": string | null,"company_id": string | null,"completed_at": string | null,"corrections": NonNullable<Json>,"created_at": string,"distance_km": number,"driver_id": string | null,"driver_rating": number | null,"dropoff": string,"dropoff_address": string | null,"dropoff_lat": number | null,"dropoff_lng": number | null,"fare": number,"firm_id": string,"hire_quantity": number | null,"id": string,"paid_at": string | null,"paused_at": string | null,"paused_seconds": number,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_address": string | null,"pickup_eta_minutes": number | null,"pickup_lat": number | null,"pickup_lng": number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment": string | null,"rating_tags": (string)[] | null,"receipt_no": string | null,"rider_id": string,"rider_paid_at": string | null,"rider_rating": number | null,"scheduled_for": string | null,"started_at": string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"auto_offer_ended"?: string | null,"auto_offer_tries"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km": number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff": string,"dropoff_address"?: string | null,"dropoff_lat"?: number | null,"dropoff_lng"?: number | null,"fare": number,"firm_id": string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_address"?: string | null,"pickup_eta_minutes"?: number | null,"pickup_lat"?: number | null,"pickup_lng"?: number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id": string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at"?: string
+                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"auto_offer_ended"?: string | null,"auto_offer_tries"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km": number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff": string,"dropoff_address"?: string | null,"dropoff_lat"?: number | null,"dropoff_lng"?: number | null,"fare": number,"firm_id": string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"paused_at"?: string | null,"paused_seconds"?: number,"payment_method": Database["public"]['Enums']["payment_method"],"payment_status": Database["public"]['Enums']["payment_status"],"pickup": string,"pickup_address"?: string | null,"pickup_eta_minutes"?: number | null,"pickup_lat"?: number | null,"pickup_lng"?: number | null,"plan_name": Database["public"]['Enums']["plan_name"],"platform_fee": number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id": string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status": Database["public"]['Enums']["trip_status"],"type": Database["public"]['Enums']["trip_type"],"updated_at"?: string
                   }
                   Update: {
-                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"auto_offer_ended"?: string | null,"auto_offer_tries"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km"?: number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff"?: string,"dropoff_address"?: string | null,"dropoff_lat"?: number | null,"dropoff_lng"?: number | null,"fare"?: number,"firm_id"?: string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_status"?: Database["public"]['Enums']["payment_status"],"pickup"?: string,"pickup_address"?: string | null,"pickup_eta_minutes"?: number | null,"pickup_lat"?: number | null,"pickup_lng"?: number | null,"plan_name"?: Database["public"]['Enums']["plan_name"],"platform_fee"?: number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id"?: string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["trip_status"],"type"?: Database["public"]['Enums']["trip_type"],"updated_at"?: string
+                    "accepted_at"?: string | null,"arrived_at"?: string | null,"assigned_at"?: string | null,"auto_offer_ended"?: string | null,"auto_offer_tries"?: number,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: Database["public"]['Enums']["cancelled_by"] | null,"car_id"?: string | null,"commute_route_id"?: string | null,"company_id"?: string | null,"completed_at"?: string | null,"corrections"?: NonNullable<Json>,"created_at"?: string,"distance_km"?: number,"driver_id"?: string | null,"driver_rating"?: number | null,"dropoff"?: string,"dropoff_address"?: string | null,"dropoff_lat"?: number | null,"dropoff_lng"?: number | null,"fare"?: number,"firm_id"?: string,"hire_quantity"?: number | null,"id"?: string,"paid_at"?: string | null,"paused_at"?: string | null,"paused_seconds"?: number,"payment_method"?: Database["public"]['Enums']["payment_method"],"payment_status"?: Database["public"]['Enums']["payment_status"],"pickup"?: string,"pickup_address"?: string | null,"pickup_eta_minutes"?: number | null,"pickup_lat"?: number | null,"pickup_lng"?: number | null,"plan_name"?: Database["public"]['Enums']["plan_name"],"platform_fee"?: number,"rating_comment"?: string | null,"rating_tags"?: (string)[] | null,"receipt_no"?: string | null,"rider_id"?: string,"rider_paid_at"?: string | null,"rider_rating"?: number | null,"scheduled_for"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["trip_status"],"type"?: Database["public"]['Enums']["trip_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -977,6 +977,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1042,6 +1044,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1142,6 +1146,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1197,6 +1203,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1252,6 +1260,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1307,6 +1317,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1376,6 +1388,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1437,6 +1451,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1544,6 +1560,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1596,6 +1614,63 @@ isOneToOne: false
 "offer_ends_at":
 { Args: { "p_trip": string }; Returns: string
                            },
+"pause_trip":
+{ Args: { "p_trip": string }; Returns: {
+              "accepted_at": string | null,
+"arrived_at": string | null,
+"assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
+"car_id": string | null,
+"commute_route_id": string | null,
+"company_id": string | null,
+"completed_at": string | null,
+"corrections": NonNullable<Json>,
+"created_at": string,
+"distance_km": number,
+"driver_id": string | null,
+"driver_rating": number | null,
+"dropoff": string,
+"dropoff_address": string | null,
+"dropoff_lat": number | null,
+"dropoff_lng": number | null,
+"fare": number,
+"firm_id": string,
+"hire_quantity": number | null,
+"id": string,
+"paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
+"payment_method": Database["public"]['Enums']["payment_method"],
+"payment_status": Database["public"]['Enums']["payment_status"],
+"pickup": string,
+"pickup_address": string | null,
+"pickup_eta_minutes": number | null,
+"pickup_lat": number | null,
+"pickup_lng": number | null,
+"plan_name": Database["public"]['Enums']["plan_name"],
+"platform_fee": number,
+"rating_comment": string | null,
+"rating_tags": (string)[] | null,
+"receipt_no": string | null,
+"rider_id": string,
+"rider_paid_at": string | null,
+"rider_rating": number | null,
+"scheduled_for": string | null,
+"started_at": string | null,
+"status": Database["public"]['Enums']["trip_status"],
+"type": Database["public"]['Enums']["trip_type"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trips"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "pickup_etas":
 { Args: { "p_pickup": string,"p_types": (Database["public"]['Enums']["trip_type"])[] }; Returns: Json
                            },
@@ -1642,6 +1717,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1697,6 +1774,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1752,6 +1831,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -1929,6 +2010,65 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
+"payment_method": Database["public"]['Enums']["payment_method"],
+"payment_status": Database["public"]['Enums']["payment_status"],
+"pickup": string,
+"pickup_address": string | null,
+"pickup_eta_minutes": number | null,
+"pickup_lat": number | null,
+"pickup_lng": number | null,
+"plan_name": Database["public"]['Enums']["plan_name"],
+"platform_fee": number,
+"rating_comment": string | null,
+"rating_tags": (string)[] | null,
+"receipt_no": string | null,
+"rider_id": string,
+"rider_paid_at": string | null,
+"rider_rating": number | null,
+"scheduled_for": string | null,
+"started_at": string | null,
+"status": Database["public"]['Enums']["trip_status"],
+"type": Database["public"]['Enums']["trip_type"],
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "trips"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"resume_trip":
+{ Args: { "p_trip": string }; Returns: {
+              "accepted_at": string | null,
+"arrived_at": string | null,
+"assigned_at": string | null,
+"auto_offer_ended": string | null,
+"auto_offer_tries": number,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": Database["public"]['Enums']["cancelled_by"] | null,
+"car_id": string | null,
+"commute_route_id": string | null,
+"company_id": string | null,
+"completed_at": string | null,
+"corrections": NonNullable<Json>,
+"created_at": string,
+"distance_km": number,
+"driver_id": string | null,
+"driver_rating": number | null,
+"dropoff": string,
+"dropoff_address": string | null,
+"dropoff_lat": number | null,
+"dropoff_lng": number | null,
+"fare": number,
+"firm_id": string,
+"hire_quantity": number | null,
+"id": string,
+"paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -2005,6 +2145,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -2363,6 +2505,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,
@@ -2418,6 +2562,8 @@ isOneToOne: false
 "hire_quantity": number | null,
 "id": string,
 "paid_at": string | null,
+"paused_at": string | null,
+"paused_seconds": number,
 "payment_method": Database["public"]['Enums']["payment_method"],
 "payment_status": Database["public"]['Enums']["payment_status"],
 "pickup": string,

@@ -9,6 +9,7 @@ import { buildDocuments, isWholeRwf, normalizePlate } from "../fleet"
 import { normalizePhone } from "../format"
 import { feePercentOf, suggestDrivers } from "../ops"
 import { autoOfferApplies, countdownText, pickAutoDriver, seenRecently } from "../auto-offer"
+import { PAUSE_ALERT_MINUTES, pauseAlertDue, totalPausedSeconds } from "../live-trip"
 import { buildSeed, SEED_VERSION, type MockDb } from "../mock-data"
 import { CUSTOMER_KEY, DRIVER_KEY } from "../app-access"
 import { addSignInData, newAccount, passwordMatches, type LocalAccount } from "../local-accounts"
@@ -197,6 +198,11 @@ function runReminders(now = Date.now()) {
     if (trip.status === "requested" && Date.parse(trip.createdAt) < now - s.settings.requestWaitingMinutes * 60_000) {
       for (const key of adminKeysFor(trip)) notify(key, "request_waiting", "Request waiting", `Trip ${trip.id} has waited over ${s.settings.requestWaitingMinutes} minutes for a driver.`, `trip:${trip.id}:waiting`, trip.id)
     }
+    // Step 7: a pause over 15 minutes alerts platform admins and the trip's firm admins, once per pause.
+    if (pauseAlertDue(trip, now)) {
+      for (const admin of s.admins.filter((item) => item.active !== false && (item.role === "platform_admin" || (item.role === "firm_admin" && item.firmId === trip.firmId))))
+        notify(`admin:${admin.id}`, "trip_paused_long", "Trip paused long", `Trip ${trip.id} has been paused for over ${PAUSE_ALERT_MINUTES} minutes.`, `trip:${trip.id}:paused:${Math.floor(Date.parse(trip.pausedAt!) / 1000)}`, trip.id)
+    }
   }
   const in30 = kigaliDay(new Date(Date.parse(`${today}T12:00:00Z`) + 30 * 86_400_000))
   const in7 = kigaliDay(new Date(Date.parse(`${today}T12:00:00Z`) + 7 * 86_400_000))
@@ -243,6 +249,11 @@ function carOf(driver: Driver): Car | undefined {
 
 function move(trip: Trip, to: TripStatus) {
   assertMove(trip.status, to)
+  // Step 7: a trip that ends or is cancelled while paused ends its pause too; the time is counted.
+  if (trip.pausedAt && to !== "in_progress") {
+    trip.pausedSeconds = totalPausedSeconds(trip, Date.now())
+    trip.pausedAt = undefined
+  }
   trip.status = to
   trip.updatedAt = nowIso()
   tripEvent(trip, to)
@@ -924,6 +935,28 @@ export const mockSource: DataSource = {
     return clone(trip)
   },
 
+  async pauseTrip(tripId) {
+    await delay()
+    const trip = findTrip(tripId)
+    if (trip.status !== "in_progress") throw new Error("Only a trip in progress can be paused")
+    if (trip.pausedAt) throw new Error("This trip is already paused")
+    trip.pausedAt = nowIso()
+    trip.updatedAt = trip.pausedAt
+    commit(["trips"])
+    return clone(trip)
+  },
+
+  async resumeTrip(tripId) {
+    await delay()
+    const trip = findTrip(tripId)
+    if (!trip.pausedAt) throw new Error("This trip is not paused")
+    trip.pausedSeconds = totalPausedSeconds(trip, Date.now())
+    trip.pausedAt = undefined
+    trip.updatedAt = nowIso()
+    commit(["trips"])
+    return clone(trip)
+  },
+
   async cancelTrip(tripId, by, reason) {
     await delay()
     if (!reason.trim()) throw new Error("Choose a reason")
@@ -1357,12 +1390,12 @@ export const mockSource: DataSource = {
   },
 
   // Phase 13: events. No RLS in the local store: Ops shows a firm admin only their firm's rows.
-  async getEvents() {
+  async getEvents(tripId) {
     await delay()
     const s = store()
     const keepFrom = Date.now() - (s.settings.eventsKeepDays ?? defaultSettings.eventsKeepDays) * 86_400_000
     s.events = (s.events ??= seedEvents(s)).filter((event) => Date.parse(event.at) >= keepFrom)
-    return clone(s.events.slice(0, 1000))
+    return clone(s.events.filter((event) => !tripId || event.tripId === tripId).slice(0, 1000))
   },
 
   async exportEvents(fromDay, toDay) {
@@ -1600,6 +1633,7 @@ export const mockSource: DataSource = {
     const driver = s.drivers.find((item) => item.id === trip.driverId)
     const car = s.cars.find((item) => item.id === trip.carId)
     const eta = driver && trip.status === "driver_arriving" ? pickupMinutes(driverKmToPickup(driver, trip, gpsContext(s)).km) : undefined
+    const position = (s.positions ?? []).find((item) => item.driverId === trip.driverId && Date.now() - Date.parse(item.at) < 2 * 60_000)
     return clone({
       status: trip.status,
       type: trip.type,
@@ -1613,6 +1647,9 @@ export const mockSource: DataSource = {
       pickupEtaMinutes: eta,
       driverFirstName: driver?.name.split(/\s+/)[0],
       car: car ? { plate: car.plate, make: car.make, model: car.model, colour: car.colour } : undefined,
+      pausedAt: trip.pausedAt,
+      pausedSeconds: trip.pausedSeconds ?? 0,
+      position: position && ["driver_arriving", "driver_arrived", "in_progress"].includes(trip.status) ? { lat: position.lat, lng: position.lng, speedMps: position.speedMps, at: position.at } : undefined,
     })
   },
 
@@ -2203,6 +2240,13 @@ function logEventChanges(before: EventSnapshot, after: EventSnapshot) {
   for (const trip of Object.values(after.trips)) {
     const was = before.trips[trip.id]
     if (!was || was.status !== trip.status) addEvent({ kind: "trip_status", tripId: trip.id, firmId: trip.firmId, driverId: trip.driverId, riderId: trip.riderId, data: tripData(trip, was?.status) })
+    // Step 7: pauses and resumes (also a pause ended by the trip ending), as the Postgres functions log them.
+    const ids = { tripId: trip.id, firmId: trip.firmId, driverId: trip.driverId, riderId: trip.riderId }
+    if (was && !was.pausedAt && trip.pausedAt) addEvent({ kind: "trip_paused", ...ids, data: { pausedSeconds: trip.pausedSeconds ?? 0 } })
+    if (was?.pausedAt && !trip.pausedAt) {
+      const seconds = (trip.pausedSeconds ?? 0) - (was.pausedSeconds ?? 0)
+      addEvent({ kind: "trip_resumed", ...ids, data: { seconds, pausedSeconds: trip.pausedSeconds ?? 0, ...(trip.status !== "in_progress" ? { endedWith: trip.status } : {}) } })
+    }
   }
   for (const offer of Object.values(after.offers)) {
     if (offer.status === "expired" && before.offers[offer.id]?.status === "pending") addEvent({ kind: "offer_expired", tripId: offer.tripId, firmId: after.trips[offer.tripId]?.firmId, driverId: offer.driverId, data: {} })

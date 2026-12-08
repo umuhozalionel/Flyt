@@ -76,6 +76,8 @@ export const respondOffer: DataSource["respondOffer"] = (offerId, accept) => sou
 export const driverArrived: DataSource["driverArrived"] = (tripId) => source.driverArrived(tripId)
 export const startTrip: DataSource["startTrip"] = (tripId, pin) => source.startTrip(tripId, pin)
 export const endTrip: DataSource["endTrip"] = (tripId) => source.endTrip(tripId)
+export const pauseTrip: DataSource["pauseTrip"] = (tripId) => source.pauseTrip(tripId)
+export const resumeTrip: DataSource["resumeTrip"] = (tripId) => source.resumeTrip(tripId)
 export const cancelTrip: DataSource["cancelTrip"] = (tripId, by, reason) => source.cancelTrip(tripId, by, reason)
 export const markNoDriverFound: DataSource["markNoDriverFound"] = (tripId) => source.markNoDriverFound(tripId)
 
@@ -137,7 +139,7 @@ export const getDriverPositions = () => source.getDriverPositions()
 export const getTripRoute = (tripId: string) => source.getTripRoute(tripId)
 
 // Phase 13: events log and its anonymised export
-export const getEvents = () => source.getEvents()
+export const getEvents = (tripId?: string) => source.getEvents(tripId)
 export const exportEvents = (fromDay: string, toDay: string) => source.exportEvents(fromDay, toDay)
 
 export const setActivePlan: DataSource["setActivePlan"] = (name) => source.setActivePlan(name)

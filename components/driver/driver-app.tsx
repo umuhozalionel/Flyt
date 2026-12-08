@@ -158,7 +158,10 @@ export default function DriverApp() {
         ) : showTrip ? (
           <DriverTripScreen
             job={current!}
+            driver={driver}
             busy={busy}
+            onPause={() => void run(() => api.pauseTrip(liveTrip!.id), () => toast(t("driver.trip.pausedToast")))}
+            onResume={() => void run(() => api.resumeTrip(liveTrip!.id), () => toast(t("driver.trip.resumedToast")))}
             onArrived={() => void run(() => api.driverArrived(liveTrip!.id))}
             onStart={(pin) => void run(() => api.startTrip(liveTrip!.id, pin))}
             toast={toast}

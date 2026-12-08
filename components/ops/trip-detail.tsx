@@ -22,11 +22,14 @@ import { errorText, useOps } from "./ops-context"
 import type { OpsData } from "./ops-data"
 import { Card, Facts, PageHeader } from "./ops-ui"
 import { tripEnd } from "@/lib/map"
+import { pauseText, pauseTimeline } from "@/lib/live-trip"
+import { PausedBadge } from "./paused-badge"
 
 export function TripDetail({ tripId, data, onBack }: { tripId: string; data: OpsData; onBack: () => void }) {
   const t = useT()
   const { isPlatform } = useOps()
   const trip = data.trips.find((item) => item.id === tripId)
+  const events = useLive(() => api.getEvents(tripId), ["events", "trips"], [tripId])
   const back = (
     <Button variant="outline" className="min-h-11" onClick={onBack}>
       <ArrowLeft className="size-4" /> {t("ops.trips.back")}
@@ -47,7 +50,7 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
       <PageHeader title={t("ops.trips.detailTitle", { id: trip.id })} detail={`${t(`tripType.${trip.type}` as TranslationKey)} · ${tripPlaceLabel(trip, "pickup")} → ${tripPlaceLabel(trip, "dropoff")}`} action={back} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-4">
-          <Card title={t("ops.trips.summary")} action={<StatusBadge status={trip.status} />}>
+          <Card title={t("ops.trips.summary")} action={<span className="flex gap-1"><StatusBadge status={trip.status} /><PausedBadge trip={trip} /></span>}>
             <Facts
               rows={[
                 [t("ops.trips.rider"), rider ? `${rider.name} · ${formatPhone(rider.phone)}` : trip.riderId],
@@ -64,13 +67,23 @@ export function TripDetail({ tripId, data, onBack }: { tripId: string; data: Ops
           </Card>
           <Card title={t("ops.trips.timeline")}>
             <ol className="flex flex-col gap-2 border-l pl-4">
-              {tripTimeline(trip).map(({ step, at }) => (
-                <li key={step} className="relative text-sm">
-                  <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full bg-primary" />
-                  <span className="font-medium">{t(`ops.timeline.${step}` as TranslationKey)}</span>
-                  <span className="ml-2 text-muted-foreground">{formatDate(at)}</span>
-                </li>
-              ))}
+              {[
+                ...tripTimeline(trip).map(({ step, at }) => ({ key: step, at, label: t(`ops.timeline.${step}` as TranslationKey), pause: false })),
+                ...pauseTimeline(events.data ?? []).map(({ key, step, at, seconds }) => ({
+                  key,
+                  at,
+                  label: step === "paused" ? t("ops.timeline.paused") : t("ops.timeline.resumed", { time: pauseText(seconds ?? 0) }),
+                  pause: true,
+                })),
+              ]
+                .sort((a, b) => a.at.localeCompare(b.at))
+                .map(({ key, at, label, pause }) => (
+                  <li key={key} data-testid={pause ? "timeline-pause" : undefined} className="relative text-sm">
+                    <span className={`absolute -left-[21px] top-1.5 size-2.5 rounded-full ${pause ? "bg-warning" : "bg-primary"}`} />
+                    <span className="font-medium">{label}</span>
+                    <span className="ml-2 text-muted-foreground">{formatDate(at)}</span>
+                  </li>
+                ))}
             </ol>
           </Card>
           <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={!!driver} />

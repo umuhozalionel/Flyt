@@ -12,7 +12,9 @@ import { formatTime } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripPlaceLabel } from "@/lib/places"
 import type { SharedTripView } from "@/lib/types"
-import { tripEnd } from "@/lib/map"
+import { tripEnd, type LngLat } from "@/lib/map"
+import { currentPauseSeconds, liveEta, nextStop, pauseText } from "@/lib/live-trip"
+import { useNow } from "@/lib/use-now"
 
 function readToken() {
   if (typeof window === "undefined") return ""
@@ -52,6 +54,11 @@ export function SharedTripPage() {
   const loading = token === undefined || state.token !== token || !state.done
   const view = { loading }
   const trip = state.token === token ? state.trip : undefined
+  // Step 7: the car's live position (fresh, from the database) with a line to its next stop and the ETA.
+  const now = useNow(trip?.pausedAt ? 1000 : 15_000)
+  const stop = trip ? nextStop(trip.status) : undefined
+  const livePos: LngLat | undefined = trip?.position ? [trip.position.lng, trip.position.lat] : undefined
+  const eta = trip && livePos && stop && trip.status !== "driver_arrived" ? liveEta(livePos, tripEnd(trip, stop), trip.position?.speedMps) : undefined
 
   return (
     <main className="min-h-screen bg-secondary/45 text-foreground">
@@ -86,7 +93,7 @@ export function SharedTripPage() {
               <StatusBadge status={trip.status} />
             </div>
             <div className="mt-4">
-              <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={!!trip.car} />
+              <MapView pickup={tripEnd(trip, "pickup")} dropoff={tripEnd(trip, "dropoff")} car={livePos ?? !!trip.car} toward={livePos && stop ? tripEnd(trip, stop) : undefined} />
             </div>
             {trip.car && (
               <div className="mt-4 flex items-center gap-3 rounded-2xl border bg-card p-4">
@@ -103,7 +110,17 @@ export function SharedTripPage() {
               <li className="flex items-center gap-2">
                 <MapPin className="size-4 text-primary" /> {t("share.type", { type: t(`tripType.${trip.type}` as TranslationKey) })}
               </li>
-              {trip.status === "driver_arriving" && trip.pickupEtaMinutes != null && (
+              {trip.pausedAt && (
+                <li className="flex items-center gap-2 font-semibold text-orange-700 dark:text-orange-300" data-testid="share-paused">
+                  <Clock3 className="size-4" /> {t("share.paused", { time: pauseText(currentPauseSeconds(trip, now)) })}
+                </li>
+              )}
+              {eta && !trip.pausedAt && (
+                <li className="flex items-center gap-2" data-testid="share-eta">
+                  <Clock3 className="size-4 text-primary" /> {t(stop === "pickup" ? "trip.eta.toPickup" : "trip.eta.toDropoff", { min: eta.minutes, km: eta.km })}
+                </li>
+              )}
+              {!eta && trip.status === "driver_arriving" && trip.pickupEtaMinutes != null && (
                 <li className="flex items-center gap-2">
                   <Clock3 className="size-4 text-primary" /> {t("share.eta", { min: trip.pickupEtaMinutes })}
                 </li>

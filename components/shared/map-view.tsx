@@ -45,6 +45,8 @@ export interface MapViewProps {
   pick?: MapPick
   /** The car on this trip: true puts it near the pickup, or pass its position. */
   car?: boolean | LngLat
+  /** Step 7: with the car's live position, the line goes from the car to this stop instead of pickup to drop-off. */
+  toward?: MapSpot
   /** Other cars to draw (free cars near the rider, or the fleet in Ops). */
   cars?: MapCar[]
   /** The person's own position, when they shared it. */
@@ -106,6 +108,7 @@ const carSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" 
 
 /** Our layers: the route line, and in the built-in style the places too. Added again after each style change. */
 const sameSpot = (a: MapSpot, b: MapSpot) => String(toLngLat(a)) === String(toLngLat(b))
+const spotKey = (spot: MapSpot | undefined) => (spot === undefined ? "" : Array.isArray(spot) ? spot.map((value) => value.toFixed(5)).join(",") : spot)
 
 function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { pickup?: MapSpot; dropoff?: MapSpot }, fallback: boolean, dark: boolean): Marker[] {
   const { pickup: from, dropoff: to } = trip
@@ -121,7 +124,7 @@ function addLayers(map: MapLibreMap, lib: typeof import("maplibre-gl"), trip: { 
   })
 }
 
-export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, cars, me, searching = false, full = false, padding, focus = 0, center, className = "", label }: MapViewProps) {
+export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, toward, cars, me, searching = false, full = false, padding, focus = 0, center, className = "", label }: MapViewProps) {
   const t = useT()
   const dark = useMapDark()
   // While picking a point, the trip's pins and route are hidden: the centre pin is the point.
@@ -147,9 +150,12 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, c
   }, [car, pickup, dropoff])
   const allCars = useMemo(() => [...(cars ?? []), ...(tripCar ? [tripCar] : [])], [cars, tripCar])
 
+  // The line: from the live car to its next stop (Step 7), else pickup to drop-off.
+  const routeFrom = Array.isArray(car) && toward && !pick ? car : pickup
+  const routeTo = Array.isArray(car) && toward && !pick ? toward : dropoff
   useEffect(() => {
-    props.current = { pickup, dropoff }
-  }, [pickup, dropoff])
+    props.current = { pickup: routeFrom, dropoff: routeTo }
+  }, [routeFrom, routeTo])
   useEffect(() => {
     pickRef.current = pick
   }, [pick])
@@ -240,15 +246,22 @@ export function MapView({ pickup: pickupProp, dropoff: dropoffProp, pick, car, c
     map.setStyle(fallbackRef.current ? fallbackStyle(dark) : dark ? mapStyleDarkUrl : mapStyleUrl)
   }, [dark])
 
-  // Route, pickup and drop-off pins, and fitting the map to them.
-  const spotKey = (spot: MapSpot | undefined) => (spot === undefined ? "" : Array.isArray(spot) ? spot.map((value) => value.toFixed(5)).join(",") : spot)
+  // The route line follows the car without fitting the map again.
+  const routeKey = `${spotKey(routeFrom)}|${spotKey(routeTo)}`
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || mode === "loading" || mode === "static") return
+    const source = map.style ? (map.getSource("flyt-route") as import("maplibre-gl").GeoJSONSource | undefined) : undefined
+    source?.setData(routeFrom && routeTo && !sameSpot(routeFrom, routeTo) ? routeLine(routeFrom, routeTo) : { type: "FeatureCollection", features: [] })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- routeKey stands for routeFrom and routeTo
+  }, [routeKey, mode])
+
+  // Pickup and drop-off pins, and fitting the map to them.
   const fitKey = `${pick ? `pick:${pick.version}` : ""}|${spotKey(pickup)}|${spotKey(dropoff)}|${me ? me.map((value) => value.toFixed(3)).join(",") : ""}|${focus}|${center ? center.map((value) => value.toFixed(2)).join(",") : ""}|${Math.round((padding?.bottom ?? 0) / 40)}`
   useEffect(() => {
     const map = mapRef.current
     const lib = libRef.current
     if (!map || !lib || mode === "loading" || mode === "static") return
-    const source = map.style ? (map.getSource("flyt-route") as import("maplibre-gl").GeoJSONSource | undefined) : undefined
-    source?.setData(pickup && dropoff && !sameSpot(pickup, dropoff) ? routeLine(pickup, dropoff) : { type: "FeatureCollection", features: [] })
     const place = (key: "pickup" | "dropoff", spot: MapSpot | undefined, className: string) => {
       pins.current[key]?.remove()
       pins.current[key] = spot ? new lib.Marker({ element: element(className), anchor: "center" }).setLngLat(toLngLat(spot)).addTo(map) : undefined

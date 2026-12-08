@@ -3,6 +3,7 @@
 import { Download, Search } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { StatusBadge } from "@/components/shared/status-badge"
+import { PausedBadge } from "./paused-badge"
 import { Button } from "@/components/ui/button"
 import { Field, Input, Select } from "@/components/ui/input"
 import { Table, TBody, Td, THead, Tr } from "@/components/ui/table"
@@ -172,7 +173,10 @@ export function TripsScreen() {
               <Td>{data.riders.find((item) => item.id === trip.riderId)?.name}</Td>
               <Td>{data.drivers.find((item) => item.id === trip.driverId)?.name ?? "—"}</Td>
               <Td>
-                <StatusBadge status={trip.status} />
+                <span className="flex flex-wrap gap-1">
+                  <StatusBadge status={trip.status} />
+                  <PausedBadge trip={trip} />
+                </span>
               </Td>
               <Td className="text-right font-semibold tabular-nums">{formatMoney(trip.fare)}</Td>
             </Tr>

@@ -275,6 +275,9 @@ export interface DataSource {
   /** The driver must enter the rider's 4-digit trip PIN. Five wrong tries block it; Ops can then help. */
   startTrip(tripId: string, pin: string): Promise<Trip>
   endTrip(tripId: string): Promise<Trip>
+  /** Step 7: the trip's own driver pauses a trip in progress (the customer's stop), then resumes. The fare never changes. */
+  pauseTrip(tripId: string): Promise<Trip>
+  resumeTrip(tripId: string): Promise<Trip>
   cancelTrip(tripId: string, by: CancelledBy, reason: string): Promise<Trip>
   markNoDriverFound(tripId: string): Promise<Trip>
 
@@ -362,7 +365,8 @@ export interface DataSource {
 
   // Phase 13: events (AI-ready foundations). Read only: the database writes them.
   /** The newest events this admin may see (platform: all; firm admin: their firm), at most 1,000. */
-  getEvents(): Promise<FlytEvent[]>
+  /** All recent events, or one trip's (Step 7: its pauses on the Ops timeline). */
+  getEvents(tripId?: string): Promise<FlytEvent[]>
   /** Platform admins only: events between two Kigali days (inclusive), with people and trips as codes. */
   exportEvents(fromDay: string, toDay: string): Promise<EventExportRow[]>
 
