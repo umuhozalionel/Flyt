@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput, DayTimeInput } from "@/components/ui/day-input"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -132,7 +133,7 @@ function TariffCard({ pricing }: { pricing: PricingConfig }) {
           <Input id="tariff-name" required maxLength={160} value={values.name} onChange={set("name")} />
         </Field>
         <Field id="tariff-date" label={t("tariff.date")}>
-          <Input id="tariff-date" type="date" value={values.decidedOn} onChange={set("decidedOn")} />
+          <DayInput id="tariff-date" value={values.decidedOn} onChange={set("decidedOn")} />
         </Field>
         <Field id="tariff-airport-first" label={t("tariff.airportFirstKm")}>
           <Input id="tariff-airport-first" type="number" min={0} step={1} inputMode="numeric" value={values.airportFirstKm} onChange={set("airportFirstKm")} />
@@ -221,7 +222,7 @@ function PlanCard({ plan }: { plan: PricingPlan }) {
           }}
         >
           <Field id={`${plan.name}-starts`} label={t("admin.price.startsAt")} hint={t("admin.price.startsHint")}>
-            <Input id={`${plan.name}-starts`} type="datetime-local" required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+            <DayTimeInput id={`${plan.name}-starts`} required value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
           </Field>
         </ReasonDialog>
       )}

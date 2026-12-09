@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { Download, Search } from "lucide-react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -104,7 +105,7 @@ export function TripsScreen() {
           </div>
         </Field>
         <Field id="trip-day" label={t("ops.trips.date")}>
-          <Input id="trip-day" type="date" value={filters.day} onChange={set("day")} />
+          <DayInput id="trip-day" value={filters.day} onChange={set("day")} />
         </Field>
         <Field id="trip-status" label={t("ops.trips.status")}>
           <Select id="trip-status" value={filters.status} onChange={set("status")}>

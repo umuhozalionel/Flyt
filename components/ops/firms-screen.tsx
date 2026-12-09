@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { ArrowLeft, Download, Pencil, Plus, Search } from "lucide-react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
@@ -382,7 +383,7 @@ function FirmDialog({ firm: editing, onClose, onSaved }: { firm?: Firm; onClose:
           <Input id="firm-licence" required placeholder="RURA/TX/2026/0000" value={form.ruraLicenceNo} onChange={set("ruraLicenceNo")} />
         </Field>
         <Field id="firm-expiry" label={t("ops.firms.expiry")}>
-          <Input id="firm-expiry" type="date" required value={form.licenceExpiry} onChange={set("licenceExpiry")} />
+          <DayInput id="firm-expiry" required value={form.licenceExpiry} onChange={set("licenceExpiry")} />
         </Field>
         <Field id="firm-tin" label={t("ops.firms.tin")} hint={t("ops.firms.tinHint")}>
           <Input id="firm-tin" required inputMode="numeric" value={form.tin} onChange={set("tin")} />

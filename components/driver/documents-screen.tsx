@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { formatCalendarDay } from "@/lib/format"
 import { Upload } from "lucide-react"
 import { useState } from "react"
@@ -80,7 +81,7 @@ export function DocumentsScreen({ driver, car, busy, onSubmit }: { driver: Drive
             </Field>
             {open !== "national_id" && (
               <Field id="doc-expiry" label={t("driver.docs.expiry")}>
-                <Input id="doc-expiry" type="date" required value={expiry} onChange={(event) => setExpiry(event.target.value)} />
+                <DayInput id="doc-expiry" required value={expiry} onChange={(event) => setExpiry(event.target.value)} />
               </Field>
             )}
             <Button type="submit" className="min-h-12" disabled={busy || !file}>

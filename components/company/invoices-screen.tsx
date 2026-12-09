@@ -49,7 +49,7 @@ export function CompanyInvoices() {
                   <Tr key={invoice.id}>
                     <Td className="whitespace-nowrap font-mono text-xs">{invoice.id}</Td>
                     <Td className="whitespace-nowrap">
-                      {invoice.period}
+                      {formatMonth(invoice.period)}
                       {invoice.adjustments.length > 0 && <span className="block text-xs text-muted-foreground">{t("ops.invoices.adjustmentsCompany", { count: invoice.adjustments.length, fare: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fare, 0)) })}</span>}
                     </Td>
                     <Td className="text-right tabular-nums">{invoice.tripCount}</Td>

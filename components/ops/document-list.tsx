@@ -1,11 +1,12 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { formatCalendarDay } from "@/lib/format"
 import { useState } from "react"
 import { DocumentBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
-import { Field, Input, Select, Textarea } from "@/components/ui/input"
+import { Field, Select, Textarea } from "@/components/ui/input"
 import type { DocumentFields } from "@/lib/ai"
 import * as api from "@/lib/api"
 import { documentStatus } from "@/lib/documents"
@@ -155,7 +156,7 @@ export function DocumentInputs({ types, values, onChange, idPrefix }: { types: D
       <p className="text-xs text-muted-foreground sm:col-span-2">{t("ops.docs.formHint")}</p>
       {types.map((type) => (
         <Field key={type} id={`${idPrefix}-${type}`} label={type === "national_id" ? t("ops.docs.nationalIdChecked") : t("ops.docs.expiryOf", { doc: t(`doc.${type}` as TranslationKey) })}>
-          <Input id={`${idPrefix}-${type}`} type="date" value={values[type] ?? ""} onChange={(event) => onChange(type, event.target.value)} />
+          <DayInput id={`${idPrefix}-${type}`} value={values[type] ?? ""} onChange={(event) => onChange(type, event.target.value)} />
         </Field>
       ))}
     </fieldset>

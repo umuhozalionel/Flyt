@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { ArrowLeft, FileText, Lock, Pencil, Upload } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
@@ -223,7 +224,7 @@ function ItemDialog({ item, unlocks, onClose }: { item: ComplianceItem; unlocks:
           </Select>
         </Field>
         <Field id="compliance-asked" label={t("compliance.askedOn")} hint={t("compliance.askedHint")}>
-          <Input id="compliance-asked" type="date" value={askedOn} onChange={(event) => setAskedOn(event.target.value)} aria-invalid={needsDate} />
+          <DayInput id="compliance-asked" value={askedOn} onChange={(event) => setAskedOn(event.target.value)} aria-invalid={needsDate} />
         </Field>
         <Field id="compliance-reference" label={t("compliance.reference")} className="sm:col-span-2">
           <Input id="compliance-reference" maxLength={120} value={reference} onChange={(event) => setReference(event.target.value)} />

@@ -1,5 +1,6 @@
 "use client"
 
+import { MonthInput } from "@/components/ui/day-input"
 import { Download } from "lucide-react"
 import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
@@ -10,7 +11,7 @@ import * as api from "@/lib/api"
 import { downloadCsv } from "@/lib/csv"
 import { companyInvoicesCsv, feeInvoicesCsv } from "@/lib/exports"
 import { nextInvoiceStatus } from "@/lib/invoices"
-import { formatMoney, formatMoneyChange } from "@/lib/format"
+import { formatMoney, formatMoneyChange, formatMonth } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { kigaliMonth } from "@/lib/time"
 import type { InvoiceStatus } from "@/lib/types"
@@ -125,7 +126,7 @@ export function InvoicesScreen() {
             }}
           >
             <Field id="invoice-run" label={t("ops.invoices.runPeriod")}>
-              <Input id="invoice-run" type="month" required max={kigaliMonth()} value={runPeriod} onChange={(event) => setRunPeriod(event.target.value)} />
+              <MonthInput id="invoice-run" required max={kigaliMonth()} value={runPeriod} onChange={(event) => setRunPeriod(event.target.value)} />
             </Field>
             <Button type="submit" className="min-h-11" disabled={busy}>
               {t("ops.invoices.generate")}
@@ -155,7 +156,7 @@ export function InvoicesScreen() {
                 {fees.map((invoice) => (
                   <Tr key={invoice.id}>
                     <Td className="whitespace-nowrap font-mono text-xs">{invoice.id}</Td>
-                    <Td className="whitespace-nowrap">{invoice.period}</Td>
+                    <Td className="whitespace-nowrap">{formatMonth(invoice.period)}</Td>
                     <Td>
                       {firmName(invoice.firmId)}
                       {invoice.adjustments.length > 0 && <span className="block text-xs text-muted-foreground">{t("ops.invoices.adjustments", { count: invoice.adjustments.length, fare: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fare, 0)), fee: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fee, 0)) })}</span>}
@@ -198,7 +199,7 @@ export function InvoicesScreen() {
                   {bills.map((invoice) => (
                     <Tr key={invoice.id}>
                       <Td className="whitespace-nowrap font-mono text-xs">{invoice.id}</Td>
-                      <Td className="whitespace-nowrap">{invoice.period}</Td>
+                      <Td className="whitespace-nowrap">{formatMonth(invoice.period)}</Td>
                       <Td>
                         {companyName(invoice.companyId)}
                         {invoice.adjustments.length > 0 && <span className="block text-xs text-muted-foreground">{t("ops.invoices.adjustmentsCompany", { count: invoice.adjustments.length, fare: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fare, 0)) })}</span>}

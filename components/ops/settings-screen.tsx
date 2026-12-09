@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { PhoneVerifiedBadge } from "@/components/shared/phone-change"
 import { BellRing, Download, Flag, Pencil, Plus, Power, RotateCcw } from "lucide-react"
 import { useState } from "react"
@@ -605,10 +606,10 @@ function EventsCard() {
         }}
       >
         <Field id="events-from" label={t("events.from")}>
-          <Input id="events-from" type="date" max={to} value={from} onChange={(event) => setFrom(event.target.value)} />
+          <DayInput id="events-from" max={to} value={from} onChange={(event) => setFrom(event.target.value)} />
         </Field>
         <Field id="events-to" label={t("events.to")}>
-          <Input id="events-to" type="date" min={from} max={today} value={to} onChange={(event) => setTo(event.target.value)} />
+          <DayInput id="events-to" min={from} max={today} value={to} onChange={(event) => setTo(event.target.value)} />
         </Field>
         <Button type="submit" variant="outline" className="min-h-11" disabled={busy || !from || !to || to < from}>
           <Download className="size-4" aria-hidden /> {t("events.export")}

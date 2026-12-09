@@ -60,3 +60,19 @@ export function formatCalendarDay(day: string) {
   if (!year || !month || !date) return day
   return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(Date.UTC(year, month - 1, date)))
 }
+
+/** "2026-12-09" -> "09/12/2026" (day first, the Rwandan way). */
+export function dayText(iso: string) {
+  const [year, month, day] = iso.slice(0, 10).split("-")
+  return year && month && day ? `${day}/${month}/${year}` : ""
+}
+
+/** "9/12/2026", "09-12-2026" or "09.12.2026" -> "2026-12-09"; undefined when it is not a real day. */
+export function parseDayText(text: string) {
+  const match = /^\s*(\d{1,2})[/.\-\s](\d{1,2})[/.\-\s](\d{4})\s*$/.exec(text)
+  if (!match) return undefined
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+}

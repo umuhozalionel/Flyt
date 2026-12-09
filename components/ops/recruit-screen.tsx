@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { Lock } from "lucide-react"
 import { useState } from "react"
 import { bandTone } from "@/components/driver/record-screen"
@@ -198,7 +199,7 @@ function OfferDialog({ row, settings, onClose }: { row: RecruitRow; settings: Re
               </Field>
             </div>
             <Field id="offer-start" label={t("recruit.offer.start")}>
-              <Input id="offer-start" type="date" required value={start} onChange={(event) => setStart(event.target.value)} />
+              <DayInput id="offer-start" required value={start} onChange={(event) => setStart(event.target.value)} />
             </Field>
             <p className="text-xs text-muted-foreground">{t("recruit.offer.rentNote")}</p>
           </>

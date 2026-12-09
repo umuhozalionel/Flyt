@@ -1,9 +1,10 @@
 "use client"
 
+import { DayTimeInput } from "@/components/ui/day-input"
 import { Pencil } from "lucide-react"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Field, Input, Select, Textarea } from "@/components/ui/input"
+import { Field, Select, Textarea } from "@/components/ui/input"
 import * as api from "@/lib/api"
 import { formatDate } from "@/lib/format"
 import { useT } from "@/lib/i18n"
@@ -67,7 +68,7 @@ export function TripEditAction({ trip }: { trip: Trip }) {
         >
           {trip.status === "scheduled" && (
             <Field id="trip-time" label={t("admin.trip.time")}>
-              <Input id="trip-time" type="datetime-local" value={time} onChange={(event) => setTime(event.target.value)} />
+              <DayTimeInput id="trip-time" value={time} onChange={(event) => setTime(event.target.value)} />
             </Field>
           )}
           {pickupOpen.includes(trip.status) && (

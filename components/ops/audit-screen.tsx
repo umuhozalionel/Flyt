@@ -1,5 +1,6 @@
 "use client"
 
+import { DayInput } from "@/components/ui/day-input"
 import { Download } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
@@ -112,10 +113,10 @@ function AuditChanges({ tabs }: { tabs: React.ReactNode }) {
             </Select>
           </Field>
           <Field id="audit-from" label={t("audit.from")}>
-            <Input id="audit-from" type="date" value={from} onChange={(event) => (setFrom(event.target.value), setShown(PAGE))} />
+            <DayInput id="audit-from" value={from} onChange={(event) => (setFrom(event.target.value), setShown(PAGE))} />
           </Field>
           <Field id="audit-to" label={t("audit.to")}>
-            <Input id="audit-to" type="date" value={to} onChange={(event) => (setTo(event.target.value), setShown(PAGE))} />
+            <DayInput id="audit-to" value={to} onChange={(event) => (setTo(event.target.value), setShown(PAGE))} />
           </Field>
           <Field id="audit-search" label={t("audit.search")}>
             <Input id="audit-search" type="search" value={search} onChange={(event) => (setSearch(event.target.value), setShown(PAGE))} />

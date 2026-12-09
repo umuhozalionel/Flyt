@@ -1,5 +1,6 @@
 "use client"
 
+import { DayTimeInput } from "@/components/ui/day-input"
 import { CalendarDays, CarFront, Check, ChevronRight, Clock3, Minus, Navigation2, Plus, Users, WifiOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/shared/skeleton"
@@ -142,7 +143,7 @@ export function BookScreen(props: {
         <span className="text-foreground">{draft.schedule ? t("rider.book.on") : t("rider.book.schedule")}</span>
       </button>
       {draft.schedule && (
-        <input aria-label={t("rider.book.scheduledTime")} type="datetime-local" value={draft.scheduledFor} onChange={(event) => setDraft({ scheduledFor: event.target.value })} className="mt-2 min-h-12 w-full rounded-xl border bg-card px-4 text-sm" />
+        <DayTimeInput label={t("rider.book.scheduledTime")} value={draft.scheduledFor} onChange={(event) => setDraft({ scheduledFor: event.target.value })} className="mt-2" />
       )}
       <h2 className="mt-6 font-semibold">{t("rider.book.payWith")}</h2>
       <div className={`mt-3 grid gap-2 ${shownPayments.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>

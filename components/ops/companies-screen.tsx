@@ -15,7 +15,7 @@ import { companyMonth, companyStaff, companyTrips } from "@/lib/company"
 import { startCompanyView } from "@/lib/company-view"
 import { downloadCsv } from "@/lib/csv"
 import { companiesCsv } from "@/lib/exports"
-import { formatDay, formatMoney, formatPhone } from "@/lib/format"
+import { formatDay, formatMoney, formatMonth, formatPhone } from "@/lib/format"
 import { BenefitList } from "@/components/company/benefits"
 import { useLive } from "@/lib/use-live"
 import { useT, type TranslationKey } from "@/lib/i18n"
@@ -270,7 +270,7 @@ function CompanyDetail({ companyId, data, onBack }: { companyId: string; data: O
             <ul className="divide-y text-sm">
               {invoices.map((invoice) => (
                 <li key={invoice.id} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="min-w-0 flex-1 font-medium">{invoice.period}</span>
+                  <span className="min-w-0 flex-1 font-medium">{formatMonth(invoice.period)}</span>
                   <span className="text-muted-foreground">{t("ops.invoices.tripCount", { count: invoice.tripCount })}</span>
                   <span className="font-semibold tabular-nums">{formatMoney(invoice.total)}</span>
                   <InvoiceStatusBadge status={invoice.status} />
