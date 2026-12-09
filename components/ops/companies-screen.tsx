@@ -387,7 +387,7 @@ function Applications({ companies }: { companies: Company[] }) {
       <ul className="divide-y text-sm">
         {companies.map((company) => (
           <li key={company.id} className="flex flex-wrap items-center gap-2 py-2" data-testid="company-application">
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-60 break-words">
               <Link href={`/ops/companies?id=${company.id}`} className="font-semibold hover:underline">
                 {company.name}
               </Link>

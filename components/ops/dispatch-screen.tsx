@@ -160,7 +160,7 @@ export function DispatchScreen() {
       {settings.data && (
         <p role="status" className="-mt-2 mb-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 text-sm">
           <Zap className={`size-4 shrink-0 ${settings.data.autoOfferEnabled ? "text-foreground" : "text-muted-foreground"}`} aria-hidden />
-          <span className="min-w-0 flex-1">{t(settings.data.autoOfferEnabled ? "ops.autoOffer.onNote" : "ops.autoOffer.offNote")}</span>
+          <span className="min-w-0 flex-1 basis-56">{t(settings.data.autoOfferEnabled ? "ops.autoOffer.onNote" : "ops.autoOffer.offNote")}</span>
           {isPlatform && (
             <Link href="/ops/settings" className="-my-3 py-3 font-medium text-foreground underline underline-offset-4">
               {t("ops.autoOffer.change")}

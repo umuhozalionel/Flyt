@@ -168,7 +168,7 @@ export function TripsScreen() {
             <Tr key={trip.id} className="cursor-pointer" onClick={() => router.push(`/ops/trips?id=${trip.id}`)}>
               <SelectCell checked={table.selected.has(trip.id)} label={t("table.selectRow", { name: trip.id })} onChange={() => table.toggle(trip.id)} />
               <Td>
-                <button className="font-semibold hover:underline py-3 -my-3" onClick={() => router.push(`/ops/trips?id=${trip.id}`)}>
+                <button className="-my-3 whitespace-nowrap py-3 font-semibold hover:underline" onClick={() => router.push(`/ops/trips?id=${trip.id}`)}>
                   {trip.id}
                 </button>
                 <span className="block text-xs text-muted-foreground">{t(`tripType.${trip.type}` as TranslationKey)}</span>

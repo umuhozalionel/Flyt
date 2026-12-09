@@ -47,8 +47,8 @@ export function CompanyInvoices() {
               <TBody>
                 {data.invoices.map((invoice) => (
                   <Tr key={invoice.id}>
-                    <Td className="font-mono text-xs">{invoice.id}</Td>
-                    <Td>
+                    <Td className="whitespace-nowrap font-mono text-xs">{invoice.id}</Td>
+                    <Td className="whitespace-nowrap">
                       {invoice.period}
                       {invoice.adjustments.length > 0 && <span className="block text-xs text-muted-foreground">{t("ops.invoices.adjustmentsCompany", { count: invoice.adjustments.length, fare: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fare, 0)) })}</span>}
                     </Td>

@@ -141,8 +141,8 @@ export function FirmsScreen() {
                 <ArchivedBadge at={firm.archivedAt} />
                 <span className="block text-xs text-muted-foreground">{t(`ops.firmType.${firm.type}` as TranslationKey)}</span>
               </Td>
-              <Td>{firm.ruraLicenceNo}</Td>
-              <Td>
+              <Td className="whitespace-nowrap">{firm.ruraLicenceNo}</Td>
+              <Td className="whitespace-nowrap">
                 <LicenceExpiry day={firm.licenceExpiry} />
               </Td>
               <Td>

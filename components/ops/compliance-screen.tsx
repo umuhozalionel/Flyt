@@ -77,9 +77,9 @@ export function ComplianceScreen() {
             const on = row.enabled && approved
             return (
               <li key={row.feature} className="flex flex-wrap items-center justify-between gap-3 py-3" data-testid={`feature-${row.feature}`}>
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-60">
                   <span className="flex items-center gap-2 font-medium">
-                    {!approved && <Lock className="size-4 text-muted-foreground" aria-hidden />} {featureName(t, row.feature)}
+                    {!approved && <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />} {featureName(t, row.feature)}
                   </span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">
                     {t("compliance.waitsFor", { question: `${item?.authority ?? ""}: ${item?.question ?? row.itemId}` })}

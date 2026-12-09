@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n"
 export function PhoneVerifiedBadge({ verified, at }: { verified?: boolean; at?: string }) {
   const t = useT()
   if (verified) return <span className="inline-flex rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-success-foreground">{t("phone.verified", { date: at ? formatDay(at) : "" })}</span>
-  return <span className="inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning-foreground">{t("phone.notVerified")}</span>
+  return <span className="inline-flex whitespace-nowrap rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning-foreground">{t("phone.notVerified")}</span>
 }
 
 /**

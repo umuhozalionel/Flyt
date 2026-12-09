@@ -154,8 +154,8 @@ export function InvoicesScreen() {
               <TBody>
                 {fees.map((invoice) => (
                   <Tr key={invoice.id}>
-                    <Td className="font-mono text-xs">{invoice.id}</Td>
-                    <Td>{invoice.period}</Td>
+                    <Td className="whitespace-nowrap font-mono text-xs">{invoice.id}</Td>
+                    <Td className="whitespace-nowrap">{invoice.period}</Td>
                     <Td>
                       {firmName(invoice.firmId)}
                       {invoice.adjustments.length > 0 && <span className="block text-xs text-muted-foreground">{t("ops.invoices.adjustments", { count: invoice.adjustments.length, fare: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fare, 0)), fee: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fee, 0)) })}</span>}
@@ -197,8 +197,8 @@ export function InvoicesScreen() {
                 <TBody>
                   {bills.map((invoice) => (
                     <Tr key={invoice.id}>
-                      <Td className="font-mono text-xs">{invoice.id}</Td>
-                      <Td>{invoice.period}</Td>
+                      <Td className="whitespace-nowrap font-mono text-xs">{invoice.id}</Td>
+                      <Td className="whitespace-nowrap">{invoice.period}</Td>
                       <Td>
                         {companyName(invoice.companyId)}
                         {invoice.adjustments.length > 0 && <span className="block text-xs text-muted-foreground">{t("ops.invoices.adjustmentsCompany", { count: invoice.adjustments.length, fare: formatMoneyChange(invoice.adjustments.reduce((sum, row) => sum + row.fare, 0)) })}</span>}

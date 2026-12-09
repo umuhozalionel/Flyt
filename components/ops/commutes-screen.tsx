@@ -30,7 +30,7 @@ export function RouteCard({ route, riders, trips, companyName, riderHref, action
       title={route.name}
       action={
         (companyName || action) && (
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2">
             {route.paused && <Badge variant="destructive">{t("admin.pausedBadge")}</Badge>}
             <ArchivedBadge at={route.archivedAt} />
             {companyName && <Badge variant="outline">{companyName}</Badge>}
