@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { EmptyState } from "@/components/shared/empty-state"
+import { LoadFailed } from "@/components/shared/load-state"
 import { Skeleton } from "@/components/shared/skeleton"
 import { TripCard } from "@/components/shared/trip-card"
 import { useT, type TranslationKey } from "@/lib/i18n"
@@ -22,7 +23,7 @@ export function tripTab(trip: Trip): Tab {
   return "upcoming"
 }
 
-export function TripsScreen({ trips, onOpen, onBook }: { trips?: Trip[]; onOpen: (trip: Trip) => void; onBook: () => void }) {
+export function TripsScreen({ trips, failed, onOpen, onBook }: { trips?: Trip[]; failed?: boolean; onOpen: (trip: Trip) => void; onBook: () => void }) {
   const t = useT()
   const [tab, setTab] = useState<Tab>("upcoming")
   const shown = trips?.filter((trip) => tripTab(trip) === tab)
@@ -38,7 +39,8 @@ export function TripsScreen({ trips, onOpen, onBook }: { trips?: Trip[]; onOpen:
         ))}
       </div>
       <div className="mt-4 flex flex-col gap-2" role="tabpanel">
-        {!shown && (
+        {failed && <LoadFailed />}
+        {!shown && !failed && (
           <>
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />

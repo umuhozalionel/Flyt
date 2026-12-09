@@ -1,9 +1,10 @@
 "use client"
 
-import { Award, FileText, Home, ListChecks, UserRound, Wallet, WifiOff } from "lucide-react"
+import { FileText, WifiOff } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
+import { LoadFailed, LoadingBlocks } from "@/components/shared/load-state"
 import { Logo } from "@/components/shared/logo"
 import { MapSheet } from "@/components/shared/map-sheet"
 import { MapView } from "@/components/shared/map-view"
@@ -33,8 +34,9 @@ import { GpsBanner, useGpsSharing } from "./gps-sharing"
 import { DriverSignIn } from "./sign-in-screen"
 import { DriverTripScreen } from "./trip-screen"
 import { DriverTripsScreen } from "./trips-screen"
+import { DriverNav } from "./driver-nav"
 
-type Tab = "home" | "trips" | "earnings" | "record" | "documents" | "profile"
+export type DriverTab = "home" | "trips" | "earnings" | "record" | "documents" | "profile"
 const liveStatuses = ["driver_arriving", "driver_arrived", "in_progress"]
 
 function errorText(error: unknown, fallback: string) {
@@ -47,7 +49,7 @@ export default function DriverApp() {
   const now = useNow(1000)
   const { message, toast, clear } = useToastMessage()
   const [driverId, setDriverId] = useStored<string>(DRIVER_KEY, "")
-  const [tab, setTab] = useState<Tab>("home")
+  const [tab, setTab] = useState<DriverTab>("home")
   const [afterTripId, setAfterTripId] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [sheetHeight, setSheetHeight] = useState(0)
@@ -118,7 +120,8 @@ export default function DriverApp() {
   const toConfirm = (trips.data ?? []).filter((trip) => trip.status === "completed" && trip.paymentMethod !== "company_account" && trip.paymentStatus === "pending")
   const openTrip = (trip: Trip) => setAfterTripId(trip.id)
 
-  const signedOut = !driverId || (me.data === undefined && !me.loading)
+  // A failed load is not a sign-out: the driver gets "Try again" instead of the sign-in page.
+  const signedOut = !driverId || (me.data === undefined && !me.loading && !me.error)
   // Drivers sign in with email and password on /driver/sign-in (phone sign-in only while its flag is on).
   const router = useRouter()
   const toSignIn = signedOut && !featureFlags.phoneSignIn
@@ -151,6 +154,8 @@ export default function DriverApp() {
 
         {signedOut && featureFlags.phoneSignIn ? (
           <DriverSignIn busy={busy} onSubmit={(phone, code) => void signIn(phone, code)} toast={toast} />
+        ) : !driver && me.error ? (
+          <LoadFailed className="mx-5 mt-6" />
         ) : !driver ? (
           <div className="flex flex-col gap-3 px-5 pt-6" aria-busy>
             <Skeleton className="h-24" />
@@ -210,8 +215,9 @@ export default function DriverApp() {
                 </MapSheet>
               </div>
             )}
-            {tab === "trips" && <DriverTripsScreen trips={trips.data ?? []} offers={offers.data ?? []} tips={tips} driverId={driver.id} onOpen={openTrip} />}
-            {tab === "earnings" && <EarningsScreen earnings={earnings} trips={trips.data ?? []} tips={tips} busy={busy} onOpen={openTrip} onReceived={(tip) => void run(() => api.markTipReceived(tip.id), () => toast(t("driver.tips.markedToast")))} />}
+            {(tab === "trips" || tab === "earnings") && !trips.data && (trips.error ? <LoadFailed className="mx-5 mt-6" /> : <LoadingBlocks className="px-5 pt-6" />)}
+            {tab === "trips" && trips.data && <DriverTripsScreen trips={trips.data ?? []} offers={offers.data ?? []} tips={tips} driverId={driver.id} onOpen={openTrip} />}
+            {tab === "earnings" && trips.data && <EarningsScreen earnings={earnings} trips={trips.data ?? []} tips={tips} busy={busy} onOpen={openTrip} onReceived={(tip) => void run(() => api.markTipReceived(tip.id), () => toast(t("driver.tips.markedToast")))} />}
             {tab === "record" && <DriverRecordScreen toast={toast} />}
             {tab === "documents" && <DocumentsScreen driver={driver} car={car} busy={busy} onSubmit={(type, expiry, file) => run(() => api.submitDocument(driver.id, type, expiry, file), () => toast(t("driver.docs.sent")))} />}
             {tab === "profile" && (
@@ -234,27 +240,7 @@ export default function DriverApp() {
 
         {showOffer && current && <OfferScreen job={current} driver={driver} secondsLeft={secondsLeft} totalSeconds={offerTotal} busy={busy} onAccept={() => void run(() => api.respondOffer(offer.id, true), () => toast(t("driver.offer.accepted")))} onDecline={() => void run(() => api.respondOffer(offer.id, false), () => toast(t("driver.offer.declined")))} />}
 
-        {!signedOut && driver && !showTrip && !showAfter && (
-          <nav className="fixed bottom-0 left-1/2 z-20 flex w-full max-w-[430px] -translate-x-1/2 items-center justify-around border-t bg-background/95 px-3 pb-[max(env(safe-area-inset-bottom),8px)] pt-2 backdrop-blur" aria-label={t("driver.nav.label")}>
-            {(
-              [
-                ["home", Home, "driver.nav.home"],
-                ["trips", ListChecks, "driver.nav.trips"],
-                ["earnings", Wallet, "driver.nav.earnings"],
-                ["record", Award, "driver.nav.record"],
-                ["documents", FileText, "driver.nav.documents"],
-                ["profile", UserRound, "driver.nav.profile"],
-              ] as const
-            ).map(([id, Icon, label]) => (
-              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-12 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-                <span className={`grid h-8 w-12 place-items-center rounded-full ${tab === id ? "bg-primary text-on-primary" : ""}`}>
-                  <Icon className="size-6" />
-                </span>
-                {t(label)}
-              </button>
-            ))}
-          </nav>
-        )}
+        {!signedOut && driver && !showTrip && !showAfter && <DriverNav tab={tab} onTab={setTab} />}
         {message && <Toast message={message} onClose={clear} />}
       </div>
     </main>

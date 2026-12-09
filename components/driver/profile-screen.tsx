@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/shared/theme"
 import { Select } from "@/components/ui/input"
 import { SUPPORT_EMAIL } from "@/lib/config"
 import { PhoneChangeCard } from "@/components/shared/phone-change"
-import { formatPhone, initials } from "@/lib/format"
+import { initials } from "@/lib/format"
 import { languages, useLanguage, useT } from "@/lib/i18n"
 import type { Car, Driver, Firm, Language } from "@/lib/types"
 import { DriverPreferencesCard, TipSettingsCard } from "./driver-settings"
@@ -20,7 +20,7 @@ export function DriverProfileScreen({ driver, car, firm, onSignOut, toast }: { d
         <span>
           <h1 className="text-2xl font-semibold">{driver.name}</h1>
           <span className="text-sm text-muted-foreground">
-            {formatPhone(driver.phone)} · ★ {driver.rating.toFixed(1)}
+            ★ {driver.rating.toFixed(1)}
           </span>
         </span>
       </div>

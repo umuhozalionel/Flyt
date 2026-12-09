@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import * as api from "@/lib/api"
 import { formatDay } from "@/lib/format"
+import { LoadFailed, LoadingBlocks } from "@/components/shared/load-state"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { placeName, places } from "@/lib/places"
 import type { DriverOfferView, MyRecord, RecruitWant, ScoreBand } from "@/lib/recruiting"
@@ -20,10 +21,9 @@ export function bandTone(band: ScoreBand) {
 
 /** Step 21: the driver's own record (the same numbers firms see as a band) and "Open to offers". */
 export function DriverRecordScreen({ toast }: { toast: (message: string) => void }) {
-  const t = useT()
   const record = useLive(api.getMyRecord, ["drivers"])
   const data = record.data
-  if (!data) return <div className="px-5 pt-6 text-sm text-muted-foreground" aria-busy>{record.error ? t("driver.failed") : "…"}</div>
+  if (!data) return record.error ? <LoadFailed className="mx-5 mt-6" /> : <LoadingBlocks className="px-5 pt-6" />
   return (
     <div className="px-5 pb-8 pt-6">
       <RecordCard record={data} />

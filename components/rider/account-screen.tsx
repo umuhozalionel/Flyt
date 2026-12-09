@@ -7,7 +7,7 @@ import * as api from "@/lib/api"
 import { SUPPORT_EMAIL } from "@/lib/config"
 import { useLive } from "@/lib/use-live"
 import { PhoneChangeCard } from "@/components/shared/phone-change"
-import { formatPhone, initials } from "@/lib/format"
+import { initials } from "@/lib/format"
 import { languages, useT } from "@/lib/i18n"
 import type { Company, Language, Rider } from "@/lib/types"
 import { describeBenefit } from "@/components/company/benefits"
@@ -56,7 +56,6 @@ export function AccountScreen(props: {
               </span>
             )}
           </span>
-          <span className="block text-sm text-muted-foreground">{formatPhone(rider.phone)}</span>
           {rider.email && <span className="block truncate text-sm text-muted-foreground">{rider.email}</span>}
         </span>
         <button

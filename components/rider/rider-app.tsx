@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Logo } from "@/components/shared/logo"
 import { MapSheet } from "@/components/shared/map-sheet"
 import { NotificationBell } from "@/components/shared/notification-center"
+import { LoadFailed } from "@/components/shared/load-state"
 import { Skeleton } from "@/components/shared/skeleton"
 import { Toast, useToastMessage } from "@/components/shared/toast"
 import * as api from "@/lib/api"
@@ -408,7 +409,9 @@ export default function RiderApp() {
   const onMap = mapScreens.includes(shown)
 
   const content =
-    !rider && shown !== "signin" ? (
+    !rider && riderData.error && shown !== "signin" ? (
+      <LoadFailed className="mx-5 mt-6" />
+    ) : !rider && shown !== "signin" ? (
       <div className="flex flex-col gap-3 px-5 pt-6" aria-busy>
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="h-16" />
@@ -494,7 +497,7 @@ export default function RiderApp() {
         )}
         {shown === "receipt" && current && <ReceiptScreen assignment={current} companyName={company?.name} onDone={() => go("home")} toast={toast} />}
         {shown === "detail" && current && <TripDetailScreen assignment={current} rider={rider} toast={toast} companyName={company?.name} onLive={() => go(screenFor(current.trip))} onReceipt={() => go("receipt")} onPay={() => go("complete")} onCancel={() => setCancelling(true)} />}
-        {shown === "trips" && <TripsScreen trips={trips.data} onOpen={openTrip} onBook={() => go("book")} />}
+        {shown === "trips" && <TripsScreen trips={trips.data} failed={!!trips.error && !trips.data} onOpen={openTrip} onBook={() => go("book")} />}
         {shown === "account" && rider && (
           <AccountScreen
             rider={rider}

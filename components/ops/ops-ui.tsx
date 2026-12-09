@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/shared/skeleton"
 import { Button } from "@/components/ui/button"
 import { Dialog } from "@/components/ui/dialog"
 import { Field, Select, Textarea } from "@/components/ui/input"
+import { LoadFailed } from "@/components/shared/load-state"
 import { useT, type TranslationKey } from "@/lib/i18n"
 
 export function PageHeader({ title, detail, action }: { title: string; detail?: string; action?: ReactNode }) {
@@ -66,13 +67,10 @@ export function Loading() {
   )
 }
 
-export function LoadError({ error }: { error?: Error }) {
-  const t = useT()
-  return (
-    <div role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-      {t("ops.loadFailed")} {error?.message}
-    </div>
-  )
+/** error is kept for callers; the message stays short and offers "Try again". */
+export function LoadError(props: { error?: Error }) {
+  if (props.error) console.warn(props.error)
+  return <LoadFailed />
 }
 
 const cancelReasons: TranslationKey[] = ["ops.cancel.riderAsked", "ops.cancel.noCars", "ops.cancel.duplicate", "ops.cancel.safety", "ops.cancel.other"]

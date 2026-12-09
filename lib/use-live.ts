@@ -3,6 +3,13 @@
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react"
 import { subscribe, type Topic } from "./api"
 
+const RETRY_EVENT = "flyt-retry-loads"
+
+/** "Try again" after a failed load: every screen on the page loads its data again. */
+export function retryLoads() {
+  window.dispatchEvent(new Event(RETRY_EVENT))
+}
+
 /**
  * Load data on the client through lib/api.ts and reload it whenever one of the topics
  * changes (in this tab or another). deps restart the load (for example a new trip id).
@@ -23,9 +30,11 @@ export function useLive<T>(load: () => Promise<T>, topics: Topic[], deps: unknow
     }
     fetchNow()
     const stop = subscribe(topicKey.split(",") as Topic[], fetchNow)
+    window.addEventListener(RETRY_EVENT, fetchNow)
     return () => {
       alive = false
       stop()
+      window.removeEventListener(RETRY_EVENT, fetchNow)
     }
   }, [key, topicKey])
 
