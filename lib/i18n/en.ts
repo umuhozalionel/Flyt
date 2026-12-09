@@ -73,6 +73,7 @@ const en = {
   "status.driver_arrived": "Driver arrived",
   "status.in_progress": "On trip",
   "status.completed": "Completed",
+  "status.voided": "Voided",
   "status.cancelled_by_rider": "Cancelled",
   "status.cancelled_by_driver": "Cancelled",
   "status.no_driver_found": "No driver found",

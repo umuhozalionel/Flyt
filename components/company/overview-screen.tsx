@@ -45,7 +45,7 @@ export function CompanyOverview() {
                     </span>
                   </span>
                   <span className="font-semibold tabular-nums">{formatMoney(companyPart(trip))}</span>
-                  <StatusBadge status={trip.status} />
+                  <StatusBadge status={trip.status} voided={Boolean(trip.voidedAt)} />
                 </li>
               ))}
             </ul>

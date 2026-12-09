@@ -17,7 +17,7 @@ export function TripCard({ trip, onClick, extra }: { trip: Trip; onClick?: () =>
         <CarFront className="size-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold">
+        <span className="line-clamp-2 font-semibold">
           {tripPlaceLabel(trip, "pickup")} <span className="text-muted-foreground">{t("common.to")}</span> {tripPlaceLabel(trip, "dropoff")}
         </span>
         <span className="mt-1 block text-xs text-muted-foreground">
@@ -28,7 +28,7 @@ export function TripCard({ trip, onClick, extra }: { trip: Trip; onClick?: () =>
       <span className="text-right">
         <span className="block font-bold">{formatMoney(trip.fare)}</span>
         <span className="mt-1 block">
-          <StatusBadge status={trip.status} />
+          <StatusBadge status={trip.status} voided={Boolean(trip.voidedAt)} />
         </span>
       </span>
     </button>

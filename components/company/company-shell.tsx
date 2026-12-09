@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/input"
 import * as api from "@/lib/api"
 import { endCompanyView } from "@/lib/company-view"
 import { useT, type TranslationKey } from "@/lib/i18n"
+import { useActiveTabInView } from "@/components/shared/scroll-nav"
 import { useLive } from "@/lib/use-live"
 import { CompanyProvider, useCompany } from "./company-context"
 
@@ -76,6 +77,7 @@ function ViewBanner() {
 function TopBar() {
   const t = useT()
   const pathname = usePathname()
+  const navRef = useActiveTabInView<HTMLElement>(pathname)
   const { admins, admin, setAdminId } = useCompany()
   const { data: companies } = useLive(api.getCompanies, ["companies"])
   const active = (href: string) => (href === "/company" ? pathname === "/company" : pathname.startsWith(href))
@@ -108,7 +110,7 @@ function TopBar() {
           <SignOutButton />
         </div>
       </div>
-      <nav className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 pb-2 sm:px-5" aria-label={t("company.nav.label")}>
+      <nav ref={navRef} className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 pb-2 sm:px-5" aria-label={t("company.nav.label")}>
         {nav.map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={`flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-sm font-medium ${active(href) ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
             <Icon className="size-4" /> {t(label)}

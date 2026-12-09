@@ -47,7 +47,7 @@ export function PlacesScreen() {
         }
       />
       <div className="mb-3 flex justify-end">{archived.toggle}</div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Card title={t("places.list", { count: data.places.length })}>
           <Table className="min-w-[420px]">
             <THead>

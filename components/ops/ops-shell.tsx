@@ -12,6 +12,7 @@ import { Toast } from "@/components/shared/toast"
 import { Select } from "@/components/ui/input"
 import * as api from "@/lib/api"
 import { useT, type TranslationKey } from "@/lib/i18n"
+import { useActiveTabInView } from "@/components/shared/scroll-nav"
 import { useLive } from "@/lib/use-live"
 import { OpsProvider, useOps, useToastMessage } from "./ops-context"
 
@@ -90,6 +91,7 @@ function Sidebar() {
 }
 
 function TopBar() {
+  const navRef = useActiveTabInView<HTMLElement>(usePathname())
   const t = useT()
   const active = useActive()
   const items = useNav()
@@ -129,7 +131,7 @@ function TopBar() {
           <SignOutButton />
         </div>
       </div>
-      <nav className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden" aria-label={t("ops.nav.label")}>
+      <nav ref={navRef} className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden" aria-label={t("ops.nav.label")}>
         {items.map(({ href, label }) => (
           <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={`shrink-0 rounded-full px-3 py-2 text-sm font-medium ${active(href) ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>
             {t(label)}

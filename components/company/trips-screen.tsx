@@ -85,7 +85,7 @@ export function CompanyTrips() {
                     {companyPart(trip) < trip.fare && <span className="block text-xs font-normal text-muted-foreground">{t("split.ofFare", { fare: formatMoney(trip.fare) })}</span>}
                   </Td>
                   <Td>
-                    <StatusBadge status={trip.status} />
+                    <StatusBadge status={trip.status} voided={Boolean(trip.voidedAt)} />
                     {admin && trip.paymentMethod === "company_account" && trip.driverId && ["assigned", "driver_arriving", "driver_arrived", "in_progress"].includes(trip.status) && (
                       <button onClick={() => setChatTrip(trip.id)} className="mt-1 flex min-h-11 items-center gap-1 text-xs font-semibold text-foreground">
                         <MessageCircle className="size-3.5" /> {t("chat.openDriver")}

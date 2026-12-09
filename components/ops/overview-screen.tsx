@@ -48,7 +48,7 @@ export function OverviewScreen() {
                     <Link href={`/ops/trips?id=${trip.id}`} className="min-w-0 flex-1 truncate hover:underline py-3 -my-3">
                       {trip.id} · {tripPlaceLabel(trip, "pickup")} → {tripPlaceLabel(trip, "dropoff")}
                     </Link>
-                    <StatusBadge status={trip.status} />
+                    <StatusBadge status={trip.status} voided={Boolean(trip.voidedAt)} />
                   </li>
                 ))}
               </ul>
