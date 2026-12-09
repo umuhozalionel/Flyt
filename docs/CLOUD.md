@@ -1,6 +1,6 @@
 # Move Flyt to a cloud Supabase project
 
-Do these steps once, on your PC, from the `F:\Typescript\Flyt` folder, when the pilot is close. Until then the local Supabase is enough. Claude never creates accounts. Supabase's free plan is enough for the pilot.
+Do these steps once, on your PC, from the `F:\Typescript\Flyt` folder, when the pilot is close. Until then the local Supabase is enough. You create every account yourself. Supabase's free plan is enough for the pilot.
 
 Every command here was checked on the local copy (Phase 12): the migrations build the database from empty, `npm run cloud:check` passes, and `npm run cloud:config-push` refuses while local test codes are present. The cloud steps themselves can only be done by you, in your accounts.
 

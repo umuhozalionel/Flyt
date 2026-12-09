@@ -71,4 +71,4 @@ Flyt opens full screen from its icon. Without a connection, it shows the offline
 
 - In Netlify, open **Deploys**, then tap the failed deploy to see the log.
 - Most failures are a wrong Node version. `netlify.toml` asks for Node 22.
-- Send the last 20 lines of the log to Claude.
+- Copy the last 20 lines of the log and send them with your question.

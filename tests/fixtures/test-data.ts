@@ -41,7 +41,7 @@ export function buildTestData(now: Date = new Date(), { driversOnline = true }: 
     "Aline Mukamana", "Eric Niyonzima", "Diane Uwase", "Patrick Habimana", "Jeanine Ingabire", "Yves Nshimiyimana",
     "Chantal Uwera", "Jean Bosco Hakizimana", "Grace Iradukunda", "Thierry Mugabo", "Sandrine Umuhire", "Kevin Ishimwe",
     "Vestine Nyiraneza", "Alain Rukundo", "Esther Mukeshimana", "Innocent Twagirayezu", "Liliane Uwamariya", "Emmanuel Gatete",
-    "Josiane Mukandayisenga", "Pacifique Niyitegeka", "Beatrice Uwimana", "Fiston Irakoze", "Nadine Umubyeyi", "Claude Munyaneza",
+    "Josiane Mukandayisenga", "Pacifique Niyitegeka", "Beatrice Uwimana", "Fiston Irakoze", "Nadine Umubyeyi", "Emmanuel Munyaneza",
     "Gloria Ingabire", "Didier Bizimungu", "Ange Mukarukundo", "Samuel Kamanzi", "Delphine Nyirahabimana", "Moses Habyarimana",
   ]
   const homes: PlaceId[] = ["kicukiro", "remera", "kimihurura", "kacyiru", "nyamirambo", "gisozi"]
