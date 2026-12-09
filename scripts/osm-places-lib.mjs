@@ -167,11 +167,21 @@ export function kindOf(tags, isWay = false) {
   return undefined
 }
 
-/** The admin level used for districts and for sectors: the level whose count fits Rwanda (30 districts, 416 sectors). */
+/**
+ * The admin levels used for districts and sectors. In OpenStreetMap Rwanda's 30 districts are level 6 and its 416
+ * sectors level 8 (provinces are level 4). The extract also holds areas of the neighbouring countries, so the counts
+ * are higher than Rwanda's: the usual levels win whenever there are enough of them; only otherwise does a level
+ * whose count fits Rwanda take their place.
+ */
 export function adminLevels(counts) {
   const pick = (low, high, preferred) =>
-    counts[preferred] >= low && counts[preferred] <= high ? preferred : (Object.keys(counts).find((level) => counts[level] >= low && counts[level] <= high) ?? (counts[preferred] ? preferred : undefined))
+    counts[preferred] >= low ? preferred : (Object.keys(counts).find((level) => counts[level] >= low && counts[level] <= high) ?? (counts[preferred] ? preferred : undefined))
   return { district: pick(20, 40, "6"), sector: pick(300, 500, "8") }
+}
+
+/** Rwanda's own country outline (admin level 2), not a neighbour's. */
+export function isRwanda(tags) {
+  return tags["ISO3166-1"] === "RW" || tags["ISO3166-1:alpha2"] === "RW" || tags["name:en"] === "Rwanda" || tags.name === "Rwanda"
 }
 
 // ── Shapes ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -301,7 +311,7 @@ export function readPlaces(data, log = () => {}) {
       if (!tags) return
       if (tags.boundary === "administrative" && tags.admin_level && nameOf(tags)) {
         const label = members.find((m) => m.type === "node" && (m.role === "label" || m.role === "admin_centre"))
-        admin.push({ id, level: tags.admin_level, name: nameOf(tags), ways: members.filter((m) => m.type === "way").map((m) => ({ ref: m.ref, inner: m.role === "inner" })), label: label?.ref })
+        admin.push({ id, level: tags.admin_level, name: nameOf(tags), rwanda: tags.admin_level === "2" && isRwanda(tags), ways: members.filter((m) => m.type === "way").map((m) => ({ ref: m.ref, inner: m.role === "inner" })), label: label?.ref })
         return
       }
       const kind = tags.type === "multipolygon" ? kindOf(tags) : undefined
@@ -313,7 +323,7 @@ export function readPlaces(data, log = () => {}) {
   const levels = adminLevels(levelCounts)
   log(`Admin areas by level: ${JSON.stringify(levelCounts)} -> districts at level ${levels.district ?? "?"}, sectors at level ${levels.sector ?? "?"}`)
   for (const area of admin) for (const way of area.ways) {
-    const full = area.level === levels.district || area.level === levels.sector
+    const full = area.level === levels.district || area.level === levels.sector || area.rwanda
     if (full) wayNeeds.set(way.ref, "full")
     else if (!wayNeeds.has(way.ref)) wayNeeds.set(way.ref, "ends")
   }
@@ -366,9 +376,19 @@ export function readPlaces(data, log = () => {}) {
     const all = [...outer, ...holes]
     return all.length ? { name: area.name, rings: all, box: boxOf(all), outer } : undefined
   }
-  const districts = admin.filter((a) => a.level === levels.district).map(shapeOf).filter(Boolean)
-  const sectors = admin.filter((a) => a.level === levels.sector).map(shapeOf).filter(Boolean)
-  log(`Shapes built: ${districts.length} districts, ${sectors.length} sectors`)
+  // Rwanda only: districts and sectors whose middle is inside Rwanda's outline (the extract reaches into Uganda,
+  // Tanzania, Burundi and the DR Congo). Without a country outline (small test files) every area is kept.
+  const country = admin.filter((a) => a.rwanda).map(shapeOf).find(Boolean)
+  const inRwanda = (point) => !country || (!!point && inside(point[0], point[1], country))
+  const ownShape = (area) => {
+    const shape = shapeOf(area)
+    if (!shape) return undefined
+    const middle = (area.label && coords.get(area.label)) || labelPoint(shape.outer)
+    return inRwanda(middle) ? shape : undefined
+  }
+  const districts = admin.filter((a) => a.level === levels.district).map(ownShape).filter(Boolean)
+  const sectors = admin.filter((a) => a.level === levels.sector).map(ownShape).filter(Boolean)
+  log(`Shapes built: ${districts.length} districts, ${sectors.length} sectors${country ? " (inside Rwanda's outline)" : ""}`)
   const where = (lat, lng) => ({ district: districts.find((d) => inside(lat, lng, d))?.name, area: sectors.find((s) => inside(lat, lng, s))?.name })
 
   const places = []
@@ -378,6 +398,7 @@ export function readPlaces(data, log = () => {}) {
     const at = where(lat, lng)
     // Inside Rwanda only: when district shapes exist, a place outside all of them is across the border.
     if (districts.length && !at.district) return
+    if (!inRwanda(point)) return
     places.push({ id, name, kind, rank, area: at.area && at.area !== name ? at.area : undefined, district: at.district, lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) })
   }
   for (const place of nodePlaces) add(`n${place.id}`, place.name, place.kind, [place.lat, place.lng])
@@ -388,6 +409,8 @@ export function readPlaces(data, log = () => {}) {
     const kind = adminKinds[area.level] ?? (Number(area.level) === 9 ? ["cell", 5] : Number(area.level) === 10 ? ["village", 3] : undefined)
     if (!kind) continue
     const shape = kind[0] === "district" ? districts.find((d) => d.name === area.name) : kind[0] === "sector" ? sectors.find((s) => s.name === area.name) : undefined
+    // A district or sector that is not one of Rwanda's (a neighbour's) is left out.
+    if ((kind[0] === "district" || kind[0] === "sector") && !shape) continue
     const point = (area.label && coords.get(area.label)) || (shape ? labelPoint(shape.outer) : average(area.ways.flatMap((w) => wayRefs.get(w.ref) ?? [])))
     if (!point) continue
     if (kind[0] === "district") {
@@ -396,7 +419,11 @@ export function readPlaces(data, log = () => {}) {
     }
     add(`r${area.id}`, area.name, kind, point)
   }
-  const rows = tidy(places)
+  // Last guard, the same limits as the osm_places table: one bad row would stop the whole upload.
+  const fits = (row) => row.lat >= -2.85 && row.lat <= -1.04 && row.lng >= 28.85 && row.lng <= 30.9 && row.name.length <= 120 && (row.area ?? "").length <= 80 && (row.district ?? "").length <= 80
+  const outside = places.filter((row) => !fits(row)).length
+  if (outside) log(`Left out ${outside} places outside Rwanda's box or with names too long`)
+  const rows = tidy(places.filter(fits))
   const kinds = {}
   for (const row of rows) kinds[row.kind] = (kinds[row.kind] ?? 0) + 1
   log(`Read in ${((Date.now() - started) / 1000).toFixed(1)} s: ${rows.length} places ${JSON.stringify(kinds)}`)

@@ -35,6 +35,13 @@ describe("reading the OpenStreetMap extract", () => {
     expect(byName("Outside School")).toEqual([])
   })
 
+  test("Rwanda only: a neighbour's district and the places in it are left out", () => {
+    expect(byName("Isingiro")).toEqual([])
+    expect(byName("Isingiro Secondary School")).toEqual([])
+    expect(byName("Western Region")).toEqual([])
+    expect(rows.every((row) => row.lat > -2.9 && row.lat < -1.0 && row.lng > 28.8 && row.lng < 31)).toBe(true)
+  })
+
   test("which features count", () => {
     expect(kindOf({ amenity: "hospital", name: "CHUK" })).toEqual(["hospital", 7])
     expect(kindOf({ amenity: "place_of_worship", religion: "muslim", name: "Mosque" })[0]).toBe("mosque")
@@ -48,6 +55,8 @@ describe("reading the OpenStreetMap extract", () => {
   test("admin levels: Rwanda's counts pick districts and sectors", () => {
     expect(adminLevels({ 4: 5, 6: 30, 8: 416, 9: 2148 })).toEqual({ district: "6", sector: "8" })
     expect(adminLevels({ 4: 5, 5: 30, 7: 416 })).toEqual({ district: "5", sector: "7" })
+    // The real extract (2026-12-09) also holds neighbours' areas: level 6 has 46, level 4 has 20. Districts stay level 6.
+    expect(adminLevels({ 2: 5, 3: 2, 4: 20, 5: 3, 6: 46, 7: 8, 8: 390, 9: 24 })).toEqual({ district: "6", sector: "8" })
   })
 
   test("shapes: ways joined in any direction, holes left out", () => {
