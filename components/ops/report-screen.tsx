@@ -15,10 +15,10 @@ import { useOps } from "./ops-context"
 import { useOpsData } from "./ops-data"
 import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
 
-// Plan colours, checked with the colour validator for light and dark surfaces (identity only;
-// every bar also has a label in the legend, the period labels and the tooltip).
+// Plan colours from the yellow and black theme (identity only; every bar also has a label in the
+// legend, the period labels and the tooltip). Ink in light mode, light text colour in dark mode.
 const planColour: Record<PlanName, string> = {
-  Baseline: "bg-[#7468b0] dark:bg-[#857ac4]",
+  Baseline: "bg-foreground",
   Test: "bg-primary",
 }
 

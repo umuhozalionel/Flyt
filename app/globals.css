@@ -31,3 +31,17 @@
 @media (prefers-reduced-motion: reduce) { .flyt-pulse span { animation: none; transform: scale(4); opacity: .35; } }
 .maplibregl-ctrl-attrib { font-size: 10px; }
 
+/* Phones: each table row shows as a card of "label: value" lines (labels come from the column headings). */
+@media (max-width: 767px) {
+  .flyt-table { min-width: 0 !important; }
+  .flyt-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .flyt-table, .flyt-table tbody, .flyt-table tr, .flyt-table td { display: block; width: 100%; }
+  .flyt-table tbody > tr { padding: .5rem 0; }
+  .flyt-table td { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: .75rem; row-gap: .125rem; padding: .3rem .875rem; text-align: right; white-space: normal; }
+  .flyt-table td > * { min-width: 0; }
+  .flyt-table td > :where(.block, div, p) { flex: 1 0 55%; text-align: right; }
+  .flyt-table td::before { content: attr(data-label); flex: 0 0 auto; max-width: 38%; text-align: left; font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
+  .flyt-table td[data-label=""] { justify-content: flex-start; text-align: left; }
+  .flyt-table td[data-label=""]::before { display: none; }
+  .flyt-table td[colspan] { justify-content: center; text-align: center; }
+}
