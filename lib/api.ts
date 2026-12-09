@@ -47,6 +47,7 @@ export const getFirms = async () => {
   return firms.filter((firm) => !hidden || firm.type !== "flyt_direct")
 }
 export const getCompanies = () => source.getCompanies()
+export const getMyCompany = () => source.getMyCompany()
 export const getRiders = () => source.getRiders()
 export const getRider: DataSource["getRider"] = (id) => source.getRider(id)
 export const getDrivers = async () => {
@@ -187,6 +188,18 @@ export const giveTempPassword: DataSource["giveTempPassword"] = (kind, id, reaso
 export const signOutEverywhere: DataSource["signOutEverywhere"] = (kind, id, reason) => source.signOutEverywhere(kind, id, reason)
 export const sendResetCode: DataSource["sendResetCode"] = (kind, id, reason) => source.sendResetCode(kind, id, reason)
 export const changeMyPassword: DataSource["changeMyPassword"] = (input) => source.changeMyPassword(input)
+// Step 21: driver recruiting.
+export const getMyRecord = () => source.getMyRecord()
+export const getDriverRecord = (driverId: string) => source.getDriverRecord(driverId)
+export const setOpenToOffers: DataSource["setOpenToOffers"] = (on, wants, zones) => source.setOpenToOffers(on, wants, zones)
+export const getRecruitList = () => source.getRecruitList()
+export const makeRecruitOffer: DataSource["makeRecruitOffer"] = (input) => source.makeRecruitOffer(input)
+export const answerRecruitOffer: DataSource["answerRecruitOffer"] = (id, accept) => source.answerRecruitOffer(id, accept)
+export const withdrawRecruitOffer: DataSource["withdrawRecruitOffer"] = (id, reason) => source.withdrawRecruitOffer(id, reason)
+export const decideDriverMove: DataSource["decideDriverMove"] = (id, approve, reason) => source.decideDriverMove(id, approve, reason)
+export const getRecruitActivity = () => source.getRecruitActivity()
+export const setRecruitSettings: DataSource["setRecruitSettings"] = (settings, reason) => source.setRecruitSettings(settings, reason)
+export const confirmIncident: DataSource["confirmIncident"] = (id, reason) => source.confirmIncident(id, reason)
 // Step 13: search by name and road distance, through our server (lib/geo-search.ts), the same for both data sources.
 export { getRoute, goodMatch, hitAddress, hitDetail, lookupPlaces, matchLocal, rememberPlace, searchPlaces } from "./geo-search"
 export const setFirmFee: DataSource["setFirmFee"] = (firmId, feePercent) => source.setFirmFee(firmId, feePercent)

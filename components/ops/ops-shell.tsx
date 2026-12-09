@@ -1,6 +1,6 @@
 "use client"
 
-import { BadgeDollarSign, Briefcase, ClipboardList, HeartPulse, KeyRound, MapPinned, Building2, CarFront, ChartNoAxesCombined, FileText, IdCard, ListChecks, Presentation, Radio, Route, Settings, ShieldAlert, Users } from "lucide-react"
+import { BadgeDollarSign, UserPlus, Briefcase, ClipboardList, HeartPulse, KeyRound, MapPinned, Building2, CarFront, ChartNoAxesCombined, FileText, IdCard, ListChecks, Presentation, Radio, Route, Settings, ShieldAlert, Users } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
@@ -23,6 +23,7 @@ const nav: { href: string; label: TranslationKey; icon: typeof Radio; platform?:
   { href: "/ops/firms", label: "ops.nav.firms", icon: Building2 },
   { href: "/ops/drivers", label: "ops.nav.drivers", icon: IdCard },
   { href: "/ops/cars", label: "ops.nav.cars", icon: CarFront },
+  { href: "/ops/recruit", label: "ops.nav.recruit", icon: UserPlus },
   { href: "/ops/riders", label: "ops.nav.riders", icon: Users, platform: true },
   { href: "/ops/companies", label: "ops.nav.companies", icon: Briefcase, platform: true },
   { href: "/ops/commutes", label: "ops.nav.commutes", icon: Route, platform: true },

@@ -16,13 +16,11 @@ export function SignInScreen({ busy, onSubmit, toast }: { busy: boolean; onSubmi
   const [code, setCode] = useState("")
   const [name, setName] = useState("")
   const [consent, setConsent] = useState(false)
-  const [showCode, setShowCode] = useState(false)
-  const [joinCode, setJoinCode] = useState("")
 
   function submit() {
     if (!normalizePhone(phone)) return toast(t("rider.signin.invalidPhone"))
     if (code.length !== 6) return toast(t("rider.signin.invalidCode"))
-    onSubmit({ phone, code, name, consent, joinCode: showCode && joinCode.trim() ? joinCode.trim() : undefined })
+    onSubmit({ phone, code, name, consent })
   }
 
   return (
@@ -61,19 +59,6 @@ export function SignInScreen({ busy, onSubmit, toast }: { busy: boolean; onSubmi
           .
         </span>
       </label>
-      {showCode ? (
-        <div className="mt-4">
-          <label htmlFor="join-code" className="block text-sm font-medium">
-            {t("rider.signin.companyCodeLabel")}
-          </label>
-          <input id="join-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value)} autoCapitalize="characters" placeholder="AKAGERA-24" className="mt-2 min-h-12 w-full rounded-xl border bg-card px-4 uppercase outline-none" />
-          <p className="mt-1 text-xs text-muted-foreground">{t("rider.signin.companyCodeHint")}</p>
-        </div>
-      ) : (
-        <button onClick={() => setShowCode(true)} className="mt-4 min-h-11 w-full text-sm font-medium text-foreground">
-          {t("rider.signin.companyCode")}
-        </button>
-      )}
       <Button onClick={submit} disabled={busy} className="mt-5 min-h-14 w-full">
         {t("rider.signin.continue")}
       </Button>

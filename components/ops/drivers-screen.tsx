@@ -23,6 +23,7 @@ import { placeName, places } from "@/lib/places"
 import type { DocumentType, Driver, DriverApproval, PlaceId } from "@/lib/types"
 import { DocumentInputs, DocumentList } from "./document-list"
 import { DriverTipsCard } from "./driver-tips"
+import { DriverRecordCard, LeavingBadge, useLeaving } from "./recruit-screen"
 import { Presence } from "./not-seen"
 import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
@@ -45,6 +46,7 @@ export function DriversScreen() {
   const [suspending, setSuspending] = useState<Driver[] | undefined>()
   const [busy, setBusy] = useState(false)
   const archived = useShowArchived("drivers")
+  const leaving = useLeaving()
   const table = useTable<Driver, { query: string; approval: string; presence: string; firm: string }>({
     id: "drivers",
     getId: (driver) => driver.id,
@@ -182,6 +184,7 @@ export function DriversScreen() {
               <Td>
                 <ApprovalBadge approval={driver.approval} />
                 {driver.suspendAfterTrip && <span className="mt-1 block text-xs text-warning-foreground">{t("ops.drivers.suspendAfterTripShort")}</span>}
+                <LeavingBadge until={leaving.get(driver.id)} />
               </Td>
               <Td>
                 <StatusBadge status={worstDocumentStatus(driver.documents)} />
@@ -345,6 +348,7 @@ function DriverDetail({ driverId, data, onBack }: { driverId: string; data: OpsD
             <p className="text-sm text-muted-foreground">{t("ops.drivers.noTrips")}</p>
           )}
         </Card>
+        <DriverRecordCard driverId={driver.id} />
         <DriverTipsCard driverId={driver.id} />
       </div>
     </>

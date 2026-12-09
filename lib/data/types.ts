@@ -1,6 +1,7 @@
 import type { AccountKind, LoginAccount } from "../accounts"
 import type { ComplianceItem, ComplianceStatus, FeatureSwitch, FeatureSwitches, RegulatedFeature } from "../compliance"
 import type { RiderForDriver } from "../driver"
+import type { DriverScore, DriverStats, MyRecord, RecruitActivity, RecruitOfferInput, RecruitRow, RecruitSettings, RecruitWant } from "../recruiting"
 import type { FareQuote } from "../pricing"
 import type {
   ArchiveKind,
@@ -214,6 +215,8 @@ export interface DataSource {
   // Reads
   getFirms(): Promise<Firm[]>
   getCompanies(): Promise<Company[]>
+  /** Step 21: the signed-in customer's own company only (plain customers get none). */
+  getMyCompany(): Promise<Company | undefined>
   getRiders(): Promise<Rider[]>
   getRider(id: string): Promise<Rider | undefined>
   getDrivers(): Promise<Driver[]>
@@ -270,6 +273,23 @@ export interface DataSource {
   sendResetCode(kind: AccountKind, id: string, reason: string): Promise<{ note?: string }>
   /** After a temporary password: the person sets their own (sign-in then goes on as usual). */
   changeMyPassword(input: { login: string; current: string; password: string; portal: AuthPortal }): Promise<void>
+
+  // Step 21: driver recruiting. Locked until the Compliance question "rura-driver-moves" is Approved and switched on.
+  /** The signed-in driver's record, score, "Open to offers", offers and move. */
+  getMyRecord(): Promise<MyRecord>
+  /** A driver's record for Ops (platform admins, and the admin of the driver's own firm). */
+  getDriverRecord(driverId: string): Promise<{ stats: DriverStats; score: DriverScore; open: boolean }>
+  setOpenToOffers(on: boolean, wants: RecruitWant[], zones: string[]): Promise<void>
+  /** Open drivers, best first (firm admins: bands only, no contact details; platform admins: everything). */
+  getRecruitList(): Promise<RecruitRow[]>
+  makeRecruitOffer(input: RecruitOfferInput): Promise<void>
+  answerRecruitOffer(offerId: string, accept: boolean): Promise<void>
+  withdrawRecruitOffer(offerId: string, reason: string): Promise<void>
+  decideDriverMove(moveId: string, approve: boolean, reason?: string): Promise<void>
+  getRecruitActivity(): Promise<RecruitActivity>
+  setRecruitSettings(settings: RecruitSettings, reason: string): Promise<void>
+  /** Platform admins: the incident counts against the driver from now on. */
+  confirmIncident(incidentId: string, reason: string): Promise<void>
 
   // Phone sign-in: kept for later behind featureFlags.phoneSignIn (off). Nothing on screen uses it while it is off.
   requestSignInCode(phone: string): Promise<SignInCodeResult>

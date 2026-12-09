@@ -132,7 +132,8 @@ export default function RiderApp() {
   )
 
   const riderData = useLive(() => api.getRider(riderId), ["riders"], [riderId])
-  const companies = useLive(() => api.getCompanies(), ["companies"])
+  // Step 21: only the customer's own company is loaded; plain customers see nothing about companies.
+  const myCompany = useLive(() => api.getMyCompany(), ["companies", "riders"])
   const firms = useLive(() => api.getFirms(), ["firms"])
   const pricing = useLive(() => api.getPricing(), ["pricing"])
   const routes = useLive(() => api.getCommuteRoutes(), ["routes"])
@@ -149,7 +150,7 @@ export default function RiderApp() {
   const assignment = useLive(() => (tripId ? api.getTripAssignment(tripId) : Promise.resolve(undefined)), ["trips", "drivers", "cars", "firms"], [tripId])
 
   const rider = riderData.data
-  const company = companies.data?.find((item) => item.id === rider?.companyId)
+  const company = myCompany.data && myCompany.data.id === rider?.companyId ? myCompany.data : undefined
   const current = assignment.data?.trip.id === tripId ? assignment.data : undefined
   const bannerTrip = trips.data?.find((trip) => trip.status === "requested" || activeStatuses.includes(trip.status))
   // Step 10: the customer's company route first, else a public route (only listed while public shared rides are on).

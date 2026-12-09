@@ -15,7 +15,7 @@ import { errorText, useOps } from "./ops-context"
 import { useOpsData, type OpsData } from "./ops-data"
 import { AiSuggestion } from "./ai-suggestion"
 import { Card, LoadError, Loading, PageHeader } from "./ops-ui"
-import { ArchiveAction, ArchivedBadge, useShowArchived } from "./record-actions"
+import { ArchiveAction, ArchivedBadge, ReasonAction, useShowArchived } from "./record-actions"
 
 const statuses: IncidentStatus[] = ["open", "investigating", "closed"]
 
@@ -88,6 +88,22 @@ function IncidentCard({ incident, data, lostItem }: { incident: Incident; data: 
           <ArchivedBadge at={incident.archivedAt} />
           <IncidentStatusBadge status={incident.status} />
           {(incident.status === "closed" || incident.archivedAt) && <ArchiveAction kind="incident" id={incident.id} name={incident.id} archivedAt={incident.archivedAt} />}
+          {incident.confirmedAt ? (
+            <Badge variant="destructive">{t("incident.confirmed")}</Badge>
+          ) : (
+            trip?.driverId && (
+              <ReasonAction
+                label={t("incident.confirm")}
+                title={t("incident.confirmTitle")}
+                detail={t("incident.confirmDetail")}
+                testId={`confirm-${incident.id}`}
+                run={async (reason) => {
+                  await api.confirmIncident(incident.id, reason)
+                  toast(t("incident.confirmed"))
+                }}
+              />
+            )
+          )}
         </span>
       }>
       <p className="text-sm">{incident.description}</p>

@@ -1,3 +1,4 @@
+import type { DriverMove, RecruitOffer, RecruitSettings } from "./recruiting"
 import type { ComplianceItem, FeatureSwitch } from "./compliance"
 import { fareSplit, quoteFare } from "./pricing"
 import { kigaliDay, kigaliMonth, previousMonth } from "./time"
@@ -103,6 +104,10 @@ export interface MockDb extends SignInData {
   /** Step 20: compliance questions and the features they unlock. Optional: made from the start rows when missing. */
   compliance?: ComplianceItem[]
   featureSwitches?: FeatureSwitch[]
+  /** Step 21: driver recruiting. Optional so older local data still loads. */
+  recruitOffers?: RecruitOffer[]
+  driverMoves?: DriverMove[]
+  recruitSettings?: RecruitSettings
 }
 
 /** A fixed 4-digit PIN for each seeded trip, so the data is the same every time. */

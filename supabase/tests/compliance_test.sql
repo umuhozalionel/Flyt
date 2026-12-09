@@ -24,14 +24,14 @@ begin
 end $$;
 
 -- ── Start rows ──
-select is((select count(*)::int from compliance_items), 15, '15 questions');
-select results_eq($$select authority, count(*)::int from compliance_items group by authority order by authority$$, $$values ('NCSA', 3), ('RRA', 4), ('RURA', 8)$$, '8 RURA, 4 RRA, 3 NCSA');
+select is((select count(*)::int from compliance_items), 16, '16 questions');
+select results_eq($$select authority, count(*)::int from compliance_items group by authority order by authority$$, $$values ('NCSA', 3), ('RRA', 4), ('RURA', 9)$$, '9 RURA, 4 RRA, 3 NCSA');
 select is((select item_id from feature_switches where feature = 'publicSharedRides'), 'rura-shared-seats', 'public shared rides wait for the seat-sales question');
 select is((select question from compliance_items where id = 'rura-shared-seats'), 'May an app sell individual seats on shared routes, and under which licence?', '... worded as asked');
-select is((select array_agg(id order by sort) from compliance_items where authority = 'RURA'), array['rura-tariff', 'rura-platform-licence', 'rura-sole-drivers', 'rura-meter', 'rura-rented-cars', 'rura-bus-licences', 'rura-platform-registration', 'rura-shared-seats'], '... after the other RURA questions');
+select is((select array_agg(id order by sort) from compliance_items where authority = 'RURA'), array['rura-tariff', 'rura-platform-licence', 'rura-sole-drivers', 'rura-meter', 'rura-rented-cars', 'rura-bus-licences', 'rura-platform-registration', 'rura-shared-seats', 'rura-driver-moves'], '... after the other RURA questions (Step 21 adds driver moves last)');
 select is((select count(*)::int from compliance_items where status <> 'not_asked'), 0, 'all Not asked');
 select is((select count(*)::int from feature_switches where enabled), 0, 'every feature switched off');
-select is(feature_switches(), '{"liveMeter": false, "receiptVat": false, "youthRental": false, "schoolServices": false, "privateOwnerCars": false, "publicSharedRides": false}'::jsonb, 'feature_switches(): all off');
+select is(feature_switches(), '{"liveMeter": false, "driverRecruiting": false, "receiptVat": false, "youthRental": false, "schoolServices": false, "privateOwnerCars": false, "publicSharedRides": false}'::jsonb, 'feature_switches(): all off');
 
 -- ── Who can read and change ──
 select pg_temp.as_anon();
@@ -48,7 +48,7 @@ select throws_ok($$ select set_compliance_letter('rura-meter', 'rura-meter/1.pdf
 
 -- ── A platform admin ──
 select pg_temp.act_as('admin-1');
-select is((select count(*)::int from compliance_items), 15, 'a platform admin sees every question');
+select is((select count(*)::int from compliance_items), 16, 'a platform admin sees every question');
 select throws_ok($$ select update_compliance_item('rura-meter', 'asked', null, null, null) $$, 'P0001', 'Give the date the question was asked', 'asked needs the date');
 select lives_ok($$ select update_compliance_item('rura-meter', 'answer_received', date '2026-12-01', ' RURA/ICT/2026/7 ', 'Reply received') $$, 'status, date, reference and note saved');
 select is((select reference from compliance_items where id = 'rura-meter'), 'RURA/ICT/2026/7', '... reference trimmed');

@@ -57,6 +57,8 @@ export function BookScreen(props: {
   const options = rideOptions.filter((option) => (option.type !== "airport" || airport) && (option.type !== "shared_commute" || !!props.sharedAvailable))
   // A seat on a company route is paid by the company; a seat on a public route by the customer.
   const shared = draft.type === "shared_commute" && !props.publicRoute
+  // Step 21: "Company account" is shown only to a customer whose company pays this ride (or a company route).
+  const shownPayments = paymentOptions.filter((method) => method.id !== "company_account" || shared || (company && props.companyAccountOk))
   const selected = quotes?.[draft.type]
   const isHire = draft.type === "hourly" || draft.type === "daily"
 
@@ -143,8 +145,8 @@ export function BookScreen(props: {
         <input aria-label={t("rider.book.scheduledTime")} type="datetime-local" value={draft.scheduledFor} onChange={(event) => setDraft({ scheduledFor: event.target.value })} className="mt-2 min-h-12 w-full rounded-xl border bg-card px-4 text-sm" />
       )}
       <h2 className="mt-6 font-semibold">{t("rider.book.payWith")}</h2>
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {paymentOptions.map((method) => (
+      <div className={`mt-3 grid gap-2 ${shownPayments.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+        {shownPayments.map((method) => (
           <button
             key={method.id}
             onClick={() => setDraft({ payment: method.id })}

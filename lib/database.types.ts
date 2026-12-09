@@ -324,6 +324,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"driver_moves": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decided_by": string | null,"done_at": string | null,"driver_id": string,"from_firm": string,"id": string,"kind": string,"notice_until": string,"offer_id": string | null,"refuse_reason": string | null,"status": string,"to_firm": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"done_at"?: string | null,"driver_id": string,"from_firm": string,"id"?: string,"kind": string,"notice_until": string,"offer_id"?: string | null,"refuse_reason"?: string | null,"status"?: string,"to_firm": string
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"done_at"?: string | null,"driver_id"?: string,"from_firm"?: string,"id"?: string,"kind"?: string,"notice_until"?: string,"offer_id"?: string | null,"refuse_reason"?: string | null,"status"?: string,"to_firm"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "driver_moves_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_moves_from_firm_fkey"
+      columns: ["from_firm"]
+isOneToOne: false
+      referencedRelation: "firms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_moves_offer_id_fkey"
+      columns: ["offer_id"]
+isOneToOne: false
+      referencedRelation: "recruit_offers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "driver_moves_to_firm_fkey"
+      columns: ["to_firm"]
+isOneToOne: false
+      referencedRelation: "firms"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"driver_positions": {
                   Row: {
                     "accuracy_m": number | null,"at": string,"driver_id": string,"heading": number | null,"lat": number,"lng": number,"speed_mps": number | null
@@ -392,14 +430,14 @@ isOneToOne: true
                   ]
                 },"drivers": {
                   Row: {
-                    "access_off_at": string | null,"access_off_reason": string | null,"approval": Database["public"]['Enums']["driver_approval"],"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"car_id": string | null,"email": string | null,"firm_id": string,"id": string,"must_change_password": boolean,"name": string,"phone": string,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"rating": number,"status": Database["public"]['Enums']["driver_presence"],"suspend_after_trip": boolean,"temp_password_until": string | null,"tip_momo_number": string | null,"tips_opt_in": boolean,"zone": string
+                    "access_off_at": string | null,"access_off_reason": string | null,"approval": Database["public"]['Enums']["driver_approval"],"archive_reason": string | null,"archived_at": string | null,"auth_user_id": string | null,"car_id": string | null,"email": string | null,"firm_id": string,"id": string,"must_change_password": boolean,"name": string,"open_blocked_until": string | null,"open_since": string | null,"open_to_offers": boolean,"open_wants": (string)[],"open_zones": (string)[],"phone": string,"phone_key": string | null,"phone_verified": boolean,"phone_verified_at": string | null,"rating": number,"status": Database["public"]['Enums']["driver_presence"],"suspend_after_trip": boolean,"temp_password_until": string | null,"tip_momo_number": string | null,"tips_opt_in": boolean,"zone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id": string,"id": string,"must_change_password"?: boolean,"name": string,"phone": string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"temp_password_until"?: string | null,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone": string
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id": string,"id": string,"must_change_password"?: boolean,"name": string,"open_blocked_until"?: string | null,"open_since"?: string | null,"open_to_offers"?: boolean,"open_wants"?: (string)[],"open_zones"?: (string)[],"phone": string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"temp_password_until"?: string | null,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone": string
                   }
                   Update: {
-                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id"?: string,"id"?: string,"must_change_password"?: boolean,"name"?: string,"phone"?: string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"temp_password_until"?: string | null,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone"?: string
+                    "access_off_at"?: string | null,"access_off_reason"?: string | null,"approval"?: Database["public"]['Enums']["driver_approval"],"archive_reason"?: string | null,"archived_at"?: string | null,"auth_user_id"?: string | null,"car_id"?: string | null,"email"?: string | null,"firm_id"?: string,"id"?: string,"must_change_password"?: boolean,"name"?: string,"open_blocked_until"?: string | null,"open_since"?: string | null,"open_to_offers"?: boolean,"open_wants"?: (string)[],"open_zones"?: (string)[],"phone"?: string,"phone_key"?: never,"phone_verified"?: boolean,"phone_verified_at"?: string | null,"rating"?: number,"status"?: Database["public"]['Enums']["driver_presence"],"suspend_after_trip"?: boolean,"temp_password_until"?: string | null,"tip_momo_number"?: string | null,"tips_opt_in"?: boolean,"zone"?: string
                   }
                   Relationships: [
                     {
@@ -504,14 +542,14 @@ isOneToOne: false
                   ]
                 },"firms": {
                   Row: {
-                    "airtel_merchant_code": string,"archive_reason": string | null,"archived_at": string | null,"auto_offer": boolean,"created_at": string,"daily_rate": number | null,"fee_percent": number,"hourly_rate": number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"rura_licence_no": string,"status": Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled": boolean,"type": Database["public"]['Enums']["firm_type"],"vat_registered": boolean
+                    "airtel_merchant_code": string,"archive_reason": string | null,"archived_at": string | null,"auto_offer": boolean,"created_at": string,"daily_rate": number | null,"fee_percent": number,"hourly_rate": number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"recruit_blocked_until": string | null,"rura_licence_no": string,"status": Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled": boolean,"type": Database["public"]['Enums']["firm_type"],"vat_registered": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "airtel_merchant_code": string,"archive_reason"?: string | null,"archived_at"?: string | null,"auto_offer"?: boolean,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"rura_licence_no": string,"status"?: Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled"?: boolean,"type": Database["public"]['Enums']["firm_type"],"vat_registered"?: boolean
+                    "airtel_merchant_code": string,"archive_reason"?: string | null,"archived_at"?: string | null,"auto_offer"?: boolean,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id": string,"licence_expiry": string,"momo_merchant_code": string,"name": string,"recruit_blocked_until"?: string | null,"rura_licence_no": string,"status"?: Database["public"]['Enums']["firm_status"],"tin": string,"tips_enabled"?: boolean,"type": Database["public"]['Enums']["firm_type"],"vat_registered"?: boolean
                   }
                   Update: {
-                    "airtel_merchant_code"?: string,"archive_reason"?: string | null,"archived_at"?: string | null,"auto_offer"?: boolean,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id"?: string,"licence_expiry"?: string,"momo_merchant_code"?: string,"name"?: string,"rura_licence_no"?: string,"status"?: Database["public"]['Enums']["firm_status"],"tin"?: string,"tips_enabled"?: boolean,"type"?: Database["public"]['Enums']["firm_type"],"vat_registered"?: boolean
+                    "airtel_merchant_code"?: string,"archive_reason"?: string | null,"archived_at"?: string | null,"auto_offer"?: boolean,"created_at"?: string,"daily_rate"?: number | null,"fee_percent"?: number,"hourly_rate"?: number | null,"id"?: string,"licence_expiry"?: string,"momo_merchant_code"?: string,"name"?: string,"recruit_blocked_until"?: string | null,"rura_licence_no"?: string,"status"?: Database["public"]['Enums']["firm_status"],"tin"?: string,"tips_enabled"?: boolean,"type"?: Database["public"]['Enums']["firm_type"],"vat_registered"?: boolean
                   }
                   Relationships: [
                     
@@ -532,14 +570,14 @@ isOneToOne: false
                   ]
                 },"incidents": {
                   Row: {
-                    "archive_reason": string | null,"archived_at": string | null,"created_at": string,"description": string,"id": string,"notes": (string)[],"reported_by": string | null,"status": Database["public"]['Enums']["incident_status"],"trip_id": string | null,"type": Database["public"]['Enums']["incident_type"]
+                    "archive_reason": string | null,"archived_at": string | null,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"description": string,"id": string,"notes": (string)[],"reported_by": string | null,"status": Database["public"]['Enums']["incident_status"],"trip_id": string | null,"type": Database["public"]['Enums']["incident_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "archive_reason"?: string | null,"archived_at"?: string | null,"created_at"?: string,"description": string,"id"?: string,"notes"?: (string)[],"reported_by"?: string | null,"status"?: Database["public"]['Enums']["incident_status"],"trip_id"?: string | null,"type": Database["public"]['Enums']["incident_type"]
+                    "archive_reason"?: string | null,"archived_at"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"description": string,"id"?: string,"notes"?: (string)[],"reported_by"?: string | null,"status"?: Database["public"]['Enums']["incident_status"],"trip_id"?: string | null,"type": Database["public"]['Enums']["incident_type"]
                   }
                   Update: {
-                    "archive_reason"?: string | null,"archived_at"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"notes"?: (string)[],"reported_by"?: string | null,"status"?: Database["public"]['Enums']["incident_status"],"trip_id"?: string | null,"type"?: Database["public"]['Enums']["incident_type"]
+                    "archive_reason"?: string | null,"archived_at"?: string | null,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"description"?: string,"id"?: string,"notes"?: (string)[],"reported_by"?: string | null,"status"?: Database["public"]['Enums']["incident_status"],"trip_id"?: string | null,"type"?: Database["public"]['Enums']["incident_type"]
                   }
                   Relationships: [
                     {
@@ -765,6 +803,44 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"recruit_offers": {
+                  Row: {
+                    "answered_at": string | null,"car_id": string | null,"created_at": string,"created_by": string | null,"deposit_rwf": number | null,"driver_id": string,"expires_at": string,"firm_id": string,"id": string,"kind": string,"note": string | null,"start_on": string | null,"status": string,"weekly_rwf": number | null,"withdraw_reason": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answered_at"?: string | null,"car_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deposit_rwf"?: number | null,"driver_id": string,"expires_at": string,"firm_id": string,"id"?: string,"kind": string,"note"?: string | null,"start_on"?: string | null,"status"?: string,"weekly_rwf"?: number | null,"withdraw_reason"?: string | null
+                  }
+                  Update: {
+                    "answered_at"?: string | null,"car_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"deposit_rwf"?: number | null,"driver_id"?: string,"expires_at"?: string,"firm_id"?: string,"id"?: string,"kind"?: string,"note"?: string | null,"start_on"?: string | null,"status"?: string,"weekly_rwf"?: number | null,"withdraw_reason"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recruit_offers_car_id_fkey"
+      columns: ["car_id"]
+isOneToOne: false
+      referencedRelation: "cars"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recruit_offers_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "admins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recruit_offers_driver_id_fkey"
+      columns: ["driver_id"]
+isOneToOne: false
+      referencedRelation: "drivers"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recruit_offers_firm_id_fkey"
+      columns: ["firm_id"]
+isOneToOne: false
+      referencedRelation: "firms"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"reward_points": {
                   Row: {
@@ -1134,6 +1210,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -1166,6 +1247,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -1229,6 +1311,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"answer_recruit_offer":
+{ Args: { "p_accept": boolean,"p_offer": string }; Returns: undefined
+                           },
 "apply_company":
 { Args: { "p_consent": boolean,"p_contact": string,"p_email": string,"p_name": string,"p_phone": string,"p_staff_count": number,"p_tin": string }; Returns: string
                            },
@@ -1434,6 +1519,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -1452,6 +1542,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"confirm_incident":
+{ Args: { "p_incident": string,"p_reason": string }; Returns: undefined
+                           },
 "confirm_payment":
 { Args: { "p_received": boolean,"p_trip": string }; Returns: {
               "accepted_at": string | null,
@@ -1760,6 +1853,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"decide_driver_move":
+{ Args: { "p_approve": boolean,"p_move": string,"p_reason"?: string }; Returns: undefined
+                           },
 "decline_invite":
 { Args: { "p_invite": string }; Returns: undefined
                            },
@@ -1849,6 +1945,9 @@ isOneToOne: false
                            },
 "driver_job":
 { Args: { "p_trip": string }; Returns: Json
+                           },
+"driver_record":
+{ Args: { "p_driver": string }; Returns: Json
                            },
 "end_trip":
 { Args: { "p_trip": string }; Returns: {
@@ -2024,6 +2123,30 @@ isOneToOne: false
 "login_email_for":
 { Args: { "p_device"?: string,"p_login": string }; Returns: string
                            },
+"make_recruit_offer":
+{ Args: { "p_car": string,"p_deposit": number,"p_driver": string,"p_kind": string,"p_note": string,"p_start": string,"p_weekly": number }; Returns: {
+              "answered_at": string | null,
+"car_id": string | null,
+"created_at": string,
+"created_by": string | null,
+"deposit_rwf": number | null,
+"driver_id": string,
+"expires_at": string,
+"firm_id": string,
+"id": string,
+"kind": string,
+"note": string | null,
+"start_on": string | null,
+"status": string,
+"weekly_rwf": number | null,
+"withdraw_reason": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "recruit_offers"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "mark_credit_note_issued":
 { Args: { "p_reason"?: string,"p_trip": string }; Returns: {
               "accepted_at": string | null,
@@ -2190,6 +2313,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "my_login_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"my_record":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "note_code_attempt":
@@ -2836,6 +2962,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"recruit_activity":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"recruit_list":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "register_driver":
 { Args: { "p_consent"?: boolean,"p_firm": string,"p_name": string,"p_phone": string }; Returns: {
               "access_off_at": string | null,
@@ -2850,6 +2982,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -2939,6 +3076,8 @@ isOneToOne: false
 { Args: { "p_description": string,"p_trip"?: string,"p_type": Database["public"]['Enums']["incident_type"] }; Returns: {
               "archive_reason": string | null,
 "archived_at": string | null,
+"confirmed_at": string | null,
+"confirmed_by": string | null,
 "created_at": string,
 "description": string,
 "id": string,
@@ -3495,6 +3634,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -3540,6 +3684,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -3588,6 +3737,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -3615,6 +3765,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -3642,6 +3793,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -3669,6 +3821,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -3696,6 +3849,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -3715,8 +3869,14 @@ isOneToOne: false
 "set_notification_mute":
 { Args: { "p_muted": boolean,"p_type": string }; Returns: undefined
                            },
+"set_open_to_offers":
+{ Args: { "p_on": boolean,"p_wants": (string)[],"p_zones": (string)[] }; Returns: undefined
+                           },
 "set_push_settings":
 { Args: { "p_function_url": string,"p_secret"?: string }; Returns: undefined
+                           },
+"set_recruit_settings":
+{ Args: { "p_reason": string,"p_settings": Json }; Returns: undefined
                            },
 "set_route_paused":
 { Args: { "p_paused": boolean,"p_reason": string,"p_route": string }; Returns: undefined
@@ -3788,6 +3948,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -4132,6 +4297,11 @@ isOneToOne: false
 "id": string,
 "must_change_password": boolean,
 "name": string,
+"open_blocked_until": string | null,
+"open_since": string | null,
+"open_to_offers": boolean,
+"open_wants": (string)[],
+"open_zones": (string)[],
 "phone": string,
 "phone_key": string | null,
 "phone_verified": boolean,
@@ -4164,6 +4334,7 @@ isOneToOne: false
 "licence_expiry": string,
 "momo_merchant_code": string,
 "name": string,
+"recruit_blocked_until": string | null,
 "rura_licence_no": string,
 "status": Database["public"]['Enums']["firm_status"],
 "tin": string,
@@ -4181,6 +4352,8 @@ isOneToOne: false
 { Args: { "p_incident": string,"p_note"?: string,"p_status"?: Database["public"]['Enums']["incident_status"] }; Returns: {
               "archive_reason": string | null,
 "archived_at": string | null,
+"confirmed_at": string | null,
+"confirmed_by": string | null,
 "created_at": string,
 "description": string,
 "id": string,
@@ -4317,7 +4490,10 @@ isOneToOne: false
         to: "trips"
         isOneToOne: true
         isSetofReturn: false
-      } }
+      } },
+"withdraw_recruit_offer":
+{ Args: { "p_offer": string,"p_reason": string }; Returns: undefined
+                           }
           }
           Enums: {
             "admin_role": "platform_admin"|"firm_admin"|"company_admin","cancelled_by": "rider"|"driver"|"ops"|"system","car_availability": "available"|"in_use"|"out_of_service","car_power": "electric"|"fuel","company_status": "active"|"pending"|"applied"|"rejected"|"suspended","compliance_status": "not_asked"|"asked"|"answer_received"|"approved"|"refused","document_review": "on_file"|"missing"|"pending_review"|"rejected","document_type": "driving_licence"|"national_id"|"criminal_record"|"professional_certificate"|"registration"|"inspection"|"insurance"|"owner_permission","driver_approval": "pending"|"approved"|"suspended","driver_presence": "offline"|"online"|"on_trip","firm_status": "active"|"pending_licence"|"suspended","firm_type": "taxi"|"rental"|"flyt_direct","incident_status": "open"|"investigating"|"closed","incident_type": "safety"|"complaint"|"damage"|"lost_item"|"other","invoice_status": "draft"|"sent"|"paid","language": "en"|"rw"|"fr","offer_status": "pending"|"accepted"|"declined"|"expired","payment_method": "momo"|"airtel"|"company_account","payment_status": "pending"|"paid"|"billed_to_company"|"failed","plan_name": "Baseline"|"Test","trip_status": "requested"|"scheduled"|"assigned"|"driver_arriving"|"driver_arrived"|"in_progress"|"completed"|"cancelled_by_rider"|"cancelled_by_driver"|"no_driver_found","trip_type": "private"|"shared_commute"|"hourly"|"daily"|"airport"

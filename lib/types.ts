@@ -173,6 +173,8 @@ export interface Firm {
   /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
   archivedAt?: string
   archiveReason?: string
+  /** Step 21: too many declined offers: no recruiting until then. */
+  recruitBlockedUntil?: string
 }
 
 export interface Driver extends LoginControls {
@@ -202,6 +204,13 @@ export interface Driver extends LoginControls {
   /** Step 9: archived (hidden from lists, kept; platform admins can restore). */
   archivedAt?: string
   archiveReason?: string
+  /** Step 21: "Open to offers" (off by default), what the driver wants and where. */
+  openToOffers?: boolean
+  openWants?: ("join" | "rent")[]
+  openZones?: PlaceId[]
+  openSince?: string
+  /** Step 21: after a move, not open to offers again until then. */
+  openBlockedUntil?: string
 }
 
 export interface Car {
@@ -324,7 +333,7 @@ export interface CompanyInvoice { id: string; companyId: string; period: string;
 /** A platform admin's correction to a completed trip's fare. A fare of 0 voids the trip. Kept as a record on the trip. */
 export interface FareCorrection { at: string; byAdminId: string; fromFare: number; toFare: number; reason: string; /** The trip's fee rate, kept so a voided trip can be corrected again. */ feePercent: number; /** Set when the trip was voided. */ void?: boolean }
 
-export interface Incident { id: string; tripId?: string; type: IncidentType; description: string; status: IncidentStatus; notes: string[]; reportedBy?: string; createdAt: string; archivedAt?: string; archiveReason?: string }
+export interface Incident { id: string; tripId?: string; type: IncidentType; description: string; status: IncidentStatus; notes: string[]; reportedBy?: string; createdAt: string; archivedAt?: string; archiveReason?: string; /** Step 21: confirmed against the driver by a platform admin (counts in the driver's record). */ confirmedAt?: string; confirmedBy?: string }
 
 export interface PricingPlan { name: PlanName; firstKm: number; perKm: number; sharedSeatPercent: number; isActive: boolean }
 /** Fixed price for a trip between the airport and a place. No price means the private-ride formula is used. */
@@ -440,6 +449,9 @@ export type NotificationType =
   | "request_waiting"
   | "chat_message"
   | "trip_paused_long"
+  | "recruit_offer"
+  | "recruit_answer"
+  | "recruit_move_done"
 
 export interface AppNotification { id: string; type: NotificationType; title: string; body: string; link?: string; tripId?: string; createdAt: string; readAt?: string }
 

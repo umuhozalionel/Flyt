@@ -32,6 +32,7 @@ export const COMPLIANCE_QUESTIONS: { id: string; authority: Authority; question:
   { id: "rura-bus-licences", authority: "RURA", question: "Which licences are needed for minibus, bus and school-bus services?" },
   { id: "rura-platform-registration", authority: "RURA", question: "Can RURA issue a registration certificate for an online platform (RRA asks for it for VAT)?" },
   { id: "rura-shared-seats", authority: "RURA", question: "May an app sell individual seats on shared routes, and under which licence?" },
+  { id: "rura-driver-moves", authority: "RURA", question: "May a licensed firm recruit a driver who works for another licensed firm, and is a notice or release letter needed?" },
   { id: "rra-transport-vat", authority: "RRA", question: "Is passenger transport by taxi VAT exempt, or charged at 18%?" },
   { id: "rra-platform-fee-vat", authority: "RRA", question: "Is VAT due on the platform fee under the April 2026 online services order, and from when?" },
   { id: "rra-ebm-issuer", authority: "RRA", question: "Who issues the EBM receipt: for a firm driver, a sole driver, and a ride a company pays for?" },
@@ -46,7 +47,7 @@ export function startComplianceItems(): ComplianceItem[] {
 }
 
 /** Features that stay off until their question is "Approved". */
-export type RegulatedFeature = "liveMeter" | "privateOwnerCars" | "publicSharedRides" | "receiptVat" | "youthRental" | "schoolServices"
+export type RegulatedFeature = "liveMeter" | "privateOwnerCars" | "publicSharedRides" | "receiptVat" | "youthRental" | "schoolServices" | "driverRecruiting"
 
 export const REGULATED_FEATURES: { feature: RegulatedFeature; itemId: string }[] = [
   { feature: "liveMeter", itemId: "rura-meter" },
@@ -55,6 +56,7 @@ export const REGULATED_FEATURES: { feature: RegulatedFeature; itemId: string }[]
   { feature: "receiptVat", itemId: "rra-transport-vat" },
   { feature: "youthRental", itemId: "rura-rented-cars" },
   { feature: "schoolServices", itemId: "rura-bus-licences" },
+  { feature: "driverRecruiting", itemId: "rura-driver-moves" },
 ]
 
 export interface FeatureSwitch {
@@ -67,7 +69,7 @@ export interface FeatureSwitch {
 
 export type FeatureSwitches = Record<RegulatedFeature, boolean>
 
-export const ALL_FEATURES_OFF: FeatureSwitches = { liveMeter: false, privateOwnerCars: false, publicSharedRides: false, receiptVat: false, youthRental: false, schoolServices: false }
+export const ALL_FEATURES_OFF: FeatureSwitches = { liveMeter: false, privateOwnerCars: false, publicSharedRides: false, receiptVat: false, youthRental: false, schoolServices: false, driverRecruiting: false }
 
 export function startFeatureSwitches(): FeatureSwitch[] {
   return REGULATED_FEATURES.map((row) => ({ ...row, enabled: false }))

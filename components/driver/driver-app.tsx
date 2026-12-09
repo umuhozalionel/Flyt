@@ -1,6 +1,6 @@
 "use client"
 
-import { FileText, Home, ListChecks, UserRound, Wallet, WifiOff } from "lucide-react"
+import { Award, FileText, Home, ListChecks, UserRound, Wallet, WifiOff } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useEffect, useState } from "react"
@@ -28,12 +28,13 @@ import { EarningsScreen } from "./earnings-screen"
 import { DriverHome, PresenceButton } from "./home-screen"
 import { OfferScreen } from "./offer-screen"
 import { DriverProfileScreen } from "./profile-screen"
+import { DriverRecordScreen } from "./record-screen"
 import { GpsBanner, useGpsSharing } from "./gps-sharing"
 import { DriverSignIn } from "./sign-in-screen"
 import { DriverTripScreen } from "./trip-screen"
 import { DriverTripsScreen } from "./trips-screen"
 
-type Tab = "home" | "trips" | "earnings" | "documents" | "profile"
+type Tab = "home" | "trips" | "earnings" | "record" | "documents" | "profile"
 const liveStatuses = ["driver_arriving", "driver_arrived", "in_progress"]
 
 function errorText(error: unknown, fallback: string) {
@@ -211,6 +212,7 @@ export default function DriverApp() {
             )}
             {tab === "trips" && <DriverTripsScreen trips={trips.data ?? []} offers={offers.data ?? []} tips={tips} driverId={driver.id} onOpen={openTrip} />}
             {tab === "earnings" && <EarningsScreen earnings={earnings} trips={trips.data ?? []} tips={tips} busy={busy} onOpen={openTrip} onReceived={(tip) => void run(() => api.markTipReceived(tip.id), () => toast(t("driver.tips.markedToast")))} />}
+            {tab === "record" && <DriverRecordScreen toast={toast} />}
             {tab === "documents" && <DocumentsScreen driver={driver} car={car} busy={busy} onSubmit={(type, expiry, file) => run(() => api.submitDocument(driver.id, type, expiry, file), () => toast(t("driver.docs.sent")))} />}
             {tab === "profile" && (
               <DriverProfileScreen
@@ -239,11 +241,12 @@ export default function DriverApp() {
                 ["home", Home, "driver.nav.home"],
                 ["trips", ListChecks, "driver.nav.trips"],
                 ["earnings", Wallet, "driver.nav.earnings"],
+                ["record", Award, "driver.nav.record"],
                 ["documents", FileText, "driver.nav.documents"],
                 ["profile", UserRound, "driver.nav.profile"],
               ] as const
             ).map(([id, Icon, label]) => (
-              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-14 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+              <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? "page" : undefined} className={`flex min-h-14 min-w-12 flex-col items-center justify-center gap-1 text-xs ${tab === id ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                 <span className={`grid h-8 w-12 place-items-center rounded-full ${tab === id ? "bg-primary text-on-primary" : ""}`}>
                   <Icon className="size-6" />
                 </span>

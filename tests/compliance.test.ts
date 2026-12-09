@@ -15,15 +15,15 @@ beforeEach(() => __resetMockStore(buildTestData(new Date())))
 const approve = (id: string) => api.updateComplianceItem(id, { status: "approved", askedOn: "2026-12-01", reference: "RURA/2026/123" })
 
 describe("start rows", () => {
-  test("8 RURA, 4 RRA and 3 NCSA questions, all Not asked; every feature off", async () => {
+  test("9 RURA, 4 RRA and 3 NCSA questions, all Not asked; every feature off", async () => {
     const items = await api.getComplianceItems()
-    expect(items).toHaveLength(15)
-    expect(items.filter((item) => item.authority === "RURA")).toHaveLength(8)
+    expect(items).toHaveLength(16)
+    expect(items.filter((item) => item.authority === "RURA")).toHaveLength(9)
     expect(items.filter((item) => item.authority === "RRA")).toHaveLength(4)
     expect(items.filter((item) => item.authority === "NCSA")).toHaveLength(3)
     expect(items.every((item) => item.status === "not_asked" && !item.askedOn && !item.letterName)).toBe(true)
     expect(await api.getFeatureSwitches()).toEqual(ALL_FEATURES_OFF)
-    expect((await api.getFeatureSwitchRows()).map((row) => row.feature).sort()).toEqual(["liveMeter", "privateOwnerCars", "publicSharedRides", "receiptVat", "schoolServices", "youthRental"])
+    expect((await api.getFeatureSwitchRows()).map((row) => row.feature).sort()).toEqual(["driverRecruiting", "liveMeter", "privateOwnerCars", "publicSharedRides", "receiptVat", "schoolServices", "youthRental"])
   })
 
   test("every locked feature names an existing question, and has a name on screen", () => {
@@ -37,7 +37,7 @@ describe("start rows", () => {
   test("the start data and older local data get the rows too", async () => {
     const back = buildTestData(new Date())
     __resetMockStore(buildSeed(new Date()))
-    expect(await api.getComplianceItems()).toHaveLength(15)
+    expect(await api.getComplianceItems()).toHaveLength(16)
     __resetMockStore(back) // puts the test data's places back for the next tests
   })
 })
@@ -47,7 +47,8 @@ describe("seat sales question (fix)", () => {
     const items = await api.getComplianceItems()
     const seats = items.find((item) => item.id === "rura-shared-seats")
     expect(seats).toMatchObject({ authority: "RURA", status: "not_asked", question: "May an app sell individual seats on shared routes, and under which licence?" })
-    expect(items.filter((item) => item.authority === "RURA").at(-1)?.id).toBe("rura-shared-seats")
+    // Step 21 added the driver-moves question after it.
+    expect(items.filter((item) => item.authority === "RURA").slice(-2).map((item) => item.id)).toEqual(["rura-shared-seats", "rura-driver-moves"])
     expect(REGULATED_FEATURES.find((row) => row.feature === "publicSharedRides")?.itemId).toBe("rura-shared-seats")
   })
 
@@ -56,7 +57,7 @@ describe("seat sales question (fix)", () => {
     old.compliance = startComplianceItems().filter((item) => item.id !== "rura-shared-seats").map((item) => (item.id === "rura-platform-licence" ? { ...item, status: "approved" as const, askedOn: "2026-12-01" } : item))
     old.featureSwitches = startFeatureSwitches().map((row) => (row.feature === "publicSharedRides" ? { ...row, itemId: "rura-platform-licence", enabled: true } : row))
     __resetMockStore(old)
-    expect(await api.getComplianceItems()).toHaveLength(15)
+    expect(await api.getComplianceItems()).toHaveLength(16)
     expect((await api.getComplianceItems()).find((item) => item.id === "rura-platform-licence")?.status).toBe("approved")
     expect((await api.getFeatureSwitches()).publicSharedRides).toBe(false)
   })

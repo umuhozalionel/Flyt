@@ -1,6 +1,7 @@
 import { ACCESS_OFF, accountReason, makeTempPassword, MustChangePasswordError, TEMP_EXPIRED, TEMP_PASSWORD_HOURS, type AccountKind, type LoginAccount } from "../accounts"
 import { checkComplianceInput, effectiveSwitches, REGULATED_FEATURES, startComplianceItems, startFeatureSwitches, switchOnBlocked, type RegulatedFeature } from "../compliance"
 import { documentBlocks } from "../documents"
+import { checkRecruitSettings, DEFAULT_RECRUIT_SETTINGS, driverScore, driverStats, LISTED_BANDS, maskedName, type RecruitOffer, type RecruitRow, type RecruitSettings } from "../recruiting"
 import { riderForDriver } from "../driver"
 import { pickupEtas, pickupMinutes } from "../eta"
 import { driverKmToPickup, type GpsContext } from "../gps"
@@ -697,6 +698,13 @@ export const mockSource: DataSource = {
 
   async getFirms() { await delay(); return clone(store().firms) },
   async getCompanies() { await delay(); return clone(store().companies) },
+  async getMyCompany() {
+    await delay()
+    const customerId = testCustomerId ?? (await this.getMyAccounts("customer")).customerId
+    const rider = store().riders.find((row) => row.id === customerId)
+    const company = rider?.companyId ? store().companies.find((row) => row.id === rider.companyId) : undefined
+    return company ? clone(company) : undefined
+  },
   async getRiders() { await delay(); return clone(store().riders) },
   async getRider(id) { await delay(); return clone(store().riders.find((item) => item.id === id)) },
   async getDrivers() { await delay(); expireOffers(); return clone(store().drivers) },
@@ -952,6 +960,277 @@ export const mockSource: DataSource = {
   },
 
   // ── Step 17: Ops > Accounts ──
+  // ── Step 21: driver recruiting (same rules as 20261209000100_driver_recruiting.sql) ──
+  async getMyRecord() {
+    await delay()
+    const s = store()
+    if (recruitTick(s)) commit(["drivers", "notifications"])
+    const driver = s.drivers.find((row) => row.id === myDriverId())
+    if (!driver) throw new Error("Sign in as a driver")
+    const settings = recruitConf(s)
+    const stats = statsOf(s, driver)
+    const move = (s.driverMoves ?? []).find((row) => row.driverId === driver.id && (row.status === "pending" || row.status === "approved"))
+    return clone({
+      stats,
+      score: driverScore(stats, settings),
+      settings,
+      recruitingOn: featureOn(s, "driverRecruiting"),
+      open: { on: !!driver.openToOffers, wants: driver.openWants ?? [], zones: driver.openZones ?? [], since: driver.openSince, blockedUntil: driver.openBlockedUntil },
+      offers: (s.recruitOffers ?? [])
+        .filter((offer) => offer.driverId === driver.id)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((offer) => {
+          const firm = s.firms.find((row) => row.id === offer.firmId)
+          const car = s.cars.find((row) => row.id === offer.carId)
+          return { ...offer, firmName: firm?.name ?? "", firmType: firm?.type ?? "taxi", car: car ? `${car.make} ${car.model}` : undefined }
+        }),
+      move: move ? { id: move.id, status: move.status, toFirm: s.firms.find((row) => row.id === move.toFirm)?.name ?? "", noticeUntil: move.noticeUntil } : undefined,
+    })
+  },
+  async getDriverRecord(driverId) {
+    await delay()
+    const s = store()
+    const driver = s.drivers.find((row) => row.id === driverId)
+    if (!driver) throw new Error("No such driver")
+    const me = actingAdmin()
+    if (isBrowser && !(me?.role === "platform_admin" || (me?.role === "firm_admin" && me.firmId === driver.firmId))) throw new Error("Not your driver")
+    const stats = statsOf(s, driver)
+    return clone({ stats, score: driverScore(stats, recruitConf(s)), open: !!driver.openToOffers })
+  },
+  async setOpenToOffers(on, wants, zones) {
+    await delay()
+    const s = store()
+    const driver = s.drivers.find((row) => row.id === myDriverId())
+    if (!driver) throw new Error("Sign in as a driver")
+    if (!on) {
+      Object.assign(driver, { openToOffers: false, openSince: undefined })
+      recordAudit("changed", "drivers", driver.id, { openToOffers: false })
+      commit(["drivers", "audit"])
+      return
+    }
+    requireRecruiting(s)
+    if (driver.approval !== "approved" || driver.archivedAt) throw new Error("Only approved drivers can be open to offers")
+    if (driver.openBlockedUntil && Date.parse(driver.openBlockedUntil) > Date.now()) throw new Error(`You moved firm recently. You can be open to offers again from ${kigaliDay(driver.openBlockedUntil)}`)
+    if ((s.driverMoves ?? []).some((row) => row.driverId === driver.id && (row.status === "pending" || row.status === "approved"))) throw new Error("You already have a move in progress")
+    if (!wants.length || wants.some((want) => want !== "join" && want !== "rent")) throw new Error("Choose what you are open to: join a firm, rent a car, or both")
+    if (zones.length > 10 || zones.some((zone) => !s.places.some((place) => place.id === zone))) throw new Error("Choose up to 10 areas")
+    const settings = recruitConf(s)
+    const stats = statsOf(s, driver)
+    if (!driverScore(stats, settings).meetsMinimum) throw new Error(`You can be open to offers after ${settings.minTrips} trips and ${settings.minMonths} months on Flyt`)
+    if (!stats.docsOk) throw new Error("Your documents must all be valid first")
+    Object.assign(driver, { openToOffers: true, openWants: [...wants], openZones: [...zones], openSince: driver.openSince ?? nowIso() })
+    recordAudit("changed", "drivers", driver.id, { openToOffers: true, openWants: wants, openZones: zones })
+    commit(["drivers", "audit"])
+  },
+  async getRecruitList() {
+    await delay()
+    const s = store()
+    const me = actingAdmin()
+    const platform = me?.role === "platform_admin"
+    if (!platform && me?.role !== "firm_admin") throw new Error("Only firm admins and platform admins")
+    requireRecruiting(s)
+    if (recruitTick(s)) commit(["drivers", "notifications"])
+    const conf = recruitConf(s)
+    if (!platform) recruitFirmCheck(s, me!.firmId!)
+    const rows: RecruitRow[] = []
+    for (const driver of s.drivers) {
+      if (!driver.openToOffers || driver.approval !== "approved" || driver.archivedAt || driver.accessOffAt) continue
+      if (!platform && driver.firmId === me!.firmId) continue
+      if ((s.driverMoves ?? []).some((row) => row.driverId === driver.id && (row.status === "pending" || row.status === "approved"))) continue
+      const stats = statsOf(s, driver)
+      const score = driverScore(stats, conf)
+      if (!platform && !LISTED_BANDS.includes(score.band)) continue
+      const mine = (s.recruitOffers ?? []).filter((offer) => offer.firmId === me?.firmId && offer.driverId === driver.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      const declinedLately = mine.some((offer) => offer.status === "declined" && offer.answeredAt && Date.now() - Date.parse(offer.answeredAt) < conf.declineWaitDays * 86_400_000)
+      rows.push({
+        driverId: driver.id,
+        name: platform ? driver.name : maskedName(driver.name),
+        firmName: platform ? s.firms.find((firm) => firm.id === driver.firmId)?.name : undefined,
+        score: platform ? score.score : undefined,
+        band: score.band,
+        rating: score.rating,
+        ratedTrips: stats.ratedTrips,
+        trips: stats.trips,
+        months: stats.months,
+        completion: score.completion,
+        cancelsPer100: score.cancelsPer100,
+        wants: driver.openWants ?? [],
+        zones: driver.openZones ?? [],
+        myOffer: mine[0]?.status,
+        canOffer: !platform && !mine.some((offer) => offer.status === "open") && !declinedLately,
+        _score: score.score,
+      } as RecruitRow & { _score: number })
+    }
+    commit(["drivers"])
+    return clone(
+      (rows as (RecruitRow & { _score: number })[])
+        .sort((a, b) => b._score - a._score || b.trips - a.trips)
+        .map(({ _score, ...row }) => {
+          void _score
+          return row
+        }),
+    )
+  },
+  async makeRecruitOffer(input) {
+    await delay()
+    const s = store()
+    const me = actingAdmin()
+    if (me?.role !== "firm_admin" || !me.firmId) throw new Error("Only firm admins send offers")
+    requireRecruiting(s)
+    recruitTick(s)
+    const firm = recruitFirmCheck(s, me.firmId)
+    const conf = recruitConf(s)
+    const driver = s.drivers.find((row) => row.id === input.driverId)
+    if (!driver || !driver.openToOffers || driver.approval !== "approved" || driver.archivedAt) throw new Error("This driver is not open to offers")
+    if (driver.firmId === firm.id) throw new Error("This driver already drives for your firm")
+    if (!LISTED_BANDS.includes(driverScore(statsOf(s, driver), conf).band)) throw new Error("This driver is not open to offers")
+    if (input.kind !== "join" && input.kind !== "rent") throw new Error("Choose Join or Rent")
+    if (!(driver.openWants ?? []).includes(input.kind)) throw new Error(`This driver is not looking to ${input.kind === "join" ? "join a firm" : "rent a car"}`)
+    if (input.kind === "rent") {
+      if (firm.type !== "rental") throw new Error("Only rental firms offer cars to rent")
+      if (!input.carId || !s.cars.some((car) => car.id === input.carId && car.firmId === firm.id && !car.archivedAt)) throw new Error("Choose one of your cars")
+      if (!input.weeklyRwf || input.weeklyRwf <= 0 || !isWholeRwf(input.weeklyRwf)) throw new Error("Give the weekly price")
+      if (!input.startOn || input.startOn < kigaliDay(nowIso())) throw new Error("Give a start date from today")
+    }
+    if ((input.note ?? "").length > 300) throw new Error("The note is up to 300 characters")
+    const offers = (s.recruitOffers ??= [])
+    if (offers.some((offer) => offer.firmId === firm.id && offer.driverId === driver.id && offer.status === "open")) throw new Error("Your firm already has an open offer for this driver")
+    if (offers.some((offer) => offer.firmId === firm.id && offer.driverId === driver.id && offer.status === "declined" && offer.answeredAt && Date.now() - Date.parse(offer.answeredAt) < conf.declineWaitDays * 86_400_000)) {
+      throw new Error(`This driver declined your offer. You can offer again ${conf.declineWaitDays} days after`)
+    }
+    if (offers.filter((offer) => offer.firmId === firm.id && offer.status === "open").length >= conf.maxOpenOffers) throw new Error(`Your firm has ${conf.maxOpenOffers} open offers. Wait for answers or withdraw one`)
+    const rent = input.kind === "rent"
+    const offer: RecruitOffer = {
+      id: `RO-${Math.random().toString(16).slice(2, 10)}`,
+      firmId: firm.id,
+      driverId: driver.id,
+      kind: input.kind,
+      carId: rent ? input.carId : undefined,
+      weeklyRwf: rent ? input.weeklyRwf : undefined,
+      depositRwf: rent ? (input.depositRwf ?? 0) : undefined,
+      startOn: rent ? input.startOn : undefined,
+      note: input.note?.trim() || undefined,
+      status: "open",
+      createdBy: me.id,
+      createdAt: nowIso(),
+      expiresAt: new Date(Date.now() + conf.offerDays * 86_400_000).toISOString(),
+    }
+    offers.push(offer)
+    recordAudit("added", "recruit_offers", offer.id, { kind: offer.kind, driverId: offer.driverId })
+    notify(driverKey(driver.id), "recruit_offer", `New offer from ${firm.name}`, rent ? `An offer to rent a car from ${firm.name}.` : `An offer to join ${firm.name}.`, `recruit-${offer.id}`)
+    commit(["drivers", "audit", "notifications"])
+  },
+  async answerRecruitOffer(offerId, accept) {
+    await delay()
+    const s = store()
+    recruitTick(s)
+    const offer = (s.recruitOffers ?? []).find((row) => row.id === offerId)
+    const driver = s.drivers.find((row) => row.id === myDriverId())
+    if (!offer || !driver || offer.driverId !== driver.id) throw new Error("No such offer")
+    if (offer.status !== "open") throw new Error("This offer is no longer open")
+    if (!accept) Object.assign(offer, { status: "declined", answeredAt: nowIso() })
+    else {
+      requireRecruiting(s)
+      if ((s.driverMoves ?? []).some((row) => row.driverId === driver.id && (row.status === "pending" || row.status === "approved"))) throw new Error("You already have a move in progress")
+      Object.assign(offer, { status: "accepted", answeredAt: nowIso() })
+      ;(s.driverMoves ??= []).push({
+        id: `MV-${Math.random().toString(16).slice(2, 10)}`,
+        driverId: driver.id,
+        offerId: offer.id,
+        fromFirm: driver.firmId,
+        toFirm: offer.firmId,
+        kind: offer.kind,
+        status: "pending",
+        noticeUntil: new Date(Date.now() + recruitConf(s).noticeDays * 86_400_000).toISOString(),
+        createdAt: nowIso(),
+      })
+      Object.assign(driver, { openToOffers: false, openSince: undefined })
+    }
+    recordAudit("changed", "recruit_offers", offer.id, { status: offer.status })
+    for (const admin of s.admins.filter((row) => row.role === "firm_admin" && row.firmId === offer.firmId && row.active !== false)) {
+      notify(`admin:${admin.id}`, "recruit_answer", accept ? "Offer accepted" : "Offer declined", accept ? `${driver.name} accepted your offer. Approve the move in Recruit.` : "A driver declined your offer.", `recruit-answer-${offer.id}`)
+    }
+    commit(["drivers", "audit", "notifications"])
+  },
+  async withdrawRecruitOffer(offerId, reason) {
+    await delay()
+    const s = store()
+    const why = needReason(reason)
+    const me = actingAdmin()
+    const offer = (s.recruitOffers ?? []).find((row) => row.id === offerId)
+    if (!offer || !(me?.role === "platform_admin" || (me?.role === "firm_admin" && me.firmId === offer.firmId))) throw new Error("No such offer")
+    if (offer.status !== "open") throw new Error("This offer is no longer open")
+    Object.assign(offer, { status: "withdrawn", answeredAt: nowIso(), withdrawReason: why })
+    recordAudit("changed", "recruit_offers", offer.id, { status: "withdrawn" })
+    commit(["drivers", "audit"])
+  },
+  async decideDriverMove(moveId, approve, reason) {
+    await delay()
+    const s = store()
+    const me = actingAdmin()
+    const move = (s.driverMoves ?? []).find((row) => row.id === moveId)
+    if (!move || !(me?.role === "platform_admin" || (me?.role === "firm_admin" && me.firmId === move.toFirm))) throw new Error("No such move")
+    if (move.status !== "pending") throw new Error("This move is already decided")
+    if (approve) {
+      const driver = s.drivers.find((row) => row.id === move.driverId)
+      if ((driver?.documents ?? []).some((doc) => documentBlocks(doc, kigaliDay(nowIso())))) throw new Error("The driver's documents must all be valid before the move is approved")
+      Object.assign(move, { status: "approved", decidedBy: me?.id, decidedAt: nowIso() })
+    } else Object.assign(move, { status: "refused", decidedBy: me?.id, decidedAt: nowIso(), refuseReason: needReason(reason ?? "") })
+    recordAudit("changed", "driver_moves", move.id, { status: move.status })
+    recruitTick(s)
+    commit(["drivers", "audit"])
+  },
+  async getRecruitActivity() {
+    await delay()
+    const s = store()
+    const me = actingAdmin()
+    const platform = me?.role === "platform_admin"
+    if (!platform && me?.role !== "firm_admin") throw new Error("Only firm admins and platform admins")
+    if (recruitTick(s)) commit(["drivers", "notifications"])
+    const firmName = (id: string) => s.firms.find((firm) => firm.id === id)?.name ?? ""
+    const mine = (firmId: string) => platform || firmId === me?.firmId
+    const offers = (s.recruitOffers ?? [])
+      .filter((offer) => mine(offer.firmId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((offer) => {
+        const driver = s.drivers.find((row) => row.id === offer.driverId)
+        const shown = platform || offer.status === "accepted"
+        return {
+          id: offer.id, firmId: offer.firmId, firmName: firmName(offer.firmId), driverId: offer.driverId,
+          driverName: shown ? (driver?.name ?? "") : maskedName(driver?.name ?? ""),
+          driverPhone: shown ? driver?.phone : undefined, driverEmail: shown ? driver?.email : undefined,
+          kind: offer.kind, weeklyRwf: offer.weeklyRwf, startOn: offer.startOn, status: offer.status, createdAt: offer.createdAt, expiresAt: offer.expiresAt, answeredAt: offer.answeredAt,
+        }
+      })
+    const moves = (s.driverMoves ?? [])
+      .filter((move) => platform || move.fromFirm === me?.firmId || move.toFirm === me?.firmId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((move) => ({ id: move.id, driverId: move.driverId, driverName: s.drivers.find((row) => row.id === move.driverId)?.name ?? "", fromFirm: firmName(move.fromFirm), toFirm: firmName(move.toFirm), fromFirmId: move.fromFirm, toFirmId: move.toFirm, kind: move.kind, status: move.status, noticeUntil: move.noticeUntil, createdAt: move.createdAt, doneAt: move.doneAt }))
+    const firm = me?.firmId ? s.firms.find((row) => row.id === me.firmId) : undefined
+    const blockedUntil = firm?.recruitBlockedUntil && Date.parse(firm.recruitBlockedUntil) > Date.now() ? firm.recruitBlockedUntil : undefined
+    return clone({ offers, moves, blockedUntil, settings: recruitConf(s) })
+  },
+  async setRecruitSettings(settings, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const problem = checkRecruitSettings(settings)
+    if (problem) throw new Error(problem)
+    const s = store()
+    s.recruitSettings = clone(settings)
+    recordAudit("changed", "app_settings", "recruit", { recruit: settings })
+    commit(["drivers", "audit"])
+  },
+  async confirmIncident(incidentId, reason) {
+    await delay()
+    platformOnly()
+    needReason(reason)
+    const incident = store().incidents.find((row) => row.id === incidentId)
+    if (!incident || incident.confirmedAt) throw new Error("No such incident, or it is already confirmed")
+    Object.assign(incident, { confirmedAt: nowIso(), confirmedBy: actingAdmin()?.id })
+    recordAudit("changed", "incidents", incident.id, { confirmedAt: incident.confirmedAt })
+    commit(["incidents", "audit"])
+  },
   async getAccounts() {
     await delay()
     platformOnly()
@@ -3047,7 +3326,7 @@ function setSessionAdmin(id: string | undefined) {
 
 /** The team member signed in to Ops or the company portal in this browser, for the audit log. */
 function actingAdmin(byAdminId?: string) {
-  const id = byAdminId ?? (isBrowser ? sessionAdmin() : undefined)
+  const id = byAdminId ?? (isBrowser ? sessionAdmin() : testAdminId)
   return id ? store().admins.find((admin) => admin.id === id) : undefined
 }
 
@@ -3089,6 +3368,58 @@ function complianceOf(s: MockDb) {
     if (row && row.itemId !== link.itemId) Object.assign(row, { itemId: link.itemId, enabled: false })
   }
   return { items: s.compliance, switches: s.featureSwitches }
+}
+
+// ── Step 21: driver recruiting helpers ──
+function recruitConf(s: MockDb): RecruitSettings {
+  return s.recruitSettings ?? DEFAULT_RECRUIT_SETTINGS
+}
+function myDriverId() {
+  if (!isBrowser) return testDriverId
+  try {
+    return (localStorage.getItem(DRIVER_KEY) ?? "").replace(/^"|"$/g, "") || undefined
+  } catch {
+    return undefined
+  }
+}
+function statsOf(s: MockDb, driver: Driver) {
+  return driverStats(driver, { trips: s.trips, offers: s.offers, incidents: s.incidents, riders: s.riders }, new Date(), recruitConf(s))
+}
+function requireRecruiting(s: MockDb) {
+  if (!featureOn(s, "driverRecruiting")) throw new Error("Recruiting is switched off until RURA answers the Compliance question")
+}
+function recruitFirmCheck(s: MockDb, firmId: string) {
+  const firm = s.firms.find((row) => row.id === firmId)
+  if (!firm || firm.status !== "active") throw new Error("Only active firms can recruit")
+  if (firm.recruitBlockedUntil && Date.parse(firm.recruitBlockedUntil) > Date.now()) throw new Error(`Recruiting is paused for your firm until ${kigaliDay(firm.recruitBlockedUntil)}`)
+  return firm
+}
+/** Expires old offers, applies moves after their notice, pauses firms with too many declines. True when it changed anything. */
+function recruitTick(s: MockDb) {
+  const now = Date.now()
+  let changed = false
+  const conf = recruitConf(s)
+  for (const offer of s.recruitOffers ?? []) if (offer.status === "open" && Date.parse(offer.expiresAt) <= now) {
+      Object.assign(offer, { status: "expired", answeredAt: nowIso() })
+      changed = true
+    }
+  for (const move of s.driverMoves ?? []) {
+    if (move.status !== "approved" || Date.parse(move.noticeUntil) > now) continue
+    const driver = s.drivers.find((row) => row.id === move.driverId)
+    if (driver) Object.assign(driver, { firmId: move.toFirm, carId: undefined, openToOffers: false, openSince: undefined, openBlockedUntil: new Date(now + conf.coolOffDays * 86_400_000).toISOString() })
+    Object.assign(move, { status: "done", doneAt: nowIso() })
+    notify(driverKey(move.driverId), "recruit_move_done", "You have moved", `You now drive with ${s.firms.find((row) => row.id === move.toFirm)?.name ?? ""}.`, `recruit-done-${move.id}`)
+    changed = true
+  }
+  for (const firm of s.firms) {
+    if (firm.recruitBlockedUntil && Date.parse(firm.recruitBlockedUntil) > now) continue
+    const declines = (s.recruitOffers ?? []).filter((offer) => offer.firmId === firm.id && offer.status === "declined" && offer.answeredAt && now - Date.parse(offer.answeredAt) < 30 * 86_400_000).length
+    if (declines > conf.declineCap) {
+      firm.recruitBlockedUntil = new Date(now + 30 * 86_400_000).toISOString()
+      changed = true
+    }
+  }
+  return changed
 }
 
 /** Step 20: a regulated feature is on (switched on and its question Approved). */
@@ -3306,6 +3637,15 @@ const isOpenInvite = (invite: CompanyInvite) => !invite.acceptedAt && !invite.de
 let testCustomerId: string | undefined
 export function setTestCustomer(id: string | undefined) {
   testCustomerId = id
+}
+/** Tests (Node has no browser session): who is signed in as driver and as Ops for the Step 21 functions. */
+let testDriverId: string | undefined
+let testAdminId: string | undefined
+export function setTestDriver(id: string | undefined) {
+  testDriverId = id
+}
+export function setTestAdmin(id: string | undefined) {
+  testAdminId = id
 }
 function signedInCustomer() {
   let id = testCustomerId

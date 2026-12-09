@@ -48,6 +48,7 @@ const compliance = {
   "compliance.feature.receiptVat": "VAT lines on receipts",
   "compliance.feature.youthRental": "Youth driver rental programme",
   "compliance.feature.schoolServices": "School and bus services",
+  "compliance.feature.driverRecruiting": "Driver recruiting between firms",
   "compliance.authority.RURA": "RURA",
   "compliance.authority.RRA": "RRA",
   "compliance.authority.NCSA": "NCSA",

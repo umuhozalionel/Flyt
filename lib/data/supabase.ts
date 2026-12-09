@@ -1,3 +1,4 @@
+import { DEFAULT_RECRUIT_SETTINGS, type DriverScore, type DriverStats, type MyRecord, type RecruitActivity, type RecruitRow } from "../recruiting"
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js"
 import { ALL_FEATURES_OFF, type ComplianceItem, type FeatureSwitch, type FeatureSwitches } from "../compliance"
 import { isLocalSupabase, supabaseAnonKey, supabaseUrl } from "../config"
@@ -332,6 +333,14 @@ export const supabaseSource: DataSource = {
     return select<Firm>("firms")
   },
   getCompanies: () => select<Company>("companies"),
+  // Step 21: the database only lets a customer read their own company (policy "companies").
+  async getMyCompany() {
+    const uid = (await db().auth.getSession()).data.session?.user.id
+    if (!uid) return undefined
+    const { data: me } = await db().from("riders").select("company_id").eq("auth_user_id", uid).maybeSingle()
+    if (!me?.company_id) return undefined
+    return (await select<Company>("companies", { id: me.company_id }))[0]
+  },
   getRiders: () => select<Rider>("riders"),
   async getRider(id) {
     return (await select<Rider>("riders", { id: id }))[0]
@@ -529,6 +538,20 @@ export const supabaseSource: DataSource = {
   async getSignupFirms() {
     return camelAll<SignupFirm>(await rpc<Row[]>("signup_firms"))
   },
+  // Step 21: driver recruiting (every rule in Postgres: 20261209000100_driver_recruiting.sql).
+  getMyRecord: () => rpc<MyRecord>("my_record").then((row) => ({ ...row, settings: row.settings ?? DEFAULT_RECRUIT_SETTINGS, offers: row.offers ?? [], move: row.move ?? undefined })),
+  getDriverRecord: (driverId) => rpc<{ stats: DriverStats; score: DriverScore; open: boolean }>("driver_record", { p_driver: driverId }),
+  setOpenToOffers: (on, wants, zones) => write(["drivers"], () => rpc<void>("set_open_to_offers", { p_on: on, p_wants: wants, p_zones: zones })),
+  getRecruitList: () => rpc<RecruitRow[]>("recruit_list"),
+  makeRecruitOffer: async (input) => {
+    await write(["drivers"], () => rpc("make_recruit_offer", { p_driver: input.driverId, p_kind: input.kind, p_car: input.carId ?? null, p_weekly: input.weeklyRwf ?? null, p_deposit: input.depositRwf ?? null, p_start: input.startOn ?? null, p_note: input.note ?? null }))
+  },
+  answerRecruitOffer: (offerId, accept) => write(["drivers", "notifications"], () => rpc<void>("answer_recruit_offer", { p_offer: offerId, p_accept: accept })),
+  withdrawRecruitOffer: (offerId, reason) => write(["drivers"], () => rpc<void>("withdraw_recruit_offer", { p_offer: offerId, p_reason: reason })),
+  decideDriverMove: (moveId, approve, reason) => write(["drivers"], () => rpc<void>("decide_driver_move", { p_move: moveId, p_approve: approve, p_reason: reason ?? null })),
+  getRecruitActivity: () => rpc<RecruitActivity>("recruit_activity").then((row) => ({ ...row, blockedUntil: row.blockedUntil ?? undefined })),
+  setRecruitSettings: (settings, reason) => write(["drivers", "audit"], () => rpc<void>("set_recruit_settings", { p_settings: settings, p_reason: reason })),
+  confirmIncident: (incidentId, reason) => write(["incidents", "drivers"], () => rpc<void>("confirm_incident", { p_incident: incidentId, p_reason: reason })),
   getAccounts: async () => (await rpc<LoginAccount[]>("ops_accounts")).map((row) => camel<LoginAccount>(row as unknown as Row)),
   setAccountAccess: (kind, id, on, reason) => write(["audit", "riders", "drivers", "admins"], () => rpc("set_account_access", { p_kind: kind, p_id: id, p_on: on, p_reason: accountReason(reason) })),
   giveTempPassword: (kind, id, reason) => write(["audit", "riders", "drivers", "admins"], () => rpc<string>("give_temp_password", { p_kind: kind, p_id: id, p_reason: accountReason(reason) })),
