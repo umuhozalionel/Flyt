@@ -1,5 +1,6 @@
 "use client"
 
+import { formatCalendarDay } from "@/lib/format"
 import { Upload } from "lucide-react"
 import { useState } from "react"
 import { DocumentBadge } from "@/components/shared/status-badge"
@@ -29,7 +30,7 @@ export function DocumentsScreen({ driver, car, busy, onSubmit }: { driver: Drive
                 <span className="min-w-0 flex-1 font-semibold">{t(`doc.${doc.type}` as TranslationKey)}</span>
                 <DocumentBadge status={status} />
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{doc.expiryDate && status !== "missing" ? t("ops.docs.expires", { date: doc.expiryDate }) : status === "missing" ? t("status.missing") : t("ops.docs.noExpiry")}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{doc.expiryDate && status !== "missing" ? t("ops.docs.expires", { date: formatCalendarDay(doc.expiryDate) }) : status === "missing" ? t("status.missing") : t("ops.docs.noExpiry")}</p>
               {status === "rejected" && doc.rejectReason && (
                 <p role="note" className="mt-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
                   {t("driver.docs.rejected", { reason: doc.rejectReason })}
@@ -57,7 +58,7 @@ export function DocumentsScreen({ driver, car, busy, onSubmit }: { driver: Drive
             {car.documents.map((doc) => (
               <li key={doc.id} className="flex items-center gap-2 rounded-2xl border bg-card p-4 text-sm">
                 <span className="min-w-0 flex-1 font-medium">{t(`doc.${doc.type}` as TranslationKey)}</span>
-                <span className="text-xs text-muted-foreground">{doc.expiryDate}</span>
+                <span className="text-xs text-muted-foreground">{doc.expiryDate ? formatCalendarDay(doc.expiryDate) : ""}</span>
                 <DocumentBadge status={documentStatus(doc)} />
               </li>
             ))}

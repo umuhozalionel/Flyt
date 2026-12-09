@@ -46,3 +46,17 @@ export function formatDay(value: string) {
 export function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: KIGALI_TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(value))
 }
+
+/** "2026-12" -> "December 2026". */
+export function formatMonth(period: string) {
+  const [year, month] = period.split("-").map(Number)
+  if (!year || !month) return period
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(Date.UTC(year, month - 1, 15)))
+}
+
+/** A calendar day "2028-03-13" -> "13 Mar 2028". */
+export function formatCalendarDay(day: string) {
+  const [year, month, date] = day.slice(0, 10).split("-").map(Number)
+  if (!year || !month || !date) return day
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(Date.UTC(year, month - 1, date)))
+}

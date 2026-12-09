@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import * as api from "@/lib/api"
 import { HEADING_HOME_MAX_HOURS, headingHome, preferencesOf, tripTypes } from "@/lib/additions"
-import { formatTime } from "@/lib/format"
+import { formatPhone, formatTime, normalizePhone } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { places } from "@/lib/places"
 import type { Driver, Firm, PlaceId, TripType } from "@/lib/types"
@@ -101,7 +101,7 @@ export function DriverPreferencesCard({ driver, toast }: { driver: Driver; toast
 /** Tips: the driver opts in with their own MoMo number. Riders see it only on the tip screen, for 24 hours after a trip. */
 export function TipSettingsCard({ driver, firm, toast }: { driver: Driver; firm?: Firm; toast: (message: string) => void }) {
   const t = useT()
-  const [number, setNumber] = useState(driver.tipMomoNumber ?? "")
+  const [number, setNumber] = useState(driver.tipMomoNumber ? formatPhone(driver.tipMomoNumber) : "")
   const [busy, setBusy] = useState(false)
   const tips = useLive(() => api.getTips(), ["extras"])
   const mine = (tips.data ?? []).filter((tip) => tip.driverId === driver.id)
@@ -109,7 +109,7 @@ export function TipSettingsCard({ driver, firm, toast }: { driver: Driver; firm?
   async function save(optIn: boolean) {
     setBusy(true)
     try {
-      await api.setTipSettings(driver.id, { optIn, momoNumber: number || undefined })
+      await api.setTipSettings(driver.id, { optIn, momoNumber: number ? (normalizePhone(number) ?? number) : undefined })
       toast(t(optIn ? "tips.optedIn" : "tips.optedOut"))
     } catch (error) {
       toast(error instanceof Error ? error.message : t("driver.failed"))

@@ -15,7 +15,7 @@ import { defaultPlatformFee, platformFeeChoices } from "@/lib/config"
 import { downloadCsv } from "@/lib/csv"
 import { EXPIRY_WARNING_DAYS } from "@/lib/documents"
 import { firmsCsv } from "@/lib/exports"
-import { formatMoney } from "@/lib/format"
+import { formatCalendarDay, formatMoney } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { feesOwed, worstDocumentStatus } from "@/lib/ops"
 import { daysBetween, kigaliDay } from "@/lib/time"
@@ -31,7 +31,7 @@ function LicenceExpiry({ day }: { day: string }) {
   const left = daysBetween(kigaliDay(), day)
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {day}
+      {formatCalendarDay(day)}
       {left < 0 ? <Badge variant="destructive">{t("status.expired")}</Badge> : left <= EXPIRY_WARNING_DAYS ? <Badge variant="outline">{t("ops.alerts.expiresIn", { days: left })}</Badge> : null}
     </span>
   )

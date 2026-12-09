@@ -5,7 +5,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { companyMonth } from "@/lib/company"
 import { commuteRuns } from "@/lib/commute"
 import { companyPart } from "@/lib/benefits"
-import { formatDay, formatMoney } from "@/lib/format"
+import { formatDay, formatMoney, formatMonth } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { tripPlaceLabel } from "@/lib/places"
 import { kigaliMonth } from "@/lib/time"
@@ -25,7 +25,7 @@ export function CompanyOverview() {
   const name = (riderId: string) => data.people.find((rider) => rider.id === riderId)?.name ?? "—"
   return (
     <>
-      <PageHeader title={data.company.name} detail={t("company.overview.detail", { month: kigaliMonth() })} />
+      <PageHeader title={data.company.name} detail={t("company.overview.detail", { month: formatMonth(kigaliMonth()) })} />
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label={t("company.overview.trips")} value={month.trips} detail={t("company.overview.tripsDetail")} />
         <Kpi label={t("company.overview.spend")} value={formatMoney(month.spend)} detail={t("company.overview.spendDetail")} />

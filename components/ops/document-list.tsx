@@ -1,5 +1,6 @@
 "use client"
 
+import { formatCalendarDay } from "@/lib/format"
 import { useState } from "react"
 import { DocumentBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
@@ -62,7 +63,7 @@ export function DocumentList({ documents, owner, ownerId }: { documents: Complia
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 font-medium">{t(`doc.${doc.type}` as TranslationKey)}</span>
                 <span className="text-xs text-muted-foreground">
-                  {doc.expiryDate && status !== "missing" ? t("ops.docs.expires", { date: doc.expiryDate }) : doc.review === "on_file" ? t("ops.docs.noExpiry") : ""}
+                  {doc.expiryDate && status !== "missing" ? t("ops.docs.expires", { date: formatCalendarDay(doc.expiryDate) }) : doc.review === "on_file" ? t("ops.docs.noExpiry") : ""}
                   {left != null && left >= 0 && status === "expiring_soon" ? ` · ${t("ops.alerts.expiresIn", { days: left })}` : ""}
                 </span>
                 <DocumentBadge status={status} />

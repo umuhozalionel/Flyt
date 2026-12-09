@@ -53,7 +53,10 @@ export function DriverProfileScreen({ driver, car, firm, onSignOut, toast }: { d
             </option>
           ))}
         </Select>
-        <ThemeToggle className="justify-start px-0" />
+        <div className="mt-3 flex min-h-12 items-center gap-3">
+          <span className="flex-1 text-sm font-medium">{t("theme.appearance")}</span>
+          <ThemeToggle />
+        </div>
       </section>
       <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-3 flex min-h-14 items-center gap-3 rounded-2xl border bg-card px-4 text-sm font-semibold">
         <HelpCircle className="size-5" /> {t("driver.profile.help")}

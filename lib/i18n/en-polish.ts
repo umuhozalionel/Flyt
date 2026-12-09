@@ -23,6 +23,9 @@ const polish = {
   "install.button": "Add",
   "install.iosDetail": "Tap the Share button, then “Add to Home Screen”.",
   "install.dismiss": "Not now",
+  "notFound.title": "Page not found",
+  "notFound.detail": "This link is wrong or the page has moved.",
+  "notFound.home": "Go to the home page",
 
 } as const
 

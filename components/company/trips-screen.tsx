@@ -7,7 +7,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Field, Select } from "@/components/ui/input"
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { companyPart } from "@/lib/benefits"
-import { formatDate, formatMoney } from "@/lib/format"
+import { formatDate, formatMoney, formatMonth } from "@/lib/format"
 import { useT, type TranslationKey } from "@/lib/i18n"
 import { tripDay } from "@/lib/ops"
 import { tripPlaceLabel } from "@/lib/places"
@@ -39,7 +39,7 @@ export function CompanyTrips() {
             <option value="">{t("company.trips.allMonths")}</option>
             {months.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {formatMonth(item)}
               </option>
             ))}
           </Select>

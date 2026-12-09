@@ -18,13 +18,13 @@ const offers = {
   "ops.offerSettings.offlineOff": "Drivers go offline only by tapping",
   "ops.drivers.notSeen": "Online · not seen for {minutes} min",
   "ops.drivers.neverSeen": "Online · not seen yet",
-  "busy.notForYou": "{count} not for you · {reason}",
-  "busy.reason.dispatch_only": "Dispatch only",
-  "busy.reason.ride_type": "Not your ride type",
-  "busy.reason.hire_firm": "Another firm's hire",
-  "busy.reason.firm_off": "Your firm's automatic offers are off",
-  "busy.reason.heading_home": "Not on your way home",
-  "busy.reason.already_offered": "Already offered to you",
+  "busy.notForYou": "+{count} you can't take ({reason})",
+  "busy.reason.dispatch_only": "Flyt Operations assigns it",
+  "busy.reason.ride_type": "not your ride type",
+  "busy.reason.hire_firm": "another firm's hire",
+  "busy.reason.firm_off": "your firm's automatic offers are off",
+  "busy.reason.heading_home": "not on your way home",
+  "busy.reason.already_offered": "already offered to you",
 } as const
 
 export default offers

@@ -46,9 +46,9 @@ export function AccountScreen(props: {
     <div className="px-5 pb-8 pt-6">
       <h1 className="text-2xl font-semibold">{t("rider.account.title")}</h1>
       <div className="mt-5 flex items-center gap-4 rounded-2xl border bg-card p-4">
-        <span className="grid size-14 place-items-center rounded-full bg-primary-soft text-lg font-bold text-foreground">{initials(rider.name)}</span>
-        <span>
-          <span className="flex items-center gap-1.5 font-semibold">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-soft text-lg font-bold text-foreground">{initials(rider.name)}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 font-semibold">
             {rider.name}
             {company?.status === "active" && (
               <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-foreground">
@@ -56,15 +56,15 @@ export function AccountScreen(props: {
               </span>
             )}
           </span>
-          <span className="text-sm text-muted-foreground">{formatPhone(rider.phone)}</span>
-          {rider.email && <span className="block text-sm text-muted-foreground">{rider.email}</span>}
+          <span className="block text-sm text-muted-foreground">{formatPhone(rider.phone)}</span>
+          {rider.email && <span className="block truncate text-sm text-muted-foreground">{rider.email}</span>}
         </span>
         <button
           onClick={() => {
             setName(rider.name)
             setEditing((value) => !value)
           }}
-          className="ml-auto min-h-11 rounded-lg px-3 py-2 text-sm text-foreground"
+          className="min-h-11 shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-foreground"
         >
           {t("common.edit")}
         </button>

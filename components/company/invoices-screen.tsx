@@ -3,7 +3,7 @@
 import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table"
 import { InvoiceStatusBadge } from "@/components/ops/invoices-screen"
 import { companyMonth } from "@/lib/company"
-import { formatMoney, formatMoneyChange } from "@/lib/format"
+import { formatMoney, formatMoneyChange, formatMonth } from "@/lib/format"
 import { useT } from "@/lib/i18n"
 import { kigaliMonth } from "@/lib/time"
 import { useCompanyData } from "./company-data"
@@ -27,7 +27,7 @@ export function CompanyInvoices() {
           <Facts
             rows={[
               [t("company.invoices.unpaid"), <strong key="unpaid">{formatMoney(unpaid)}</strong>],
-              [t("company.invoices.thisMonth", { month: period }), invoiced ? t("company.invoices.alreadyInvoiced") : t("company.invoices.soFar", { trips: soFar.trips, total: formatMoney(soFar.spend) })],
+              [t("company.invoices.thisMonth", { month: formatMonth(period) }), invoiced ? t("company.invoices.alreadyInvoiced") : t("company.invoices.soFar", { trips: soFar.trips, total: formatMoney(soFar.spend) })],
             ]}
           />
           <p className="mt-3 text-xs text-muted-foreground">{t("common.taxNote")}</p>
